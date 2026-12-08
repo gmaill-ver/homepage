@@ -7,84 +7,91 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // 家族チェック：settings/config の allowedEmails に入っているメールだけ（2026-12-08 追加）
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in get(/databases/$(database)/documents/settings/config).data.allowedEmails;
+    }
+
     // 既存のコレクション
     match /insurances/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /contacts/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /schedules/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /nurseryEvents/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /photos/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /settings/{docId=**} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /notifications/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /notices/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 連絡カード
     match /messages/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /hospitals/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /events/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     match /monthlyExpenses/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 家族のメモ
     match /memos/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 買い物リスト
     match /shoppingList/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 期限管理
     match /expiryItems/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 献立
     match /menus/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 誕生日管理
     match /birthdays/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // 病歴カード
     match /medicalHistory/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isFamily();
     }
 
     // デフォルトでアクセス拒否
