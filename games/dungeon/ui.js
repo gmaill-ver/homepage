@@ -46,7 +46,10 @@ function title() {
   else n.textContent = st === 'online' ? `${Net.me ? Net.me.name : ''}さんの記録を家族と共有中` : st === 'denied' ? 'このアカウントは家族に登録されていないため、記録は端末の中だけに残ります' : st === 'offline' ? '通信できないため、記録はあとで送ります' : '接続しています…';
 }
 $('sound').onclick = () => { Snd.on = !Snd.on; Snd.unlock(); Snd.bgm(Snd.on ? 'title' : null); title(); };
+// 倒れたのに結果画面を閉じていない冒険があれば、記録だけつける
+function settleFallen(k) { const v = store.get(k); if (v && v.s && v.s.over) { report(new Game({}, v.s), v, WORDS[0]); store.del(k); } }
 function begin(mode) {
+  settleFallen(slot(mode)); // 上書きする前に
   const old = readSave(slot(mode));
   const go = () => {
     if (old) settle(old); // とちゅうの冒険は、そこまでの記録で終わらせる
@@ -280,7 +283,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sto
 document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on) Snd.bgm('title'); }, { once: true });
 Net.init(title);
 // 結果の画面を閉じずに終わった冒険があれば、記録だけつける
-for (const k of ['dg.save.adv', 'dg.save.daily']) { const v = store.get(k); if (v && v.s && v.s.over) { report(new Game({}, v.s), v, WORDS[0]); store.del(k); } }
+for (const k of ['dg.save.adv', 'dg.save.daily']) settleFallen(k);
 title();
 if (/[?&]debug\b/.test(location.search)) window.__dg = { get game() { return game; }, act, view };
 })();
