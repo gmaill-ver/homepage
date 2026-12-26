@@ -48,7 +48,7 @@ const { Game, HANDICAPS } = Shogi;
 const KEY = 'shogi-v1';
 let cfg = { level: 40, me: 1, handicap: 0, who: 'cpu' }, moves = [], resigned = 0;
 let game, sel = null, last = null, thinking = false, job = 0, worker = null, asked = 0;
-const WAIT = 2000; // 自分が指してから相手が指すまでの最短の時間(ミリ秒)
+const WAIT = 1000; // 自分が指してから相手が指すまでの最短の時間(ミリ秒)
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { cfg = s.cfg; moves = s.moves; resigned = s.resigned || 0; } } catch (e) {}
 if (!cfg.v) { cfg.level = [10, 50, 80, 100][cfg.level] || cfg.level; cfg.v = 2; } // 以前の4段階の保存を1〜100へ
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cfg, moves, resigned })); } catch (e) {} };
