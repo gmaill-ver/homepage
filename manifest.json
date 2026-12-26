@@ -1,7 +1,7 @@
 {
   "name": "我が家 - 家族専用ホームページ",
   "short_name": "我が家",
-  "description": "家族専用ホームページ - 写真、カレンダー、お知らせを共有",
+  "description": "家族専用ホームページ - 写真、お知らせを共有",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#EFF6FF",
@@ -9,15 +9,15 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "icon.jpg",
+      "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon.jpg",
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

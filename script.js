@@ -3,7 +3,8 @@
 // ==========================================
 const firebaseConfig = {
     apiKey: "AIzaSyC8Syu7eWzv3MyNEjToHI26YYjO7F3tAKM",
-    authDomain: "homepage-1d0de.firebaseapp.com",
+    // 開いているドメインと同一にする（iOSホーム画面アプリの保存領域分離対策。2026-12-19にweb.appのredirect URIをOAuthへ追加済み）
+    authDomain: (location.hostname === "homepage-1d0de.web.app" || location.hostname === "homepage-1d0de.firebaseapp.com") ? location.hostname : "homepage-1d0de.firebaseapp.com",
     projectId: "homepage-1d0de",
     storageBucket: "homepage-1d0de.firebasestorage.app",
     messagingSenderId: "463980799643",
@@ -23,11 +24,35 @@ const storage = firebase.storage();
 let currentUser = null;
 let currentMonth = new Date().getMonth();
 let currentYear = new Date().getFullYear();
-let calendarView = 'week';
 let isLoggingIn = false; // ログイン処理中フラグ
 
 // 月の名前
 const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+// HTMLエスケープ（Firestoreの文字列をinnerHTMLへ差し込む前に必ず通す。2026-12-19監査で追加）
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// onclick="fn(...)" 属性の引数用（2026-12-19 batch3 で追加）
+// JSON.stringify で JS 文字列リテラル化し、さらに HTML 属性用にエスケープする。
+// 使い方: onclick="fn(${jsArg(id)})"  ※外側のクォートは付けない。数値 index はそのまま埋め込んでよい。
+// 注意: checklist.js / splitbill.js / timeline.js / shoppinglist.js は script.js より先に読み込まれるが、
+// escapeHtml / jsArg を使うのは描画関数の中（ログイン後・Firestore 読込後に呼ばれる）だけで、
+// 呼び出し時点では script.js の読み込みが終わり関数宣言がグローバルに存在するため、重複定義はしていない。
+function jsArg(value) {
+    return JSON.stringify(value === undefined ? null : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // ==========================================
 // 画像圧縮ユーティリティ
@@ -95,40 +120,81 @@ async function compressImage(file, maxWidth = 1920, maxHeight = 1920, quality = 
 // Firebase Authentication
 // ==========================================
 
-// Googleログイン
+// iOSホーム画面アプリ（standalone）判定
+function isStandaloneApp() {
+    return window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+}
+
+// ログイン画面の案内表示
+function setLoginStatus(message) {
+    const el = document.getElementById('loginStatus');
+    if (el) el.textContent = message || '';
+}
+function setLoginButton(enabled, label) {
+    const btn = document.getElementById('loginBtn');
+    if (!btn) return;
+    btn.disabled = !enabled;
+    btn.textContent = label || 'ログイン';
+}
+function showStandaloneGuide() {
+    const guide = document.getElementById("standaloneGuide");
+    if (guide) guide.style.display = "block";
+}
+
+// ログイン試行の記録（リダイレクトから戻ったのに結果が無い＝保存領域分離や
+// キャッシュで結果を受け取れていない状態を検知し、無限ループを止める）
+const LOGIN_ATTEMPT_KEY = 'homepageLoginAttempt';
+function readLoginAttempt() {
+    try { return JSON.parse(localStorage.getItem(LOGIN_ATTEMPT_KEY) || 'null'); }
+    catch (e) { return null; }
+}
+function writeLoginAttempt(count) {
+    try { localStorage.setItem(LOGIN_ATTEMPT_KEY, JSON.stringify({ at: Date.now(), count: count })); }
+    catch (e) { /* 保存できない環境では記録なしで続行 */ }
+}
+function clearLoginAttempt() {
+    try { localStorage.removeItem(LOGIN_ATTEMPT_KEY); } catch (e) {}
+}
+
+// 認証の永続化を明示する（既定でもLOCALだが、iOSホーム画面アプリで
+// 曖昧にならないよう固定する）。失敗してもログイン自体は試す。
+const authReady = (async () => {
+    try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    } catch (e) {
+        console.warn('認証永続化の設定に失敗:', e);
+    }
+})();
+
+// 画面切り替え（リダイレクト）でログインする
 async function login() {
-    // 既にログイン処理中の場合は何もしない
-    if (isLoggingIn) {
-        console.log('ログイン処理中です');
+    if (isLoggingIn) return;
+    const prev = readLoginAttempt();
+    const recent = prev && (Date.now() - prev.at < 10 * 60 * 1000);
+    const count = recent ? (prev.count || 0) : 0;
+    if (count >= 3) {
+        // 短時間に3回戻ってこなかったら止める（押し続けても直らない）
+        setLoginStatus('ログインが3回続けて戻ってきていません。Safariで開いて確認するか、ホーム画面アイコンを削除して追加し直してください。音楽は下のリンクから開けます。');
+        showStandaloneGuide();
+        setLoginButton(false, 'ログインを一時停止中');
+        setTimeout(() => { clearLoginAttempt(); setLoginButton(true); setLoginStatus(''); }, 60 * 1000);
         return;
     }
-
     isLoggingIn = true;
-
+    setLoginButton(false, 'Googleへ移動中…');
+    setLoginStatus('Googleのログイン画面へ移動します…');
+    writeLoginAttempt(count + 1);
+    const provider = new firebase.auth.GoogleAuthProvider();
     try {
-        const provider = new firebase.auth.GoogleAuthProvider();
-        const result = await auth.signInWithPopup(provider);
-
-        // メールアドレスチェック
-        const allowedEmails = await getAllowedEmails();
-
-        if (allowedEmails.length > 0 && !allowedEmails.includes(result.user.email)) {
-            alert('このメールアドレスはアクセスが許可されていません。');
-            await auth.signOut();
-            isLoggingIn = false;
-            return;
-        }
-
-        currentUser = result.user;
-        showMainApp();
+        await authReady;
+        await auth.signInWithRedirect(provider);
+        // ページが遷移するので、ここには戻らない
     } catch (error) {
         console.error('ログインエラー:', error);
-        // キャンセルされた場合は通知しない
-        if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
-            alert('ログインに失敗しました: ' + error.message);
-        }
-    } finally {
+        setLoginStatus('ログインに失敗しました: ' + error.message);
         isLoggingIn = false;
+        setLoginButton(true);
     }
 }
 
@@ -136,39 +202,107 @@ async function login() {
 async function logout() {
     if (confirm('ログアウトしますか?')) {
         try {
+            clearLoginAttempt();
             await auth.signOut();
             currentUser = null;
             showLoginScreen();
+            setLoginButton(true);
         } catch (error) {
             console.error('ログアウトエラー:', error);
         }
     }
 }
 
-// 認証状態の監視
+// 許可チェック付きでメイン画面へ。getRedirectResultとonAuthStateChangedの
+// 両方から呼ばれるため、同じユーザーでは一度だけ実行する。
+let mainAppShownFor = null;
+async function enterApp(user) {
+    if (mainAppShownFor === user.uid) return;
+    const allowedEmails = await getAllowedEmails();
+    if (allowedEmails.length > 0 && !allowedEmails.includes(user.email)) {
+        mainAppShownFor = null;
+        clearLoginAttempt();
+        await auth.signOut();
+        showLoginScreen();
+        setLoginButton(true);
+        setLoginStatus('このメールアドレス（' + user.email + '）はアクセスが許可されていません。別のアカウントでログインしてください。');
+        return;
+    }
+    mainAppShownFor = user.uid;
+    clearLoginAttempt();
+    currentUser = user;
+    showMainApp();
+    if (typeof initializeShoppingList === 'function') {
+        initializeShoppingList();
+    }
+}
+
+// 認証状態の確定を待ってからログイン画面を出す。
+// 以前はリダイレクト結果の処理前にonAuthStateChanged(null)が来て
+// ログイン画面が先に出てしまい、再タップ→ループに見えていた。
+// ただしgetRedirectResultが返らない環境でも固まらないよう5秒で打ち切る。
+let authSettled = false;
+let redirectSettled = false;
+let redirectUser = null;
+const redirectDone = (async () => {
+    await authReady;
+    try {
+        const result = await Promise.race([
+            auth.getRedirectResult(),
+            new Promise((resolve) => setTimeout(() => resolve(null), 5000))
+        ]);
+        if (result && result.user) redirectUser = result.user;
+    } catch (error) {
+        console.error('リダイレクトログインエラー:', error);
+        clearLoginAttempt();
+        setLoginStatus('ログインに失敗しました（' + (error.code || error.message) + '）。もう一度お試しください。');
+        showStandaloneGuide();
+    }
+    redirectSettled = true;
+})();
+
+async function handleSignedOut() {
+    if (!authSettled) {
+        authSettled = true;
+        // 試行記録があるのにユーザー無しで戻った＝結果を受け取れていない
+        const attempt = readLoginAttempt();
+        if (attempt && Date.now() - attempt.at < 10 * 60 * 1000) {
+            setLoginStatus('ログイン結果を受け取れませんでした（' + attempt.count + '回目）。キャッシュかホーム画面アプリの保存領域が原因のことがあります。');
+            showStandaloneGuide();
+        }
+    }
+    currentUser = null;
+    mainAppShownFor = null;
+    showLoginScreen();
+    if (!isLoggingIn) setLoginButton(true);
+}
+
 auth.onAuthStateChanged(async (user) => {
     if (user) {
-        // メールアドレスチェック
-        const allowedEmails = await getAllowedEmails();
-
-        if (allowedEmails.length > 0 && !allowedEmails.includes(user.email)) {
-            await auth.signOut();
-            showLoginScreen();
+        authSettled = true;
+        await enterApp(user);
+        return;
+    }
+    if (!redirectSettled) {
+        // リダイレクト結果待ち。確定してから未ログイン表示にする
+        await redirectDone;
+        const u = redirectUser || auth.currentUser;
+        if (u) {
+            authSettled = true;
+            await enterApp(u);
             return;
         }
-
-        currentUser = user;
-        showMainApp();
-
-        // 買い物リストを初期化（その他ページのウィジェット用）
-        if (typeof initializeShoppingList === 'function') {
-            initializeShoppingList();
-        }
-    } else {
-        currentUser = null;
-        showLoginScreen();
     }
+    await handleSignedOut();
 });
+
+// 保険：何があっても8秒でログインボタンは押せるようにする
+setTimeout(() => {
+    if (!authSettled && !auth.currentUser && !isLoggingIn) {
+        setLoginButton(true);
+        setLoginStatus('ログイン状態の確認に時間がかかっています。そのままログインを押して大丈夫です。');
+    }
+}, 8000);
 
 // ==========================================
 // 設定機能
@@ -195,16 +329,6 @@ async function loadSettings() {
 
         if (doc.exists) {
             const data = doc.data();
-
-            document.getElementById('calendarApiKey').value = data.calendarApiKey || '';
-
-            // 複数のカレンダーIDに対応（旧形式との互換性も保持）
-            const calendarIds = data.calendarIds || (data.calendarId ? [data.calendarId] : ['primary']);
-            document.getElementById('calendarId1').value = calendarIds[0] || 'primary';
-            document.getElementById('calendarId2').value = calendarIds[1] || '';
-            document.getElementById('calendarId3').value = calendarIds[2] || '';
-            document.getElementById('calendarId4').value = calendarIds[3] || '';
-
             renderEmailList(data.allowedEmails || []);
         } else {
             renderEmailList([]);
@@ -218,25 +342,14 @@ async function loadSettings() {
 // 設定を保存
 async function saveSettings() {
     try {
-        const calendarConfig = {
-            calendarApiKey: document.getElementById('calendarApiKey').value,
-            calendarIds: [
-                document.getElementById('calendarId1').value,
-                document.getElementById('calendarId2').value,
-                document.getElementById('calendarId3').value,
-                document.getElementById('calendarId4').value
-            ].filter(id => id.trim() !== '') // 空白を除外
-        };
-
         // Firestoreから現在の許可メールアドレスを取得
         const doc = await db.collection('settings').doc('config').get();
         const allowedEmails = doc.exists ? (doc.data().allowedEmails || []) : [];
 
+        // merge: 既存の他フィールド（旧設定データ等）は消さずに残す
         await db.collection('settings').doc('config').set({
-            allowedEmails: allowedEmails,
-            calendarApiKey: calendarConfig.calendarApiKey,
-            calendarIds: calendarConfig.calendarIds
-        });
+            allowedEmails: allowedEmails
+        }, { merge: true });
 
         alert('設定を保存しました');
         closeModal('settingsModal');
@@ -255,8 +368,8 @@ function renderEmailList(emails) {
         const div = document.createElement('div');
         div.className = 'email-item';
         div.innerHTML = `
-            <span>${email}</span>
-            <button class="email-remove" onclick="removeEmail('${email}')">✕</button>
+            <span>${escapeHtml(email)}</span>
+            <button class="email-remove" onclick="removeEmail(${jsArg(email)})">✕</button>
         `;
         emailList.appendChild(div);
     });
@@ -332,7 +445,6 @@ function showMainApp() {
     // その他は少し遅延させて読み込み（ログイン体感速度向上）
     setTimeout(() => {
         renderPhotos();
-        renderCalendar();
         renderNotices();
         renderMessages();
         renderContacts();
@@ -448,8 +560,8 @@ async function renderPhotos() {
 
         photoGrid.innerHTML = currentPhotos.map(photo => `
             <div class="photo-item">
-                <img src="${photo.url}" alt="家族の写真">
-                <button class="photo-delete" onclick="deletePhoto(${photo.id})">✕</button>
+                <img src="${escapeHtml(photo.url)}" alt="家族の写真">
+                <button class="photo-delete" onclick="deletePhoto(${jsArg(photo.id)})">✕</button>
             </div>
         `).join('');
     } catch (error) {
@@ -526,12 +638,12 @@ async function renderWeather() {
             <!-- 現在の天気 -->
             <div class="weather-current">
                 <div class="weather-main">
-                    <img src="https:${current.condition.icon}" alt="${current.condition.text}" class="weather-icon">
+                    <img src="https:${escapeHtml(current.condition.icon)}" alt="${escapeHtml(current.condition.text)}" class="weather-icon">
                     <div class="weather-temp">${Math.round(current.temp_c)}°C</div>
                 </div>
                 <div class="weather-details">
-                    <div class="weather-condition">${current.condition.text}</div>
-                    <div class="weather-location">${location.name}</div>
+                    <div class="weather-condition">${escapeHtml(current.condition.text)}</div>
+                    <div class="weather-location">${escapeHtml(location.name)}</div>
                     <div style="font-size: 0.75rem; color: #9CA3AF;">
                         湿度: ${current.humidity}% | 風: ${current.wind_kph}km/h
                     </div>
@@ -547,7 +659,7 @@ async function renderWeather() {
                     return `
                         <div class="forecast-day">
                             <div class="forecast-date">${dayName}</div>
-                            <img src="https:${day.day.condition.icon}" alt="${day.day.condition.text}" class="forecast-icon">
+                            <img src="https:${escapeHtml(day.day.condition.icon)}" alt="${escapeHtml(day.day.condition.text)}" class="forecast-icon">
                             <div class="forecast-temp">${Math.round(day.day.avgtemp_c)}°C</div>
                             <div class="forecast-temp-range">
                                 ${Math.round(day.day.mintemp_c)}° / ${Math.round(day.day.maxtemp_c)}°
@@ -566,148 +678,6 @@ async function renderWeather() {
             </div>
         `;
     }
-}
-
-// ==========================================
-// カレンダー機能 (Google Calendar API)
-// ==========================================
-
-// カレンダーを表示
-async function renderCalendar() {
-    const eventsDiv = document.getElementById('calendarEvents');
-
-    try {
-        const settingsDoc = await db.collection('settings').doc('config').get();
-        const calendarConfig = settingsDoc.exists ? settingsDoc.data() : {};
-
-        if (!calendarConfig.calendarApiKey) {
-            eventsDiv.innerHTML = `
-                <div class="empty-state">
-                    <div class="empty-icon">📅</div>
-                    <p>Google Calendar未設定</p>
-                    <p style="font-size: 0.75rem;">設定から連携してください</p>
-                </div>
-            `;
-            return;
-        }
-
-        const events = await loadCalendarEvents(calendarConfig);
-
-        if (events.length === 0) {
-            eventsDiv.innerHTML = `
-                <div class="empty-state">
-                    <div class="empty-icon">📅</div>
-                    <p>予定がありません</p>
-                </div>
-            `;
-            return;
-        }
-
-        // カレンダーごとの色設定
-        const calendarColors = ['#60A5FA', '#3B82F6', '#34D399', '#8B5CF6'];
-
-        eventsDiv.innerHTML = events.map(event => {
-            const startDate = new Date(event.start.dateTime || event.start.date);
-            const endDate = new Date(event.end.dateTime || event.end.date);
-            const dateStr = `${startDate.getMonth() + 1}/${startDate.getDate()}`;
-            const timeStr = event.start.dateTime
-                ? `${startDate.getHours()}:${String(startDate.getMinutes()).padStart(2, '0')} - ${endDate.getHours()}:${String(endDate.getMinutes()).padStart(2, '0')}`
-                : '終日';
-
-            // カレンダーインデックスに応じた色を取得
-            const colorIndex = event.calendarIndex || 0;
-            const borderColor = calendarColors[colorIndex % calendarColors.length];
-
-            return `
-                <div class="event-item" style="border-left: 4px solid ${borderColor};">
-                    <div class="event-date">${dateStr}</div>
-                    <div class="event-info">
-                        <h3>${event.summary || '(タイトルなし)'}</h3>
-                        <p>${timeStr}</p>
-                        ${event.location ? `<p>📍 ${event.location}</p>` : ''}
-                    </div>
-                </div>
-            `;
-        }).join('');
-    } catch (error) {
-        console.error('カレンダー読み込みエラー:', error);
-        eventsDiv.innerHTML = `
-            <div class="empty-state">
-                <p>カレンダーの読み込みに失敗しました</p>
-            </div>
-        `;
-    }
-}
-
-// Googleカレンダーからイベントを取得
-async function loadCalendarEvents(config) {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()); // 今日の00:00:00
-    let timeMin, timeMax;
-
-    // 常に今日以降のイベントのみ取得
-    timeMin = today.toISOString();
-
-    if (calendarView === 'week') {
-        const weekEnd = new Date(today);
-        weekEnd.setDate(today.getDate() + 7);
-        timeMax = new Date(weekEnd.setHours(23, 59, 59, 999)).toISOString();
-    } else if (calendarView === 'month') {
-        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-        timeMax = new Date(monthEnd.setHours(23, 59, 59, 999)).toISOString();
-    } else if (calendarView === 'nextMonth') {
-        const nextMonthEnd = new Date(now.getFullYear(), now.getMonth() + 2, 0);
-        timeMax = new Date(nextMonthEnd.setHours(23, 59, 59, 999)).toISOString();
-    }
-
-    // 複数カレンダーIDに対応
-    const calendarIds = config.calendarIds || [config.calendarId || 'primary'];
-    let allEvents = [];
-
-    // 各カレンダーからイベントを取得
-    for (let i = 0; i < calendarIds.length; i++) {
-        const calendarId = calendarIds[i];
-        try {
-            const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?key=${config.calendarApiKey}&timeMin=${timeMin}&timeMax=${timeMax}&singleEvents=true&orderBy=startTime`;
-
-            const response = await fetch(url);
-            if (!response.ok) {
-                console.warn(`カレンダー ${calendarId} の取得に失敗`);
-                continue;
-            }
-
-            const data = await response.json();
-            // カレンダーインデックスを各イベントに追加
-            const eventsWithCalendarIndex = (data.items || []).map(event => ({
-                ...event,
-                calendarIndex: i
-            }));
-            allEvents = allEvents.concat(eventsWithCalendarIndex);
-        } catch (error) {
-            console.error(`カレンダー ${calendarId} エラー:`, error);
-        }
-    }
-
-    // 開始時刻でソート（今日の予定が最上部に来る）
-    allEvents.sort((a, b) => {
-        const startA = new Date(a.start.dateTime || a.start.date);
-        const startB = new Date(b.start.dateTime || b.start.date);
-        return startA - startB;
-    });
-
-    return allEvents;
-}
-
-// カレンダービューを変更
-function changeCalendarView(view) {
-    calendarView = view;
-
-    document.querySelectorAll('.cal-tab').forEach(tab => {
-        tab.classList.remove('active');
-    });
-    event.target.classList.add('active');
-
-    renderCalendar();
 }
 
 // ==========================================
@@ -750,18 +720,18 @@ async function renderNotices() {
         }
 
         noticeList.innerHTML = notices.map((notice, index) => `
-            <div class="notice-item" draggable="true" data-id="${notice.id}" data-index="${index}">
+            <div class="notice-item" draggable="true" data-id="${escapeHtml(notice.id)}" data-index="${index}">
                 <div class="notice-header">
                     <div class="notice-drag-handle">☰</div>
-                    <div class="notice-title">${notice.title}</div>
+                    <div class="notice-title">${escapeHtml(notice.title)}</div>
                     <div class="notice-actions">
-                        <button class="notice-edit" onclick="editNotice('${notice.id}')">✏️</button>
-                        <button class="notice-archive" onclick="archiveNotice('${notice.id}')" title="その他に移動">📁</button>
+                        <button class="notice-edit" onclick="editNotice(${jsArg(notice.id)})">✏️</button>
+                        <button class="notice-archive" onclick="archiveNotice(${jsArg(notice.id)})" title="その他に移動">📁</button>
                     </div>
                 </div>
-                <div class="notice-content">${notice.content}</div>
+                <div class="notice-content">${escapeHtml(notice.content)}</div>
                 <div class="notice-date">${(notice.date?.toDate ? notice.date.toDate() : new Date(notice.date)).toLocaleDateString('ja-JP')}</div>
-                ${notice.image ? `<img src="${notice.image}" alt="お知らせ画像" class="notice-image">` : ''}
+                ${notice.image ? `<img src="${escapeHtml(notice.image)}" alt="お知らせ画像" class="notice-image">` : ''}
             </div>
         `).join('');
 
@@ -908,15 +878,15 @@ async function renderArchivedNotices() {
         noticeList.innerHTML = notices.map(notice => `
             <div class="notice-item">
                 <div class="notice-header">
-                    <div class="notice-title">${notice.title}</div>
+                    <div class="notice-title">${escapeHtml(notice.title)}</div>
                     <div class="notice-actions">
-                        <button class="notice-restore" onclick="restoreNotice('${notice.id}')" title="ホームに戻す">↩️</button>
-                        <button class="notice-delete" onclick="deleteArchivedNotice('${notice.id}')" title="完全に削除">🗑️</button>
+                        <button class="notice-restore" onclick="restoreNotice(${jsArg(notice.id)})" title="ホームに戻す">↩️</button>
+                        <button class="notice-delete" onclick="deleteArchivedNotice(${jsArg(notice.id)})" title="完全に削除">🗑️</button>
                     </div>
                 </div>
-                <div class="notice-content">${notice.content}</div>
+                <div class="notice-content">${escapeHtml(notice.content)}</div>
                 <div class="notice-date">${(notice.date?.toDate ? notice.date.toDate() : new Date(notice.date)).toLocaleDateString('ja-JP')}</div>
-                ${notice.image ? `<img src="${notice.image}" alt="お知らせ画像" class="notice-image">` : ''}
+                ${notice.image ? `<img src="${escapeHtml(notice.image)}" alt="お知らせ画像" class="notice-image">` : ''}
             </div>
         `).join('');
     } catch (error) {
@@ -1016,7 +986,7 @@ async function editNotice(id) {
             document.getElementById('noticeTitle').value = notice.title;
             document.getElementById('noticeContent').value = notice.content;
             document.getElementById('noticeImagePreview').innerHTML = notice.image ?
-                `<img src="${notice.image}" alt="現在の画像" style="width: 100%; height: 10rem; object-fit: cover; border-radius: 0.5rem; margin-top: 0.5rem;">` : '';
+                `<img src="${escapeHtml(notice.image)}" alt="現在の画像" style="width: 100%; height: 10rem; object-fit: cover; border-radius: 0.5rem; margin-top: 0.5rem;">` : '';
             document.querySelector('#noticeModal h3').textContent = 'お知らせを編集';
             document.getElementById('saveNoticeBtn').textContent = '更新';
             openModal('noticeModal');
@@ -1179,18 +1149,18 @@ async function renderMessages() {
             const isSender = deviceUser && deviceUser === sender;
             const seenArea = msg.seen
                 ? `<span class="message-seen-badge">👀 みた</span>`
-                : (!isSender ? `<button class="message-seen-btn" onclick="markMessageSeen('${msg.id}')">みた</button>` : '<span class="message-unseen-label">未確認</span>');
+                : (!isSender ? `<button class="message-seen-btn" onclick="markMessageSeen(${jsArg(msg.id)})">みた</button>` : '<span class="message-unseen-label">未確認</span>');
             return `
             <div class="message-item ${colorClass}">
                 <div class="message-header">
                     <span class="message-to-label">${senderLabel}</span>
                     <div class="message-actions">
-                        <button class="message-edit" onclick="editMessage('${msg.id}')">✏️</button>
-                        <button class="message-archive" onclick="archiveMessage('${msg.id}')" title="その他に移動">📁</button>
+                        <button class="message-edit" onclick="editMessage(${jsArg(msg.id)})">✏️</button>
+                        <button class="message-archive" onclick="archiveMessage(${jsArg(msg.id)})" title="その他に移動">📁</button>
                     </div>
                 </div>
-                <div class="message-content">${msg.content}</div>
-                ${msg.image ? `<div class="message-image"><img src="${msg.image}" alt="画像" onclick="window.open('${msg.image}', '_blank')" style="max-width: 100%; border-radius: 0.5rem; margin-top: 0.5rem; cursor: pointer;"></div>` : ''}
+                <div class="message-content">${escapeHtml(msg.content)}</div>
+                ${msg.image ? `<div class="message-image"><img src="${escapeHtml(msg.image)}" alt="画像" onclick="window.open(${jsArg(msg.image)}, '_blank')" style="max-width: 100%; border-radius: 0.5rem; margin-top: 0.5rem; cursor: pointer;"></div>` : ''}
                 <div class="message-footer">
                     <span class="message-date">${(msg.date?.toDate ? msg.date.toDate() : new Date(msg.date)).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                     ${seenArea}
@@ -1252,11 +1222,11 @@ async function renderArchivedMessages() {
                 <div class="message-header">
                     <span class="message-to-label">${senderLabel}</span>
                     <div class="message-actions">
-                        <button class="message-restore" onclick="restoreMessage('${msg.id}')" title="ホームに戻す">↩️</button>
-                        <button class="message-delete" onclick="deleteArchivedMessage('${msg.id}')" title="完全に削除">🗑️</button>
+                        <button class="message-restore" onclick="restoreMessage(${jsArg(msg.id)})" title="ホームに戻す">↩️</button>
+                        <button class="message-delete" onclick="deleteArchivedMessage(${jsArg(msg.id)})" title="完全に削除">🗑️</button>
                     </div>
                 </div>
-                <div class="message-content">${msg.content}</div>
+                <div class="message-content">${escapeHtml(msg.content)}</div>
                 <div class="message-date">${(msg.date?.toDate ? msg.date.toDate() : new Date(msg.date)).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
             </div>
         `}).join('');
@@ -1431,8 +1401,8 @@ async function renderContacts() {
 
         contactList.innerHTML = contacts.map(contact => `
             <div class="contact-item">
-                <div class="contact-name">${contact.name}</div>
-                <a href="tel:${contact.phone}" class="contact-phone">📞 ${contact.phone}</a>
+                <div class="contact-name">${escapeHtml(contact.name)}</div>
+                <a href="tel:${escapeHtml(contact.phone)}" class="contact-phone">📞 ${escapeHtml(contact.phone)}</a>
             </div>
         `).join('');
     } catch (error) {
@@ -1503,15 +1473,15 @@ async function openContactEditModal() {
             `;
         } else {
             contactEditList.innerHTML = contacts.map(contact => `
-                <div class="contact-edit-item" id="edit-${contact.id}">
+                <div class="contact-edit-item" id="edit-${escapeHtml(contact.id)}">
                     <div class="contact-edit-header">
                         <div class="contact-edit-info">
-                            <div class="contact-edit-name">${contact.name}</div>
-                            <div class="contact-edit-phone">📞 ${contact.phone}</div>
+                            <div class="contact-edit-name">${escapeHtml(contact.name)}</div>
+                            <div class="contact-edit-phone">📞 ${escapeHtml(contact.phone)}</div>
                         </div>
                         <div class="contact-edit-actions">
-                            <button class="contact-edit-btn" onclick="editContactInline('${contact.id}')">編集</button>
-                            <button class="contact-delete-btn" onclick="deleteContactFromEdit('${contact.id}')">削除</button>
+                            <button class="contact-edit-btn" onclick="editContactInline(${jsArg(contact.id)})">編集</button>
+                            <button class="contact-delete-btn" onclick="deleteContactFromEdit(${jsArg(contact.id)})">削除</button>
                         </div>
                     </div>
                 </div>
@@ -1537,14 +1507,14 @@ async function editContactInline(id) {
         editItem.innerHTML = `
             <div class="contact-edit-header">
                 <div class="contact-edit-info" style="width: 100%;">
-                    <input type="text" id="editName-${id}" value="${contact.name}"
+                    <input type="text" id="editName-${escapeHtml(id)}" value="${escapeHtml(contact.name)}"
                            style="width: 100%; padding: 0.5rem; border: 1px solid #D1D5DB; border-radius: 0.375rem; margin-bottom: 0.5rem;">
-                    <input type="tel" id="editPhone-${id}" value="${contact.phone}"
+                    <input type="tel" id="editPhone-${escapeHtml(id)}" value="${escapeHtml(contact.phone)}"
                            style="width: 100%; padding: 0.5rem; border: 1px solid #D1D5DB; border-radius: 0.375rem; margin-bottom: 0.5rem;">
                 </div>
             </div>
             <div class="contact-edit-actions" style="justify-content: flex-end;">
-                <button class="contact-edit-btn" onclick="saveContactEdit('${id}')">保存</button>
+                <button class="contact-edit-btn" onclick="saveContactEdit(${jsArg(id)})">保存</button>
                 <button class="btn-secondary" style="padding: 0.25rem 0.625rem; font-size: 0.75rem;" onclick="openContactEditModal()">キャンセル</button>
             </div>
         `;
@@ -1769,16 +1739,16 @@ async function renderInsurances() {
         insuranceList.innerHTML = insurances.map(insurance => `
             <div class="insurance-item">
                 <div class="insurance-header">
-                    <div class="insurance-name">${insurance.name}</div>
-                    <span class="insurance-status ${insurance.status}">${insurance.status === 'active' ? '加入中' : '解約済み'}</span>
+                    <div class="insurance-name">${escapeHtml(insurance.name)}</div>
+                    <span class="insurance-status ${escapeHtml(insurance.status)}">${insurance.status === 'active' ? '加入中' : '解約済み'}</span>
                 </div>
-                <div class="insurance-info">📋 ${insurance.company}</div>
-                ${insurance.number ? `<div class="insurance-info">🔢 ${insurance.number}</div>` : ''}
+                <div class="insurance-info">📋 ${escapeHtml(insurance.company)}</div>
+                ${insurance.number ? `<div class="insurance-info">🔢 ${escapeHtml(insurance.number)}</div>` : ''}
                 ${insurance.premium ? `<div class="insurance-info">💰 月額 ${Number(insurance.premium).toLocaleString()}円</div>` : ''}
-                ${insurance.notes ? `<div class="insurance-info" style="margin-top: 0.5rem;">📝 ${insurance.notes}</div>` : ''}
+                ${insurance.notes ? `<div class="insurance-info" style="margin-top: 0.5rem;">📝 ${escapeHtml(insurance.notes)}</div>` : ''}
                 ${insuranceEditMode ? `<div class="insurance-actions">
-                    <button class="insurance-edit" onclick="editInsurance('${insurance.id}')">編集</button>
-                    <button class="insurance-delete" onclick="deleteInsurance('${insurance.id}')">削除</button>
+                    <button class="insurance-edit" onclick="editInsurance(${jsArg(insurance.id)})">編集</button>
+                    <button class="insurance-delete" onclick="deleteInsurance(${jsArg(insurance.id)})">削除</button>
                 </div>` : ''}
             </div>
         `).join('');
@@ -1915,13 +1885,13 @@ async function renderMemos() {
         memoList.innerHTML = memos.map(memo => `
             <div class="memo-item">
                 <div class="memo-header">
-                    <div class="memo-title">${memo.title || '無題'}</div>
+                    <div class="memo-title">${escapeHtml(memo.title || '無題')}</div>
                     <div class="memo-date">${memo.createdAt ? new Date(memo.createdAt.seconds * 1000).toLocaleDateString('ja-JP') : ''}</div>
                 </div>
-                <div class="memo-content">${memo.content ? memo.content.replace(/\n/g, '<br>') : ''}</div>
+                <div class="memo-content">${memo.content ? escapeHtml(memo.content).replace(/\n/g, '<br>') : ''}</div>
                 ${memoEditMode ? `<div class="memo-actions">
-                    <button class="memo-edit" onclick="editMemo('${memo.id}')">編集</button>
-                    <button class="memo-delete" onclick="deleteMemo('${memo.id}')">削除</button>
+                    <button class="memo-edit" onclick="editMemo(${jsArg(memo.id)})">編集</button>
+                    <button class="memo-delete" onclick="deleteMemo(${jsArg(memo.id)})">削除</button>
                 </div>` : ''}
             </div>
         `).join('');
@@ -2076,9 +2046,9 @@ function renderExpenseItemsList() {
         const name = itemName(item);
         const fixed = itemFixed(item);
         return `<div class="email-item expense-item-manage">
-            <div class="item-manage-name">${name}</div>
+            <div class="item-manage-name">${escapeHtml(name)}</div>
             <div class="item-manage-controls">
-                <input type="number" class="fixed-input" placeholder="固定額(任意)" value="${fixed ?? ''}"
+                <input type="number" class="fixed-input" placeholder="固定額(任意)" value="${escapeHtml(fixed ?? '')}"
                        onchange="setItemFixed('income',${index},this.value)">
                 ${deleteMode ? `<button class="email-remove" onclick="removeIncomeItem(${index})">✕</button>` : ''}
             </div>
@@ -2093,9 +2063,9 @@ function renderExpenseItemsList() {
         const hasSubs = subs.length > 0;
         let html = `<div class="expense-item-manage-group">
             <div class="email-item expense-item-manage">
-                <div class="item-manage-name">${name}</div>
+                <div class="item-manage-name">${escapeHtml(name)}</div>
                 <div class="item-manage-controls">
-                    ${!hasSubs ? `<input type="number" class="fixed-input" placeholder="固定額(任意)" value="${fixed ?? ''}"
+                    ${!hasSubs ? `<input type="number" class="fixed-input" placeholder="固定額(任意)" value="${escapeHtml(fixed ?? '')}"
                         onchange="setItemFixed('expense',${index},this.value)">` : ''}
                     ${deleteMode ? `<button class="email-remove" onclick="removeExpenseItem(${index})">✕</button>` : ''}
                 </div>
@@ -2104,7 +2074,7 @@ function renderExpenseItemsList() {
             html += `<div class="sub-list">`;
             subs.forEach((sub, si) => {
                 html += `<div class="sub-item-manage">
-                    <span class="sub-name">└ ${sub}</span>
+                    <span class="sub-name">└ ${escapeHtml(sub)}</span>
                     ${deleteMode ? `<button class="email-remove" onclick="removeSubItem(${index},${si})">✕</button>` : ''}
                 </div>`;
             });
@@ -2230,7 +2200,7 @@ function renderExpenseInputs() {
         const name = itemName(item);
         const fixed = itemFixed(item);
         return `<tr>
-            <td class="item-label">${name}${fixed != null ? ' <span class="fixed-badge">固定</span>' : ''}</td>
+            <td class="item-label">${escapeHtml(name)}${fixed != null ? ' <span class="fixed-badge">固定</span>' : ''}</td>
             <td class="item-input"><input type="number" id="income_${index}" placeholder="0" min="0"></td>
         </tr>`;
     }).join('');
@@ -2243,13 +2213,13 @@ function renderExpenseInputs() {
         const subs = itemSubs(item);
         // 親カテゴリは subs の有無に関わらず直接入力
         expenseHTML += `<tr class="${subs.length > 0 ? 'parent-item-row' : ''}">
-            <td class="item-label">${name}${fixed != null ? ' <span class="fixed-badge">固定</span>' : ''}</td>
+            <td class="item-label">${escapeHtml(name)}${fixed != null ? ' <span class="fixed-badge">固定</span>' : ''}</td>
             <td class="item-input"><input type="number" id="expense_${index}" placeholder="0" min="0"></td>
         </tr>`;
         // サブ項目は参考入力（合計には含めない）
         subs.forEach((sub, si) => {
             expenseHTML += `<tr class="sub-item-row">
-                <td class="item-label sub-label">└ ${sub}</td>
+                <td class="item-label sub-label">└ ${escapeHtml(sub)}</td>
                 <td class="item-input"><input type="number" id="expense_${index}_sub_${si}" placeholder="0" min="0" class="sub-input-ref"></td>
             </tr>`;
         });
@@ -2407,6 +2377,37 @@ function nextExpenseMonth() {
     renderExpenseInputs();
 }
 
+// Chart.js 遅延読み込み（2026-12-19 batch3）
+// 以前は index.html で静的に読み込んでいたが、収支グラフを開くまで不要なため初回描画時に読み込む。
+// 失敗時は reject するだけで、呼び出し側でグラフ描画のみスキップする（表やボタンは動かし続ける）。
+const CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+let chartJsLoadPromise = null;
+function loadChartJs() {
+    if (typeof window.Chart === 'function') return Promise.resolve(window.Chart);
+    if (!chartJsLoadPromise) {
+        chartJsLoadPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = CHART_JS_URL;
+            s.async = true;
+            s.onload = () => {
+                if (typeof window.Chart === 'function') {
+                    resolve(window.Chart);
+                } else {
+                    chartJsLoadPromise = null;
+                    reject(new Error('Chart.js が見つかりません'));
+                }
+            };
+            s.onerror = () => {
+                chartJsLoadPromise = null; // 次回の表示時に再試行できるようにする
+                s.remove();
+                reject(new Error('Chart.js の読み込みに失敗しました'));
+            };
+            document.head.appendChild(s);
+        });
+    }
+    return chartJsLoadPromise;
+}
+
 // 収支合計グラフを表示
 async function renderExpenseChart() {
     try {
@@ -2524,7 +2525,7 @@ async function renderExpenseChart() {
                     if (incomeEntries.length > 0) {
                         detailContent += '<div class="month-detail-section"><span class="month-detail-label income-label">収入</span>';
                         for (const [name, val] of incomeEntries) {
-                            detailContent += `<div class="month-detail-item"><span>${name}</span><span class="positive">${val.toLocaleString()}円</span></div>`;
+                            detailContent += `<div class="month-detail-item"><span>${escapeHtml(name)}</span><span class="positive">${val.toLocaleString()}円</span></div>`;
                         }
                         detailContent += '</div>';
                     }
@@ -2532,15 +2533,15 @@ async function renderExpenseChart() {
                         detailContent += '<div class="month-detail-section"><span class="month-detail-label expense-label">支出</span>';
                         for (const [name, val] of expenseEntries) {
                             if (typeof val === 'number') {
-                                detailContent += `<div class="month-detail-item"><span>${name}</span><span class="negative">${val.toLocaleString()}円</span></div>`;
+                                detailContent += `<div class="month-detail-item"><span>${escapeHtml(name)}</span><span class="negative">${val.toLocaleString()}円</span></div>`;
                             } else if (typeof val === 'object' && val !== null) {
                                 const displayTotal = (val._total != null) ? val._total :
                                     Object.entries(val).reduce((s, [k, v]) => s + (typeof v === 'number' ? v : 0), 0);
                                 if (displayTotal > 0) {
-                                    detailContent += `<div class="month-detail-item"><span>${name}</span><span class="negative">${displayTotal.toLocaleString()}円</span></div>`;
+                                    detailContent += `<div class="month-detail-item"><span>${escapeHtml(name)}</span><span class="negative">${displayTotal.toLocaleString()}円</span></div>`;
                                     for (const [subName, subVal] of Object.entries(val)) {
                                         if (subName !== '_total' && subVal > 0) {
-                                            detailContent += `<div class="month-detail-item month-detail-sub"><span>- ${subName}</span><span>(${subVal.toLocaleString()}円)</span></div>`;
+                                            detailContent += `<div class="month-detail-item month-detail-sub"><span>- ${escapeHtml(subName)}</span><span>(${subVal.toLocaleString()}円)</span></div>`;
                                         }
                                     }
                                 }
@@ -2571,6 +2572,14 @@ async function renderExpenseChart() {
         // カテゴリ別表示用にデータをキャッシュしてチップを更新
         cachedMonthlyData = monthlyRawData;
         renderCategoryChips();
+
+        // グラフ描画の直前で Chart.js を読み込む（失敗しても年間表・カテゴリ表は表示済み）
+        try {
+            await loadChartJs();
+        } catch (loadError) {
+            console.warn('グラフ描画をスキップ:', loadError.message);
+            return;
+        }
 
         const ctx = document.getElementById('expenseSummaryChart');
 
@@ -2663,17 +2672,17 @@ function renderCategoryChips() {
     let html = '';
     incomeItems.forEach(item => {
         const name = itemName(item);
-        const escaped = name.replace(/"/g, '&quot;');
-        html += `<button class="category-chip income-chip" data-category="${escaped}" data-type="income">${name}</button>`;
+        const escaped = escapeHtml(name);
+        html += `<button class="category-chip income-chip" data-category="${escaped}" data-type="income">${escaped}</button>`;
     });
     expenseItems.forEach(item => {
         const name = itemName(item);
-        const escaped = name.replace(/"/g, '&quot;');
+        const escaped = escapeHtml(name);
         const subs = itemSubs(item);
-        html += `<button class="category-chip expense-chip" data-category="${escaped}" data-type="expense">${name}</button>`;
+        html += `<button class="category-chip expense-chip" data-category="${escaped}" data-type="expense">${escaped}</button>`;
         subs.forEach(sub => {
-            const escapedSub = sub.replace(/"/g, '&quot;');
-            html += `<button class="category-chip expense-chip expense-sub-chip" data-category="${escapedSub}" data-type="expense-sub" data-parent="${escaped}">└ ${sub}</button>`;
+            const escapedSub = escapeHtml(sub);
+            html += `<button class="category-chip expense-chip expense-sub-chip" data-category="${escapedSub}" data-type="expense-sub" data-parent="${escaped}">└ ${escapedSub}</button>`;
         });
     });
     container.innerHTML = html;
@@ -2734,7 +2743,7 @@ function renderCategoryTable() {
         return;
     }
 
-    const headerCols = selectedCategories.map(c => `<th>${c.name}</th>`).join('');
+    const headerCols = selectedCategories.map(c => `<th>${escapeHtml(c.name)}</th>`).join('');
     let tableHTML = `<table class="expenses-table yearly-summary-table">
         <thead><tr><th>月</th>${headerCols}</tr></thead><tbody>`;
 
@@ -2853,14 +2862,14 @@ async function renderBirthdays() {
                 ? `${item.year}年（${toWareki(item.year)}）${item.note ? '　' + item.note : ''}`
                 : (item.note || '生年不明');
             return `
-            <tr class="bday-main-row" onclick="toggleBirthdayDetail('${item.id}')">
-                <td class="bday-col-name">${item.name}</td>
-                <td class="bday-col-date">${item.month}/${item.day}</td>
+            <tr class="bday-main-row" onclick="toggleBirthdayDetail(${jsArg(item.id)})">
+                <td class="bday-col-name">${escapeHtml(item.name)}</td>
+                <td class="bday-col-date">${escapeHtml(item.month)}/${escapeHtml(item.day)}</td>
                 <td class="bday-col-age">${ageStr}</td>
                 <td class="bday-col-days"><span class="birthday-badge ${badgeClass}">${badgeText}</span></td>
             </tr>
-            <tr class="bday-detail-row" id="bday-detail-${item.id}" style="display:none;">
-                <td colspan="4" class="bday-detail-cell">${detailStr}</td>
+            <tr class="bday-detail-row" id="bday-detail-${escapeHtml(item.id)}" style="display:none;">
+                <td colspan="4" class="bday-detail-cell">${escapeHtml(detailStr)}</td>
             </tr>`;
         }).join('');
         list.innerHTML = `<table class="expenses-table yearly-summary-table birthday-table">
@@ -2908,13 +2917,13 @@ async function openBirthdayManageModal() {
         manageList.innerHTML = items.map(item => `
             <div class="birthday-manage-row">
                 <div class="birthday-manage-info">
-                    <span class="birthday-manage-name">${item.name}</span>
-                    ${item.note ? `<span class="bday-note-inline">${item.note}</span>` : ''}
-                    <span class="birthday-manage-date">${item.month}月${item.day}日</span>
+                    <span class="birthday-manage-name">${escapeHtml(item.name)}</span>
+                    ${item.note ? `<span class="bday-note-inline">${escapeHtml(item.note)}</span>` : ''}
+                    <span class="birthday-manage-date">${escapeHtml(item.month)}月${escapeHtml(item.day)}日</span>
                 </div>
                 <div class="birthday-manage-actions">
-                    <button class="btn-icon-tiny" onclick="openBirthdayModal('${item.id}')">✏️</button>
-                    <button class="btn-icon-tiny" onclick="deleteBirthdayFromManage('${item.id}')">🗑️</button>
+                    <button class="btn-icon-tiny" onclick="openBirthdayModal(${jsArg(item.id)})">✏️</button>
+                    <button class="btn-icon-tiny" onclick="deleteBirthdayFromManage(${jsArg(item.id)})">🗑️</button>
                 </div>
             </div>`).join('');
     } catch (e) {
@@ -3033,11 +3042,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('photoInput').addEventListener('change', (e) => uploadPhotos(e.target.files));
     document.getElementById('prevMonth').addEventListener('click', previousMonth);
     document.getElementById('nextMonth').addEventListener('click', nextMonth);
-
-    // カレンダー
-    document.querySelectorAll('.cal-tab').forEach(tab => {
-        tab.addEventListener('click', (e) => changeCalendarView(e.target.dataset.view));
-    });
 
     // お知らせ
     document.getElementById('addNoticeBtn').addEventListener('click', () => openModal('noticeModal'));
@@ -3298,18 +3302,18 @@ async function renderExpiryItems() {
 
             const editBtns = expiryEditMode ? `
                         <div class="expiry-item-actions">
-                            <button class="btn-icon-simple" onclick="editExpiryItem('${item.id}')" title="編集">✏️</button>
-                            <button class="btn-icon-simple" onclick="deleteExpiryItem('${item.id}')" title="削除">🗑️</button>
+                            <button class="btn-icon-simple" onclick="editExpiryItem(${jsArg(item.id)})" title="編集">✏️</button>
+                            <button class="btn-icon-simple" onclick="deleteExpiryItem(${jsArg(item.id)})" title="削除">🗑️</button>
                         </div>` : '';
 
             return `
                 <div class="expiry-item">
                     <div class="expiry-item-header">
-                        <div class="expiry-item-name">📄 ${item.name}</div>
+                        <div class="expiry-item-name">📄 ${escapeHtml(item.name)}</div>
                         ${editBtns}
                     </div>
                     <div class="expiry-item-meta">
-                        <span class="expiry-date-range">〜 ${item.expiryDate}</span>
+                        <span class="expiry-date-range">〜 ${escapeHtml(item.expiryDate)}</span>
                         <span class="expiry-status-text ${barClass}">${statusText}</span>
                     </div>
                     <div class="expiry-bar-container">
@@ -3519,7 +3523,7 @@ async function renderMedicalHistory() {
             tableBody.innerHTML = `
                 <tr>
                     <td colspan="6" style="padding: 2rem; text-align: center; color: #9CA3AF; border: 1px solid #E5E7EB;">
-                        ${selectedMedicalPerson ? `${selectedMedicalPerson}の病歴がありません` : '人物を選択してください'}
+                        ${selectedMedicalPerson ? `${escapeHtml(selectedMedicalPerson)}の病歴がありません` : '人物を選択してください'}
                     </td>
                 </tr>
             `;
@@ -3536,21 +3540,21 @@ async function renderMedicalHistory() {
                 const meal = record.meal || '-';
                 const remarks = record.remarks || '-';
                 return `
-                    <tr style="border-bottom: 1px solid #E5E7EB; cursor: pointer;" onclick="openMedicalEditModal('${record.id}')">
+                    <tr style="border-bottom: 1px solid #E5E7EB; cursor: pointer;" onclick="openMedicalEditModal(${jsArg(record.id)})">
                         <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${dateStr}</td>
-                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${record.disease || '-'}</td>
-                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${time}</td>
-                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap; ${tempStyle}">${temp}</td>
-                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${symptoms}</td>
-                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${meal}</td>
-                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${remarks}</td>
+                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${escapeHtml(record.disease || '-')}</td>
+                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${escapeHtml(time)}</td>
+                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap; ${tempStyle}">${escapeHtml(temp)}</td>
+                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${escapeHtml(symptoms)}</td>
+                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${escapeHtml(meal)}</td>
+                        <td style="padding: 0.5rem; border: 1px solid #E5E7EB; text-align: center; white-space: nowrap;">${escapeHtml(remarks)}</td>
                     </tr>
                 `;
             }).join('');
         }
     } catch (error) {
         console.error('❌ 病歴読み込みエラー:', error);
-        tableBody.innerHTML = `<tr><td colspan="5" style="padding: 1rem; text-align: center; color: #EF4444;">読み込みエラー: ${error.message}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="5" style="padding: 1rem; text-align: center; color: #EF4444;">読み込みエラー: ${escapeHtml(error.message)}</td></tr>`;
     }
 
     // 人物ボタンを更新
@@ -3582,9 +3586,9 @@ function updateMedicalPersonButtons() {
     console.log('🎯 選択人物:', activePerson, '（保存:', savedPerson, '）');
 
     container.innerHTML = medicalPersonList.map(person => `
-        <button onclick="changeMedicalPersonButton('${person}')"
+        <button onclick="changeMedicalPersonButton(${jsArg(person)})"
                 style="padding: 0.5rem 0.75rem; border: ${activePerson === person ? 'none' : '2px solid #E5E7EB'}; background: ${activePerson === person ? '#667eea' : 'white'}; color: ${activePerson === person ? 'white' : '#374151'}; border-radius: 0.375rem; font-size: 0.875rem; cursor: pointer; font-weight: ${activePerson === person ? '600' : '400'};">
-            ${person}
+            ${escapeHtml(person)}
         </button>
     `).join('');
 
@@ -3703,8 +3707,8 @@ async function loadMedicalPersons() {
     const personList = document.getElementById('personList');
     personList.innerHTML = medicalPersonList.map(person => `
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: #F3F4F6; border-radius: 0.375rem; margin-bottom: 0.5rem;">
-            <span style="font-weight: 500;">${person}</span>
-            <button onclick="deleteMedicalPerson('${person}')" style="background: #EF4444; color: white; border: none; padding: 0.25rem 0.75rem; border-radius: 0.375rem; cursor: pointer; font-size: 0.75rem;">削除</button>
+            <span style="font-weight: 500;">${escapeHtml(person)}</span>
+            <button onclick="deleteMedicalPerson(${jsArg(person)})" style="background: #EF4444; color: white; border: none; padding: 0.25rem 0.75rem; border-radius: 0.375rem; cursor: pointer; font-size: 0.75rem;">削除</button>
         </div>
     `).join('');
 }
@@ -3767,6 +3771,8 @@ async function deleteMedicalPerson(person) {
 // 削除対象の病歴を読み込み
 async function loadMedicalRecordsForDelete() {
     const deleteList = document.getElementById('recordDeleteList');
+    // 2026-12-19 batch3: index.html に recordDeleteList が無いため null ガード（catch 内での二次エラー防止）
+    if (!deleteList) return;
 
     try {
         const snapshot = await db.collection('medicalHistory').orderBy('date', 'desc').get();
@@ -3786,10 +3792,10 @@ async function loadMedicalRecordsForDelete() {
             return `
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 0.375rem; margin-bottom: 0.5rem;">
                     <div>
-                        <div style="font-weight: 500; color: #111827;">${record.person || '-'} / ${record.disease}</div>
+                        <div style="font-weight: 500; color: #111827;">${escapeHtml(record.person || '-')} / ${escapeHtml(record.disease)}</div>
                         <div style="font-size: 0.8rem; color: #6B7280;">${dateStr}</div>
                     </div>
-                    <button onclick="deleteMedicalRecordFromSettings('${record.id}')" style="background: #EF4444; color: white; border: none; padding: 0.25rem 0.75rem; border-radius: 0.375rem; cursor: pointer; font-size: 0.75rem;">削除</button>
+                    <button onclick="deleteMedicalRecordFromSettings(${jsArg(record.id)})" style="background: #EF4444; color: white; border: none; padding: 0.25rem 0.75rem; border-radius: 0.375rem; cursor: pointer; font-size: 0.75rem;">削除</button>
                 </div>
             `;
         }).join('');
@@ -3976,9 +3982,9 @@ function renderEditMedicalPersonButtons(selectedPerson = '') {
     const person = selectedPerson || (currentEditRecord ? currentEditRecord.person : '');
 
     container.innerHTML = medicalPersonList.map(p => `
-        <button onclick="setEditMedicalPerson('${p}')"
+        <button onclick="setEditMedicalPerson(${jsArg(p)})"
                 style="padding: 0.5rem 1rem; border: 2px solid ${person === p ? '#667eea' : '#E5E7EB'}; background: ${person === p ? '#667eea' : 'white'}; color: ${person === p ? 'white' : '#374151'}; border-radius: 0.375rem; font-size: 0.875rem; cursor: pointer; font-weight: ${person === p ? '600' : '400'}; transition: all 0.2s;">
-            ${p}
+            ${escapeHtml(p)}
         </button>
     `).join('');
 }
@@ -4171,9 +4177,7 @@ contacts (コレクション)
 
 settings (コレクション)
   └── config
-      ├── allowedEmails: ["user1@gmail.com", "user2@gmail.com"]
-      ├── calendarApiKey: "AIza..."
-      └── calendarId: "primary"
+      └── allowedEmails: ["user1@gmail.com", "user2@gmail.com"]
 
 ==========================================
 */

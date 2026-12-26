@@ -147,11 +147,11 @@ function addTimelineInputRow(time = '', location = '', memo = '') {
     rowDiv.style.cssText = 'margin-bottom: 0.5rem;';
     rowDiv.innerHTML = `
         <div style="display: grid; grid-template-columns: 80px 1fr 30px; gap: 0.5rem; margin-bottom: 0.25rem;">
-            <input type="time" class="timeline-time-input" value="${defaultTime}" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
-            <input type="text" class="timeline-location-input" value="${location}" placeholder="場所を入力" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
+            <input type="time" class="timeline-time-input" value="${escapeHtml(defaultTime)}" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
+            <input type="text" class="timeline-location-input" value="${escapeHtml(location)}" placeholder="場所を入力" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
             <button onclick="removeTimelineInputRow('${rowId}')" style="background: transparent; border: none; cursor: pointer; font-size: 1.1rem; color: #EF4444;" title="削除">🗑️</button>
         </div>
-        <textarea class="timeline-memo-input" placeholder="メモ (任意)" style="width: 100%; padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.75rem; min-height: 40px; resize: vertical; margin-bottom: 0.25rem;">${memo}</textarea>
+        <textarea class="timeline-memo-input" placeholder="メモ (任意)" style="width: 100%; padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.75rem; min-height: 40px; resize: vertical; margin-bottom: 0.25rem;">${escapeHtml(memo)}</textarea>
     `;
     container.appendChild(rowDiv);
 }
@@ -300,8 +300,8 @@ function renderTimelineEntries() {
                     <button id="toggleEditModeBtn" onclick="event.stopPropagation(); toggleTimelineEditMode()" style="background: transparent; border: none; font-size: 1.25rem; cursor: pointer; padding: 0.25rem;" title="編集モード">✏️</button>
                     <button onclick="event.stopPropagation(); deleteTimelineTrip()" style="background: transparent; border: none; font-size: 1.25rem; cursor: pointer; padding: 0.25rem;" title="削除">🗑️</button>
                 </div>
-                <h3 style="font-size: 1.125rem; margin-bottom: 0.25rem; font-weight: 600;">${trip.name}</h3>
-                <p style="font-size: 0.875rem; opacity: 0.7;">${trip.date}</p>
+                <h3 style="font-size: 1.125rem; margin-bottom: 0.25rem; font-weight: 600;">${escapeHtml(trip.name)}</h3>
+                <p style="font-size: 0.875rem; opacity: 0.7;">${escapeHtml(trip.date)}</p>
             </div>
         `;
         return;
@@ -313,8 +313,8 @@ function renderTimelineEntries() {
                 <button id="toggleEditModeBtn" onclick="event.stopPropagation(); toggleTimelineEditMode()" style="background: transparent; border: none; font-size: 1.25rem; cursor: pointer; padding: 0.25rem;" title="編集モード">✏️</button>
                 <button onclick="event.stopPropagation(); deleteTimelineTrip()" style="background: transparent; border: none; font-size: 1.25rem; cursor: pointer; padding: 0.25rem;" title="削除">🗑️</button>
             </div>
-            <h3 style="font-size: 1.125rem; margin-bottom: 0.25rem; font-weight: 600;">${trip.name}</h3>
-            <p style="font-size: 0.875rem; opacity: 0.7;">${trip.date} - ${trip.entries.length}件のログ</p>
+            <h3 style="font-size: 1.125rem; margin-bottom: 0.25rem; font-weight: 600;">${escapeHtml(trip.name)}</h3>
+            <p style="font-size: 0.875rem; opacity: 0.7;">${escapeHtml(trip.date)} - ${trip.entries.length}件のログ</p>
         </div>
         <div id="editModeActions" style="display: none; margin-bottom: 0.5rem; padding: 0.5rem; background: #F3F4F6; border-radius: 0.5rem;">
             <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
@@ -325,20 +325,20 @@ function renderTimelineEntries() {
     `;
 
     const timelineHTML = trip.entries.map((entry, index) => `
-        <div class="timeline-entry-item" data-entry-id="${entry.id}" data-entry-index="${index}" style="position: relative; margin-bottom: 0.5rem; padding: 0.75rem 1rem; background: white; border-radius: 0.5rem; border-left: 4px solid #667eea; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: all 0.2s;">
+        <div class="timeline-entry-item" data-entry-id="${escapeHtml(entry.id)}" data-entry-index="${index}" style="position: relative; margin-bottom: 0.5rem; padding: 0.75rem 1rem; background: white; border-radius: 0.5rem; border-left: 4px solid #667eea; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: all 0.2s;">
             <div class="timeline-entry-view">
                 <div style="display: flex; align-items: baseline; gap: 0.75rem;">
-                    <span style="font-weight: 700; color: #667eea; font-size: 0.85rem; min-width: 45px;">${entry.time}</span>
-                    <span style="font-size: 1rem; font-weight: 600; color: #1F2937; flex: 1;">${entry.location}</span>
+                    <span style="font-weight: 700; color: #667eea; font-size: 0.85rem; min-width: 45px;">${escapeHtml(entry.time)}</span>
+                    <span style="font-size: 1rem; font-weight: 600; color: #1F2937; flex: 1;">${escapeHtml(entry.location)}</span>
                 </div>
-                ${entry.memo ? `<div style="color: #6B7280; font-size: 0.85rem; line-height: 1.5; margin-top: 0.5rem; padding-left: 53px;">${entry.memo}</div>` : ''}
+                ${entry.memo ? `<div style="color: #6B7280; font-size: 0.85rem; line-height: 1.5; margin-top: 0.5rem; padding-left: 53px;">${escapeHtml(entry.memo)}</div>` : ''}
             </div>
             <div class="timeline-entry-edit" style="display: none;">
                 <div style="display: grid; grid-template-columns: 80px 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
-                    <input type="time" class="edit-time-input" value="${entry.time}" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
-                    <input type="text" class="edit-location-input" value="${entry.location}" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
+                    <input type="time" class="edit-time-input" value="${escapeHtml(entry.time)}" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
+                    <input type="text" class="edit-location-input" value="${escapeHtml(entry.location)}" style="padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.8rem;">
                 </div>
-                <textarea class="edit-memo-input" style="width: 100%; padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.75rem; min-height: 40px; resize: vertical;">${entry.memo || ''}</textarea>
+                <textarea class="edit-memo-input" style="width: 100%; padding: 0.4rem; border: 2px solid #E5E7EB; border-radius: 0.375rem; font-size: 0.75rem; min-height: 40px; resize: vertical;">${escapeHtml(entry.memo || '')}</textarea>
                 <div class="timeline-entry-controls" style="margin-top: 0.5rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
                     <button onclick="moveTimelineEntryUp(${index})" ${index === 0 ? 'disabled' : ''} style="background: #E5E7EB; border: none; border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.85rem; ${index === 0 ? 'opacity: 0.3; cursor: not-allowed;' : ''}" title="上へ">↑ 上へ</button>
                     <button onclick="moveTimelineEntryDown(${index})" ${index === trip.entries.length - 1 ? 'disabled' : ''} style="background: #E5E7EB; border: none; border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.85rem; ${index === trip.entries.length - 1 ? 'opacity: 0.3; cursor: not-allowed;' : ''}" title="下へ">↓ 下へ</button>

@@ -186,9 +186,9 @@ function renderPersonTabs() {
     if (packingPersonTabs) {
         packingPersonTabs.innerHTML = people.map(person => `
             <button class="packing-person-tab ${person.id === currentPackingPersonTab ? 'active' : ''}"
-                    data-person="${person.id}"
-                    onclick="selectPackingPersonTab('${person.id}')">
-                ${person.icon} ${person.name}
+                    data-person="${escapeHtml(person.id)}"
+                    onclick="selectPackingPersonTab(${jsArg(person.id)})">
+                ${escapeHtml(person.icon)} ${escapeHtml(person.name)}
             </button>
         `).join('');
     }
@@ -196,9 +196,9 @@ function renderPersonTabs() {
     if (personFilterBtns) {
         personFilterBtns.innerHTML = people.map(person => `
             <button class="person-filter-btn ${person.id === currentPersonFilter ? 'active' : ''}"
-                    data-person="${person.id}"
-                    onclick="filterByPerson('${person.id}')">
-                ${person.icon} ${person.name}
+                    data-person="${escapeHtml(person.id)}"
+                    onclick="filterByPerson(${jsArg(person.id)})">
+                ${escapeHtml(person.icon)} ${escapeHtml(person.name)}
             </button>
         `).join('');
     }
@@ -246,7 +246,7 @@ function renderChecklist() {
             const packed = item.categories[currentCategory]?.packed || false;
             return `
                 <div class="checklist-item ${packed ? 'checked' : ''}" onclick="togglePackedStatus(${realIndex})">
-                    <span style="flex: 1; font-size: 0.75rem;">${item.name} ${quantity > 1 ? `×${quantity}` : ''}</span>
+                    <span style="flex: 1; font-size: 0.75rem;">${escapeHtml(item.name)} ${quantity > 1 ? `×${quantity}` : ''}</span>
                 </div>
             `;
         }).join('');
@@ -271,14 +271,14 @@ function renderChecklist() {
                         <button class="reorder-btn" onclick="moveItemUp(${realIndex})" ${filterIndex === 0 ? 'disabled' : ''} style="font-size: 0.75rem; padding: 0.1rem 0.3rem;">▲</button>
                         <button class="reorder-btn" onclick="moveItemDown(${realIndex})" ${filterIndex === filteredItems.length - 1 ? 'disabled' : ''} style="font-size: 0.75rem; padding: 0.1rem 0.3rem;">▼</button>
                     </div>
-                    <span style="flex: 1; font-size: 0.75rem;">${item.name}</span>
+                    <span style="flex: 1; font-size: 0.75rem;">${escapeHtml(item.name)}</span>
                 </div>
             `;
         } else if (isEditMode) {
             // 編集モード
             return `
                 <div style="display: flex; align-items: center; gap: 0.2rem; padding: 0.35rem; background: white; border: 1px solid #E5E7EB; border-radius: 0.25rem; min-width: 0; overflow: hidden;">
-                    <input type="text" value="${item.name}" onchange="updateItemName(${realIndex}, this.value)" style="flex: 1; padding: 0.25rem; border: none; outline: none; font-size: 0.7rem; min-width: 0;">
+                    <input type="text" value="${escapeHtml(item.name)}" onchange="updateItemName(${realIndex}, this.value)" style="flex: 1; padding: 0.25rem; border: none; outline: none; font-size: 0.7rem; min-width: 0;">
                     <button onclick="event.stopPropagation(); removeChecklistItem(${realIndex})" style="background: transparent; border: none; font-size: 0.95rem; padding: 0; cursor: pointer; line-height: 1; flex-shrink: 0;">🗑️</button>
                 </div>
             `;
@@ -286,7 +286,7 @@ function renderChecklist() {
             // 通常モード
             return `
                 <div class="checklist-item ${isChecked ? 'checked' : ''}" onclick="toggleChecklistItem(${realIndex})">
-                    <span style="flex: 1; font-size: 0.75rem;">${item.name}</span>
+                    <span style="flex: 1; font-size: 0.75rem;">${escapeHtml(item.name)}</span>
                     ${isChecked ? `
                         <select class="quantity-select" onclick="event.stopPropagation()" onchange="setQuantity(${realIndex}, this.value)" style="font-size: 0.75rem;">
                             ${quantityOptions}
@@ -372,8 +372,12 @@ async function removeChecklistItem(index) {
 
 // アイテムを追加
 async function addChecklistItem() {
-    const input = document.getElementById('checklistItemName');
-    const personSelect = document.getElementById('checklistItemPerson');
+    // 2026-12-19 batch3: id 重複解消のため、アイテム追加モーダル側の入力欄は checklistItemModalName/Person に改名。
+    // そのモーダルが表示中ならそちらを、そうでなければ従来どおりカテゴリ編集モーダル側（Enterキー経由）を読む。
+    const itemModal = document.getElementById('checklistItemModal');
+    const useItemModal = itemModal && itemModal.style.display !== 'none';
+    const input = document.getElementById(useItemModal ? 'checklistItemModalName' : 'checklistItemName');
+    const personSelect = document.getElementById(useItemModal ? 'checklistItemModalPerson' : 'checklistItemPerson');
     if (!input || !personSelect) return;
 
     const name = input.value.trim();
@@ -462,9 +466,9 @@ function renderCategoryButtons() {
 
     container.innerHTML = categories.map(cat => `
         <button class="category-btn ${cat.id === currentCategory ? 'active' : ''}"
-                data-category="${cat.id}"
-                onclick="selectCategory('${cat.id}')">
-            ${cat.icon ? cat.icon + ' ' : ''}${cat.name}
+                data-category="${escapeHtml(cat.id)}"
+                onclick="selectCategory(${jsArg(cat.id)})">
+            ${cat.icon ? escapeHtml(cat.icon) + ' ' : ''}${escapeHtml(cat.name)}
         </button>
     `).join('');
 }
@@ -478,7 +482,7 @@ function renderCategoryEditModal() {
         const displayValue = (cat.icon ? cat.icon + ' ' : '') + cat.name;
         return `
             <div style="display: flex; align-items: stretch; gap: 0.2rem; margin-bottom: 0.2rem;">
-                <input type="text" value="${displayValue}" onchange="updateCategoryDisplay(${index}, this.value)" placeholder="📝 カテゴリ名" style="flex: 1; font-weight: 500; padding: 0.4rem; border: 1px solid #E5E7EB; border-radius: 0.25rem; font-size: 0.8rem; background: white;">
+                <input type="text" value="${escapeHtml(displayValue)}" onchange="updateCategoryDisplay(${index}, this.value)" placeholder="📝 カテゴリ名" style="flex: 1; font-weight: 500; padding: 0.4rem; border: 1px solid #E5E7EB; border-radius: 0.25rem; font-size: 0.8rem; background: white;">
                 <button onclick="removeCategory(${index})" style="background: transparent; border: 1px solid #E5E7EB; border-radius: 0.25rem; font-size: 0.9rem; padding: 0.4rem; cursor: pointer; opacity: 0.6; display: flex; align-items: center; justify-content: center;">🗑️</button>
             </div>
         `;
@@ -866,7 +870,9 @@ async function updatePersonDisplay(index, value) {
 
 // 人物編集モーダルを描画
 function renderPersonEditModal() {
-    const personList = document.getElementById('personList');
+    // 2026-12-19 batch3: 病歴設定モーダルにも id="personList" があり（DOM上はそちらが先）、
+    // 以前はチェックリストの人物一覧が病歴モーダル側へ描画されていたため、専用 id に分けた。
+    const personList = document.getElementById('checklistPersonList');
     if (!personList) return;
 
     personList.innerHTML = people.map((person, index) => {
@@ -874,7 +880,7 @@ function renderPersonEditModal() {
         const isCommon = person.id === 'common';
         return `
             <div style="display: flex; align-items: stretch; gap: 0.2rem; margin-bottom: 0.2rem;">
-                <input type="text" value="${displayValue}" onchange="updatePersonDisplay(${index}, this.value)" placeholder="👤 人物名" style="flex: 1; font-weight: 500; padding: 0.4rem; border: 1px solid #E5E7EB; border-radius: 0.25rem; font-size: 0.8rem; background: white;">
+                <input type="text" value="${escapeHtml(displayValue)}" onchange="updatePersonDisplay(${index}, this.value)" placeholder="👤 人物名" style="flex: 1; font-weight: 500; padding: 0.4rem; border: 1px solid #E5E7EB; border-radius: 0.25rem; font-size: 0.8rem; background: white;">
                 <button onclick="removePerson(${index})" style="background: transparent; border: 1px solid #E5E7EB; border-radius: 0.25rem; font-size: 0.9rem; padding: 0.4rem; cursor: pointer; opacity: ${isCommon ? '0.3' : '0.6'}; display: flex; align-items: center; justify-content: center;" ${isCommon ? 'disabled' : ''}>🗑️</button>
             </div>
         `;
@@ -883,11 +889,11 @@ function renderPersonEditModal() {
 
 // 人物セレクトボックスのオプションを更新
 function renderPersonSelectOptions() {
-    const selects = document.querySelectorAll('#checklistItemPerson');
+    const selects = document.querySelectorAll('#checklistItemPerson, #checklistItemModalPerson');
     selects.forEach(select => {
         const currentValue = select.value;
         select.innerHTML = people.map(person =>
-            `<option value="${person.id}">${person.icon} ${person.name}</option>`
+            `<option value="${escapeHtml(person.id)}">${escapeHtml(person.icon)} ${escapeHtml(person.name)}</option>`
         ).join('');
         select.value = currentValue;
     });

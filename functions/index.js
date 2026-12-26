@@ -15,8 +15,6 @@ exports.chatWithClaude = onRequest({secrets: [claudeApiKey]}, (request, response
   return cors(request, response, async () => {
     const apiKey = process.env.CLAUDE_API_KEY;
 
-    console.log('API Key exists:', !!apiKey);
-    console.log('API Key length:', apiKey?.length || 0);
 
     const anthropic = new Anthropic({
       apiKey: apiKey,
@@ -27,14 +25,35 @@ exports.chatWithClaude = onRequest({secrets: [claudeApiKey]}, (request, response
       return;
     }
 
+    // 認証必須（2026-12-19監査: 以前は未認証で誰でもClaude APIを呼べてしまう状態だった）
+    // Firebase IDトークンを検証し、settings/config の allowedEmails にある家族だけ許可する
+    let decoded;
     try {
-      const { messages, userId } = request.body;
+      const authHeader = request.headers.authorization || '';
+      const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+      if (!idToken) {
+        response.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      decoded = await admin.auth().verifyIdToken(idToken);
+      const configSnap = await admin.firestore().collection('settings').doc('config').get();
+      const allowedEmails = configSnap.exists ? (configSnap.data().allowedEmails || []) : [];
+      if (!decoded.email_verified || !allowedEmails.includes(decoded.email)) {
+        response.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+    } catch (authError) {
+      response.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
 
-      console.log('Received messages:', JSON.stringify(messages));
-      console.log('User ID:', userId);
+    try {
+      const { messages } = request.body;
+      // 保存先はリクエスト指定ではなく認証済みユーザーのuidに固定する
+      const userId = decoded.uid;
 
-      if (!messages || !Array.isArray(messages)) {
-        response.status(400).send('Invalid request: messages array required');
+      if (!messages || !Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
+        response.status(400).send('Invalid request: messages array required (1-50 items)');
         return;
       }
 

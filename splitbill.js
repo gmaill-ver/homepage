@@ -155,7 +155,7 @@ function updateSplitNameList() {
         ...splitExpenses.map(e => e.payer),
         ...Object.keys(splitCumulativeBalances)
     ]);
-    nameList.innerHTML = [...allNames].map(name => `<option value="${name}">`).join('');
+    nameList.innerHTML = [...allNames].map(name => `<option value="${escapeHtml(name)}">`).join('');
 }
 
 // 表示を更新
@@ -168,8 +168,8 @@ function updateSplitBillDisplay() {
         expenseList.innerHTML = splitExpenses.map((expense, index) => `
             <div style="background: #F9FAFB; padding: 0.5rem; border-radius: 0.375rem; margin-bottom: 0.25rem; display: flex; justify-content: space-between; align-items: center;">
                 <div style="flex: 1;">
-                    <div style="font-weight: bold; color: #333; font-size: 0.875rem;">${expense.name}</div>
-                    <div style="font-size: 0.75rem; color: #666;">${expense.payer}が支払い</div>
+                    <div style="font-weight: bold; color: #333; font-size: 0.875rem;">${escapeHtml(expense.name)}</div>
+                    <div style="font-size: 0.75rem; color: #666;">${escapeHtml(expense.payer)}が支払い</div>
                 </div>
                 <div style="font-size: 1rem; font-weight: bold; color: #667eea; margin-left: 0.5rem;">¥${expense.amount.toLocaleString()}</div>
                 <button onclick="deleteSplitExpense(${index})" style="background: #EF4444; color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; margin-left: 0.5rem; cursor: pointer;">削除</button>
@@ -233,7 +233,7 @@ function updateSplitBillDisplay() {
             return `
                 <div style="background: ${balance >= 0 ? '#E8F5E9' : '#FFEBEE'}; padding: 0.5rem; border-radius: 0.375rem; margin-bottom: 0.25rem; display: flex; justify-content: space-between; align-items: center;">
                     <div style="flex: 1;">
-                        <div style="font-weight: bold; color: #333; font-size: 0.875rem;">${person}</div>
+                        <div style="font-weight: bold; color: #333; font-size: 0.875rem;">${escapeHtml(person)}</div>
                         ${statusText ? `<div style="font-size: 0.7rem; color: #666; margin-top: 0.125rem;">${statusText}</div>` : ''}
                     </div>
                     <div style="font-size: 1rem; font-weight: bold; color: ${balanceColor};">${balanceText}</div>
@@ -260,15 +260,15 @@ function updateSplitHistoryDisplay() {
         const balances = settlement.balances || {};
         const balanceText = Object.keys(balances)
             .filter(person => Math.round(balances[person]) !== 0)
-            .map(person => `${person}: ${balances[person] >= 0 ? 'もらう' : '払う'} ¥${Math.round(Math.abs(balances[person])).toLocaleString()}`)
+            .map(person => `${escapeHtml(person)}: ${balances[person] >= 0 ? 'もらう' : '払う'} ¥${Math.round(Math.abs(balances[person])).toLocaleString()}`)
             .join(' / ');
         const expenseText = settlement.expenses.length
-            ? settlement.expenses.map(e => `${e.name} (${e.payer}: ¥${e.amount.toLocaleString()})`).join(', ')
+            ? settlement.expenses.map(e => `${escapeHtml(e.name)} (${escapeHtml(e.payer)}: ¥${e.amount.toLocaleString()})`).join(', ')
             : '繰越分の精算';
         return `
         <div style="background: #F5F5F5; padding: 0.5rem; border-radius: 0.375rem; margin-bottom: 0.25rem; display: flex; align-items: flex-start; gap: 0.5rem;">
             <div style="flex: 1; min-width: 0;">
-                <div style="font-weight: bold; color: #333; margin-bottom: 0.25rem; font-size: 0.875rem;">精算 #${index + 1} - ${settlement.date}</div>
+                <div style="font-weight: bold; color: #333; margin-bottom: 0.25rem; font-size: 0.875rem;">精算 #${index + 1} - ${escapeHtml(settlement.date)}</div>
                 <div style="font-size: 0.75rem; color: #666; margin: 0.125rem 0;">合計: ¥${settlement.total.toLocaleString()}</div>
                 <div style="font-size: 0.75rem; color: #666;">${expenseText}</div>
                 ${balanceText ? `<div style="font-size: 0.75rem; color: #666; margin-top: 0.125rem;">${balanceText}</div>` : ''}
