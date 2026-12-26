@@ -27,7 +27,7 @@
 .pl h2 em{font-style:normal;color:#ff9c8c}
 .pond{display:flex;flex-wrap:wrap;gap:1px;max-width:154px}
 .pond .mj,.melds .mj{--w:24px}
-.melds{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}.melds span{display:flex;gap:0}
+.melds{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}.melds>span{display:flex;gap:0}
 .melds .mj{--w:19px}
 #wait{font-size:12px;color:#a9b8ae;min-height:30px;display:flex;align-items:center;justify-content:center;gap:2px}
 #wait .mj{--w:18px}
@@ -40,10 +40,15 @@
 .res .tiles{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}.res .tiles .mj{--w:21px}
 .res .y{display:flex;justify-content:space-between;font-size:14px}
 .res .big{font-size:22px;color:#ffd27a;font-weight:700}
+.help{max-height:90dvh;overflow:auto;width:min(100%,460px);text-align:left;font-size:14px;line-height:1.75}
+.help h3{font-size:15px;color:#ffd27a;margin-top:8px}
+.help .ex{display:flex;flex-wrap:wrap;gap:1px 0;margin:4px 0}.help .ex>span{display:flex;margin-right:6px}.help .ex .mj{--w:20px}
+.help ol,.help ul{padding-left:1.4em}.help button{flex:none}
+.mj.tip{outline:3px solid #6fd3ff;transform:translateY(-10px)}
 </style>
 </head>
 <body>
-<nav><a href="../">← ゲーム</a><h1>麻雀</h1><button id="menu" style="flex:0;min-width:64px;padding:6px 10px">新規</button></nav>
+<nav><a href="../">← ゲーム</a><h1>麻雀</h1><span style="display:flex;gap:4px"><button id="howto" style="flex:0;min-width:64px;padding:6px 8px;white-space:nowrap">遊び方</button><button id="menu" style="flex:0;min-width:52px;padding:6px 8px;white-space:nowrap">新規</button></span></nav>
 <div id="top"><span id="kyoku"></span><span id="dora"></span></div>
 <div id="tables"></div>
 <div id="msg" role="status"></div>
@@ -56,13 +61,60 @@
   <label><span>長さ</span><select id="rounds"><option value="1">東風戦（4局〜）</option><option value="2">半荘戦（8局〜）</option></select></label>
   <button class="go" id="start">始める</button><button id="close">閉じる</button>
 </div></div>
+<div class="over" id="help" hidden><div class="box help">
+  <h3>ひとことで言うと</h3>
+  <p>14枚で「3枚組を4つ＋同じ牌2枚」の形を、ほかの3人より先に作るゲームです。</p>
+  <div class="ex" data-ex="123m 456p 789s 555m 22z"></div>
+  <h3>牌は3種類＋字牌</h3>
+  <p>萬子（まんず）・筒子（ぴんず）・索子（そうず）は1〜9。索子の1は「鳥」です。</p>
+  <div class="ex" data-ex="123m 123p 123s"></div>
+  <p>字牌は東南西北と白發中。数字の並びは作れず、同じ牌を集めます。</p>
+  <div class="ex" data-ex="1234z 567z"></div>
+  <h3>3枚組の作り方</h3>
+  <ul><li><b>順子（しゅんつ）</b>：同じ種類の連続した3つ</li></ul>
+  <div class="ex" data-ex="234m 678s"></div>
+  <ul><li><b>刻子（こーつ）</b>：同じ牌3枚</li></ul>
+  <div class="ex" data-ex="777p 666z"></div>
+  <ul><li>残りの2枚は同じ牌（<b>雀頭</b>）</li></ul>
+  <div class="ex" data-ex="99s"></div>
+  <h3>1回の手番</h3>
+  <ol><li>山から1枚引く（自動）。右端に離れて出ます</li><li>いらない牌を1枚捨てる（2回タップ）</li><li>これを順番にくり返します</li></ol>
+  <h3>あと1枚になったら</h3>
+  <p>「テンパイ」です。画面に「待ち」の牌が出ます。自分で引いて完成が<b>ツモ</b>、ほかの人が捨てた牌で完成が<b>ロン</b>。ボタンが出たら押します。</p>
+  <h3>大事なルール：「役」がないと和了れない</h3>
+  <p>形ができても、役が1つもないとボタンが出ません。初めは次の3つだけ覚えれば十分です。</p>
+  <ul><li><b>リーチ</b>：鳴かずにテンパイしたら「リーチ」を押す。これだけで役になります（1000点を出し、あとは自動で捨てます）</li>
+  <li><b>役牌</b>：白・發・中のどれかを3枚。「ポン」してもOK</li></ul>
+  <div class="ex" data-ex="777z"></div>
+  <ul><li><b>タンヤオ</b>：1と9と字牌を使わない</li></ul>
+  <div class="ex" data-ex="234m 567m 345p 678s 55s"></div>
+  <h3>慣れてきたら</h3>
+  <ul><li><b>平和（ピンフ）</b>：順子4つで、両側の待ち。鳴かない</li></ul>
+  <div class="ex" data-ex="234m 567m 345p 678s 99p"></div>
+  <ul><li><b>七対子（チートイツ）</b>：2枚組を7つ</li></ul>
+  <div class="ex" data-ex="11m 33m 55p 77p 88s 22z 55z"></div>
+  <ul><li><b>トイトイ</b>：3枚組がぜんぶ刻子</li></ul>
+  <div class="ex" data-ex="222m 555p 888s 444z 99m"></div>
+  <ul><li><b>混一色（ホンイツ）</b>：1種類の数字の牌と字牌だけ</li></ul>
+  <div class="ex" data-ex="123m 456m 789m 111z 55z"></div>
+  <h3>鳴き（ポン・チー・カン）</h3>
+  <p>人の捨て牌をもらって3枚組を作れます。ただし鳴くとリーチができなくなります。<b>初めは、白發中のポン以外は「スキップ」</b>がおすすめです。</p>
+  <h3>ことば</h3>
+  <ul><li><b>ドラ</b>：持っていると点が増える牌。「ドラ表示」の次の牌です（役にはなりません）</li>
+  <li><b>親</b>：「東」の人。和了ると点が1.5倍で、親が続きます</li>
+  <li><b>フリテン</b>：自分の待ち牌を自分で捨てていると、ロンできません（ツモはできます）</li></ul>
+  <h3>初めてのコツ</h3>
+  <ol><li>1枚だけの字牌と、1・9から捨てる</li><li>つながっている牌は残す</li><li>テンパイしたらリーチ</li><li>誰かがリーチしたら、その人が捨てた牌と同じ牌を捨てると安全</li></ol>
+  <p>迷ったら「ヒント」を押すと、おすすめの牌が水色に光ります。</p>
+  <button class="go" id="helpclose">閉じて打つ</button>
+</div></div>
 <div class="over" id="result" hidden><div class="box res" id="resbox"></div></div>
 
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const M = Mahjong, KEY = 'mahjong-v1', NAMES = ['あなた', '下家', '対面', '上家'];
-let cfg = { level: 1, rounds: 1 }, match, g, sel = -1, riichiMode = false, timer;
+let cfg = { level: 1, rounds: 1 }, match, g, tip = null, sel = -1, riichiMode = false, timer;
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { cfg = s.cfg; match = s.match; g = s.g; g.match = match; } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cfg, match, g })); } catch (e) {} };
 
@@ -95,8 +147,8 @@ const myReact = () => g.phase === 'react' && g.last.from !== 0 ? M.reactions(g, 
 const anyReact = r => r && (r.ron || r.pon || r.kan || r.chi.length);
 
 function begin() { match = M.newMatch(cfg.rounds); deal(); }
-function deal() { clearTimeout(timer); g = M.newHand(match); sel = -1; riichiMode = false; $('result').hidden = true; save(); step(); }
-function after() { sel = -1; riichiMode = false; save(); step(); }
+function deal() { clearTimeout(timer); g = M.newHand(match); tip = null; sel = -1; riichiMode = false; $('result').hidden = true; save(); step(); }
+function after() { tip = null; sel = -1; riichiMode = false; save(); step(); }
 function doAct(x) { if (M.act(g, x)) after(); }
 function react(mine) {
   const choices = [0, 1, 2, 3].map(p => p === g.last.from ? null : p === 0 ? mine : M.aiReact(g, p, cfg.level));
@@ -105,6 +157,7 @@ function react(mine) {
 // コンピュータの番や、選ぶことがない場面を進める
 function step() {
   clearTimeout(timer); render();
+  if (!$('help').hidden) return; // 遊び方を読んでいる間は進めない
   if (g.phase === 'end') { timer = setTimeout(showResult, 500); return; }
   if (g.phase === 'react') {
     if (!anyReact(myReact())) timer = setTimeout(() => react(null), 250);
@@ -151,6 +204,11 @@ function render() {
     for (const s of r.chi) acts.push(button('チー', () => react({ type: 'chi', s }), false, [s, s + 1, s + 2]));
     acts.push(button('スキップ', () => react(null)));
   }
+  // ヒント: コンピュータ(つよい)ならどうするか
+  if (mine && !g.riichi[0]) acts.push(button('ヒント', () => {
+    tip = M.aiAct(g, 2); sel = -1; riichiMode = !!tip.riichi; render();
+    $('msg').textContent = tip.type === 'discard' ? (tip.riichi ? 'リーチして水色の牌を切るのがおすすめ' : '水色の牌を切るのがおすすめ') : tip.type === 'tsumo' ? 'ツモで和了れます' : 'カンがおすすめ';
+  }));
   $('acts').replaceChildren(...acts);
 
   // 手牌(ツモった牌は右端に離す)
@@ -158,7 +216,7 @@ function render() {
   let drawn = null;
   if (mine && g.drawn !== null) { hand.splice(hand.indexOf(g.drawn), 1); drawn = g.drawn; hand.push(drawn); }
   $('hand').replaceChildren(...hand.map((t, i) => {
-    const cls = [drawn !== null && i === hand.length - 1 ? 'new' : '', sel === i ? 'sel' : '', riichiMode && !riichiOk.includes(t) ? 'dim' : ''].join(' ');
+    const cls = [drawn !== null && i === hand.length - 1 ? 'new' : '', sel === i ? 'sel' : '', riichiMode && !riichiOk.includes(t) ? 'dim' : '', tip && tip.tile === t && sel < 0 && hand.indexOf(t) === i ? 'tip' : ''].join(' ');
     const e = tile(t, cls); e.onclick = () => tapTile(t, i, riichiOk); return e;
   }), ...g.melds[0].map(meldEl).map(e => { e.style.display = 'flex'; e.style.marginLeft = '4px'; e.querySelectorAll('.mj').forEach(x => x.style.setProperty('--w', 'min(4.4vw,24px)')); return e; }));
 
@@ -204,10 +262,21 @@ function showResult() {
   box.append(button(m.over ? 'もう一度' : '次の局へ', () => { m.over ? begin() : deal(); }, true));
   $('result').hidden = false;
 }
+document.querySelectorAll('.help .ex').forEach(box => {
+  for (const part of box.dataset.ex.split(' ')) {
+    const span = document.createElement('span'), suit = 'mpsz'.indexOf(part.slice(-1));
+    for (const n of part.slice(0, -1)) span.appendChild(tile(suit * 9 + +n - 1));
+    box.appendChild(span);
+  }
+});
+const openHelp = () => { clearTimeout(timer); $('help').hidden = false; $('help').firstElementChild.scrollTop = 0; };
+$('howto').onclick = openHelp;
+$('helpclose').onclick = () => { $('help').hidden = true; try { localStorage.setItem('mahjong-help-seen', '1'); } catch (e) {} step(); };
 $('menu').onclick = () => { $('level').value = cfg.level; $('rounds').value = cfg.rounds; $('setup').hidden = false; };
 $('close').onclick = () => { $('setup').hidden = true; };
 $('start').onclick = () => { cfg = { level: +$('level').value, rounds: +$('rounds').value }; $('setup').hidden = true; $('result').hidden = true; begin(); };
 if (g) step(); else begin();
+try { if (!localStorage.getItem('mahjong-help-seen')) openHelp(); } catch (e) {} // 初めての人には最初に見せる
 </script>
 </body>
 </html>
