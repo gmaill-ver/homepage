@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>麻雀</title>
+<link rel="stylesheet" href="../common/game.css">
+<style>
+.mj{--w:24px;width:var(--w);height:calc(var(--w)*1.36);background:#f8f5ea;color:#161616;border-radius:calc(var(--w)*.14);border-bottom:3px solid #b9a97c;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;font-weight:700;line-height:1;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:calc(var(--w)*.56);position:relative}
+.mj .r{color:#b3231c}.mj .gn{color:#17703c}
+.mj .pins{display:grid;grid-template-columns:repeat(3,calc(var(--w)*.25));grid-template-rows:repeat(3,calc(var(--w)*.34));gap:1px}
+.mj .pins i{width:calc(var(--w)*.24);height:calc(var(--w)*.24);border-radius:50%;background:#1f4e9c;align-self:center}
+.mj .sous{display:grid;grid-template-columns:repeat(3,calc(var(--w)*.25));grid-template-rows:repeat(3,calc(var(--w)*.34));gap:1px;justify-items:center}
+.mj .sous i{width:calc(var(--w)*.13);height:calc(var(--w)*.31);border-radius:3px;background:#17703c}
+.mj .pins i.r,.mj .sous i.r{background:#b3231c}
+.mj .one{width:calc(var(--w)*.62);height:calc(var(--w)*.62);border-radius:50%;background:radial-gradient(#b3231c 35%,#f8f5ea 37% 50%,#1f4e9c 52%)}
+.mj .haku{width:60%;height:62%;border:2px solid #1f4e9c;border-radius:3px}
+.mj.back{background:#2f6f5e}
+.mj.dim{opacity:.45}.mj.side{outline:2px solid #e0a23c}
+.mj.new{margin-left:6px}.mj.sel{transform:translateY(-10px);outline:3px solid #ffd27a}
+#top{width:min(100%,520px);display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#cfd8d2;gap:6px}
+#dora{display:flex;gap:2px;align-items:center}
+#tables{width:min(100%,520px);display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+.pl{background:#1f4636;border-radius:8px;padding:5px;min-height:118px;border:2px solid transparent}
+.pl.turn{border-color:#ffd27a}
+.pl h2{font-size:12px;font-weight:600;display:flex;justify-content:space-between;margin-bottom:3px}
+.pl h2 em{font-style:normal;color:#ff9c8c}
+.pond{display:flex;flex-wrap:wrap;gap:1px;max-width:154px}
+.pond .mj,.melds .mj{--w:24px}
+.melds{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}.melds span{display:flex;gap:0}
+.melds .mj{--w:19px}
+#wait{font-size:12px;color:#a9b8ae;min-height:30px;display:flex;align-items:center;justify-content:center;gap:2px}
+#wait .mj{--w:18px}
+#acts{width:min(100%,520px);display:flex;gap:6px;min-height:44px;justify-content:center;flex-wrap:wrap}
+#acts button{flex:0 1 auto;min-width:84px;display:flex;align-items:center;justify-content:center;gap:3px}
+#acts .mj{--w:18px}
+#hand{display:flex;justify-content:center;align-items:flex-end;gap:1px;margin-top:14px;width:100%}
+#hand .mj{--w:min(6.5vw,36px)}
+.res{max-height:92dvh;overflow:auto;width:min(100%,400px)}
+.res .tiles{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}.res .tiles .mj{--w:21px}
+.res .y{display:flex;justify-content:space-between;font-size:14px}
+.res .big{font-size:22px;color:#ffd27a;font-weight:700}
+</style>
+</head>
+<body>
+<nav><a href="../">← ゲーム</a><h1>麻雀</h1><button id="menu" style="flex:0;min-width:64px;padding:6px 10px">新規</button></nav>
+<div id="top"><span id="kyoku"></span><span id="dora"></span></div>
+<div id="tables"></div>
+<div id="msg" role="status"></div>
+<div id="wait"></div>
+<div id="acts"></div>
+<div id="hand"></div>
+
+<div class="over" id="setup" hidden><div class="box">
+  <label><span>強さ</span><select id="level"><option value="0">よわい</option><option value="1">ふつう</option><option value="2">つよい</option></select></label>
+  <label><span>長さ</span><select id="rounds"><option value="1">東風戦（4局〜）</option><option value="2">半荘戦（8局〜）</option></select></label>
+  <button class="go" id="start">始める</button><button id="close">閉じる</button>
+</div></div>
+<div class="over" id="result" hidden><div class="box res" id="resbox"></div></div>
+
+<script src="engine.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const M = Mahjong, KEY = 'mahjong-v1', NAMES = ['あなた', '下家', '対面', '上家'];
+let cfg = { level: 1, rounds: 1 }, match, g, sel = -1, riichiMode = false, timer;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { cfg = s.cfg; match = s.match; g = s.g; g.match = match; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cfg, match, g })); } catch (e) {} };
+
+const KAN = '一二三四五六七八九';
+const DOTS = { 2: [1,7], 3: [0,4,8], 4: [0,2,6,8], 5: [0,2,4,6,8], 6: [0,2,3,5,6,8], 7: [0,1,2,4,5,6,8], 8: [0,2,3,4,5,6,7,8], 9: [0,1,2,3,4,5,6,7,8] };
+function tile(t, cls) {
+  const d = document.createElement('div'); d.className = 'mj' + (cls ? ' ' + cls : '');
+  if (t === null) { d.className += ' back'; return d; }
+  if (t < 9) d.innerHTML = `${KAN[t]}<span class="r">萬</span>`;
+  else if (t < 27) {
+    const n = t % 9 + 1, pin = t < 18;
+    if (n === 1) d.innerHTML = pin ? '<span class="one"></span>' : '<span class="gn">鳥</span>';
+    else d.innerHTML = `<span class="${pin ? 'pins' : 'sous'}">` + Array.from({ length: 9 }, (_, i) => DOTS[n].includes(i) ? `<i class="${(n % 2 && i === 4) ? 'r' : ''}"></i>` : '<b></b>').join('') + '</span>';
+  } else if (t === 31) d.innerHTML = '<span class="haku"></span>';
+  else d.innerHTML = `<span class="${t === 32 ? 'gn' : t === 33 ? 'r' : ''}">${['東','南','西','北','','發','中'][t - 27]}</span>`;
+  return d;
+}
+function meldEl(m) {
+  const s = document.createElement('span');
+  const ts = m.k === 'chi' ? [m.t, m.t + 1, m.t + 2] : new Array(m.k === 'pon' ? 3 : 4).fill(m.t);
+  ts.forEach((t, i) => s.appendChild(tile(m.k === 'ankan' && (i === 0 || i === 3) ? null : t)));
+  return s;
+}
+const button = (label, fn, go, tiles) => {
+  const b = document.createElement('button'); if (go) b.className = 'go';
+  b.append(label, ...(tiles || []).map(t => tile(t))); b.onclick = fn; return b;
+};
+const myTurn = () => g.phase === 'turn' && g.turn === 0;
+const myReact = () => g.phase === 'react' && g.last.from !== 0 ? M.reactions(g, 0) : null;
+const anyReact = r => r && (r.ron || r.pon || r.kan || r.chi.length);
+
+function begin() { match = M.newMatch(cfg.rounds); deal(); }
+function deal() { clearTimeout(timer); g = M.newHand(match); sel = -1; riichiMode = false; $('result').hidden = true; save(); step(); }
+function after() { sel = -1; riichiMode = false; save(); step(); }
+function doAct(x) { if (M.act(g, x)) after(); }
+function react(mine) {
+  const choices = [0, 1, 2, 3].map(p => p === g.last.from ? null : p === 0 ? mine : M.aiReact(g, p, cfg.level));
+  M.resolve(g, choices); after();
+}
+// コンピュータの番や、選ぶことがない場面を進める
+function step() {
+  clearTimeout(timer); render();
+  if (g.phase === 'end') { timer = setTimeout(showResult, 500); return; }
+  if (g.phase === 'react') {
+    if (!anyReact(myReact())) timer = setTimeout(() => react(null), 250);
+  } else if (g.turn !== 0) timer = setTimeout(() => doAct(M.aiAct(g, cfg.level)), 650);
+  else if (g.riichi[0]) {
+    const a = M.actions(g);
+    if (!a.tsumo && !a.ankan.length) timer = setTimeout(() => doAct({ type: 'discard', tile: g.drawn }), 800);
+  }
+}
+function tapTile(t, i, allowed) {
+  if (!myTurn() || !allowed.includes(t)) return;
+  if (sel === i) doAct({ type: 'discard', tile: t, riichi: riichiMode });
+  else { sel = i; render(); }
+}
+function render() {
+  const m = g.match;
+  $('kyoku').textContent = `${M.WIN_NAME[M.roundWind(g) - 27]}${g.round % 4 + 1}局 ${g.honba}本場　供託${m.sticks}　残り${g.wall.length}`;
+  $('dora').replaceChildren('ドラ表示 ', ...M.doraIndicators(g).map(t => tile(t)));
+  $('dora').querySelectorAll('.mj').forEach(e => e.style.setProperty('--w', '20px'));
+  // 並びは 対面・下家 / 上家・自分
+  $('tables').replaceChildren(...[2, 1, 3, 0].map(p => {
+    const d = document.createElement('div'); d.className = 'pl' + (g.phase === 'turn' && g.turn === p ? ' turn' : '');
+    d.innerHTML = `<h2><span>${M.WIN_NAME[M.seatWind(g, p) - 27]} ${NAMES[p]}${g.riichi[p] ? ' <em>リーチ</em>' : ''}</span><span>${m.scores[p]}</span></h2>`;
+    const pond = document.createElement('div'); pond.className = 'pond';
+    g.ponds[p].forEach((x, i) => {
+      const now = g.phase === 'react' && g.last.from === p && i === g.ponds[p].length - 1 && !g.last.kakan;
+      pond.appendChild(tile(x.t, [x.called ? 'dim' : '', x.riichi || now ? 'side' : ''].join(' ')));
+    });
+    const melds = document.createElement('div'); melds.className = 'melds'; melds.append(...g.melds[p].map(meldEl));
+    d.append(pond, melds); return d;
+  }));
+
+  const a = M.actions(g), r = myReact(), acts = [], mine = myTurn();
+  const riichiOk = riichiMode ? a.riichi : a.discard;
+  if (mine) {
+    if (a.tsumo) acts.push(button('ツモ', () => doAct({ type: 'tsumo' }), true));
+    if (a.riichi.length) acts.push(button(riichiMode ? 'リーチをやめる' : 'リーチ', () => { riichiMode = !riichiMode; sel = -1; render(); }, !riichiMode));
+    for (const t of a.ankan) acts.push(button('カン', () => doAct({ type: 'ankan', t }), false, [t]));
+    for (const t of a.kakan) acts.push(button('カン', () => doAct({ type: 'kakan', t }), false, [t]));
+  } else if (anyReact(r)) {
+    if (r.ron) acts.push(button('ロン', () => react({ type: 'ron' }), true));
+    if (r.pon) acts.push(button('ポン', () => react({ type: 'pon' })));
+    if (r.kan) acts.push(button('カン', () => react({ type: 'kan' })));
+    for (const s of r.chi) acts.push(button('チー', () => react({ type: 'chi', s }), false, [s, s + 1, s + 2]));
+    acts.push(button('スキップ', () => react(null)));
+  }
+  $('acts').replaceChildren(...acts);
+
+  // 手牌(ツモった牌は右端に離す)
+  const hand = g.hands[0].slice().sort((x, y) => x - y);
+  let drawn = null;
+  if (mine && g.drawn !== null) { hand.splice(hand.indexOf(g.drawn), 1); drawn = g.drawn; hand.push(drawn); }
+  $('hand').replaceChildren(...hand.map((t, i) => {
+    const cls = [drawn !== null && i === hand.length - 1 ? 'new' : '', sel === i ? 'sel' : '', riichiMode && !riichiOk.includes(t) ? 'dim' : ''].join(' ');
+    const e = tile(t, cls); e.onclick = () => tapTile(t, i, riichiOk); return e;
+  }), ...g.melds[0].map(meldEl).map(e => { e.style.display = 'flex'; e.style.marginLeft = '4px'; e.querySelectorAll('.mj').forEach(x => x.style.setProperty('--w', 'min(4.4vw,24px)')); return e; }));
+
+  // 待ちの表示: 選んだ牌を切ったとき、または今の13枚
+  let base = g.hands[0].slice();
+  if (base.length % 3 === 2) base = sel >= 0 ? (base.splice(base.indexOf(hand[sel]), 1), base) : null;
+  const w = base ? M.waits(M.counts(base), g.melds[0].length) : [];
+  if (w.length) {
+    const furi = g.ponds[0].some(x => w.includes(x.t)) || g.temp[0] || g.riichiFuriten[0];
+    $('wait').replaceChildren((sel >= 0 && mine ? '切ると待ち ' : '待ち '), ...w.map(t => tile(t)), furi ? '（フリテン・ロン不可）' : '');
+  } else $('wait').replaceChildren();
+
+  $('msg').textContent = g.phase === 'end' ? '' : mine ? (riichiMode ? 'リーチで切る牌を選ぶ' : g.riichi[0] ? 'リーチ中' : '切る牌を2回タップ')
+    : anyReact(r) ? NAMES[g.last.from] + 'の牌を鳴きますか？' : NAMES[g.phase === 'react' ? g.last.from : g.turn] + 'の番';
+}
+function showResult() {
+  const r = g.result, m = g.match, box = $('resbox'), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  box.replaceChildren();
+  if (r.type === 'win') {
+    box.append(el('div', 'big', `${NAMES[r.winner]}の${r.from === null ? 'ツモ' : 'ロン'}`));
+    if (r.from !== null) box.append(el('div', '', `${NAMES[r.from]}が放銃`));
+    const hand = g.hands[r.winner].slice(); if (r.from === null) hand.splice(hand.indexOf(r.tile), 1); hand.sort((a, b) => a - b);
+    const t = el('div', 'tiles'); t.append(...hand.map(x => tile(x)), tile(r.tile, 'new'), ...g.melds[r.winner].map(meldEl).map(e => { e.style.display = 'flex'; e.style.marginLeft = '6px'; return e; }));
+    box.append(t);
+    const d = el('div', 'tiles'); d.append('ドラ表示 ', ...M.doraIndicators(g).map(x => tile(x)));
+    if (g.riichi[r.winner]) d.append(' 裏 ', ...g.dead.slice(5, 6 + g.kans).map(x => tile(x)));
+    box.append(d);
+    for (const [name, han] of r.win.yaku) { const y = el('div', 'y'); y.append(el('span', '', name), el('span', '', r.win.yakuman ? '役満' : han + '翻')); box.append(y); }
+    box.append(el('div', 'big', `${r.win.label || r.win.han + '翻' + r.win.fu + '符'}　${r.points}点`));
+  } else {
+    box.append(el('div', 'big', '流局'));
+    [0, 1, 2, 3].forEach(p => {
+      if (!r.tenpai[p]) return;
+      const t = el('div', 'tiles'); t.append(NAMES[p] + ' テンパイ ', ...g.hands[p].map(x => tile(x))); box.append(t);
+    });
+  }
+  const rank = [0, 1, 2, 3];
+  if (m.over) rank.sort((a, b) => m.scores[b] - m.scores[a]);
+  if (m.over) box.append(el('div', 'big', `終了　あなたは${rank.indexOf(0) + 1}位`));
+  for (const p of rank) {
+    const y = el('div', 'y'); y.append(el('span', '', NAMES[p]), el('span', '', `${m.scores[p]}（${r.delta[p] >= 0 ? '+' : ''}${r.delta[p]}）`)); box.append(y);
+  }
+  box.append(button(m.over ? 'もう一度' : '次の局へ', () => { m.over ? begin() : deal(); }, true));
+  $('result').hidden = false;
+}
+$('menu').onclick = () => { $('level').value = cfg.level; $('rounds').value = cfg.rounds; $('setup').hidden = false; };
+$('close').onclick = () => { $('setup').hidden = true; };
+$('start').onclick = () => { cfg = { level: +$('level').value, rounds: +$('rounds').value }; $('setup').hidden = true; $('result').hidden = true; begin(); };
+if (g) step(); else begin();
+</script>
+</body>
+</html>
