@@ -1,0 +1,89 @@
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#14110f;--pane:#221c18;--line:#453930;--ink:#f3eadb;--dim:#b3a492;--gold:#e6b04c;--hp:#d9574a;--food:#7fa650}
+html,body{height:100%;background:var(--bg)}
+body{color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:var(--pane);border:1px solid var(--line);border-radius:10px;cursor:pointer;touch-action:manipulation}
+button:active{background:#352b24}
+button:disabled{opacity:.38}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.go{background:var(--gold);border-color:var(--gold);color:#241a08;font-weight:700}
+.go:active{background:#c99538}
+.mini{width:44px;height:40px;font-size:18px;background:none;border:0}
+
+/* タイトル */
+#title{width:min(100%,520px);margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+#title nav{display:flex;justify-content:space-between;align-items:center}
+#title nav a{color:var(--dim);font-size:14px;text-decoration:none;padding:10px 0}
+#title header{padding:10px 0 6px}
+#title header p{color:var(--dim);font-size:13px;margin-bottom:6px}
+#title h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(30px,9.4vw,42px);line-height:1.2;color:var(--gold)}
+#title h2{font-size:13px;color:var(--dim);font-weight:600;margin:14px 0 6px}
+#title small,#box p{text-wrap:pretty}
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.chips button{font-size:25px;height:48px}
+.sel{border-color:var(--gold)!important;box-shadow:inset 0 0 0 1px var(--gold)}
+#classes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#classes button{text-align:left;padding:10px 11px;font-size:14px;font-weight:700;line-height:1.4}
+#classes small{display:block;font-weight:400;font-size:12px;color:var(--dim);line-height:1.5}
+#modes{display:grid;gap:8px;margin-top:16px}
+#modes button,#resume button{width:100%;padding:13px 14px;text-align:left;font-size:16px;font-weight:700}
+#modes small,#resume small{display:block;font-size:12px;font-weight:400;opacity:.82;margin-top:3px;line-height:1.5}
+#resume{display:grid;gap:8px}
+.links{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:18px}
+.links button{padding:12px 2px;font-size:13px}
+#net{font-size:12px;color:var(--dim);text-align:center;margin-top:16px;line-height:1.6}
+#net a{color:var(--gold)}
+
+/* 冒険中 */
+#play{height:100dvh;width:min(100%,640px);margin:0 auto;display:flex;flex-direction:column;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom));touch-action:none}
+#hud{padding:0 10px 6px}
+.line{display:flex;align-items:center;gap:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.line b{font-size:18px;color:var(--gold)}
+#hState{flex:1;font-size:12px;color:#ffb4a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{position:relative;background:#0b0908;border-radius:4px;overflow:hidden;height:18px}
+.bar i{position:absolute;inset:0 auto 0 0;transition:width .15s}
+.bar span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+.hp i{background:var(--hp)}
+.food{height:14px;margin-top:3px}.food i{background:var(--food)}.food span{line-height:14px;font-size:11px}
+.food.low i{background:#d08a2d}
+#stage{flex:1;min-height:0;position:relative;background:#080605}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#aim{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;align-items:center;gap:12px;font-weight:700}
+#aim span{background:#000b;padding:8px 14px;border-radius:8px}
+#aim button{padding:8px 14px}
+#log{height:62px;padding:4px 12px;font-size:13px;line-height:18px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+#log p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+#log p.new{color:var(--ink);white-space:normal}
+#pad{display:flex;justify-content:space-between;gap:10px;padding:4px 10px 0}
+#dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(46vw,190px);aspect-ratio:1;touch-action:none}
+#dpad button{font-size:18px;color:var(--dim);min-width:0}
+#dpad button.on{background:#4b3d32;color:var(--ink)}
+#acts{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:240px}
+#acts button{font-size:12px;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+#acts b{font-size:19px}
+
+/* 小窓 */
+#over{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+#box{background:var(--pane);width:min(100%,520px);max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));touch-action:pan-y;overscroll-behavior:contain}
+@media(min-width:600px){#over{align-items:center}#box{border-radius:16px}}
+#box h2{font-size:18px;margin-bottom:10px}
+#box h3{font-size:14px;color:var(--gold);margin:16px 0 4px}
+#box p{font-size:14px;line-height:1.75}
+#box .dim{color:var(--dim);font-size:13px}
+.btns{display:grid;gap:8px;margin-top:14px}
+.btns.two{grid-template-columns:1fr 1fr}
+.btns button{padding:13px 8px;font-size:15px}
+.list button,.list .row{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 4px;font-size:14px;min-height:46px}
+.list .e{font-size:22px;width:28px;text-align:center;flex:none}
+.list .m{flex:1;min-width:0;line-height:1.45}
+.list small{display:block;font-size:12px;color:var(--dim)}
+.list .r{font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;padding:9px 2px;font-size:13px}
+.score{font-size:40px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.3}
+.words{display:grid;gap:6px;margin-top:8px}
+.words button{padding:10px;font-size:14px;text-align:left}
+@media(max-width:360px){#acts button{flex-direction:column;gap:0;font-size:11px;line-height:1.3}#acts b{line-height:1.1}}
+@media(max-height:640px){#dpad{width:150px}#log{height:44px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}

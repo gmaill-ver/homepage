@@ -1,0 +1,89 @@
+// 我が家ダンジョン: 効果音とBGM(その場で合成。音声ファイルは使わない)
+(function () {
+'use strict';
+const KEY = 'dg.sound';
+let on = true; try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* 保存できない環境 */ }
+let ac = null, lim = null, sfx = null, mus = null, hiss = null, kind = null, timer = 0, step = 0, when = 0, last = {};
+const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+
+function start() {
+  if (ac) return true;
+  const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
+  ac = new A();
+  lim = ac.createDynamicsCompressor(); lim.connect(ac.destination);
+  sfx = ac.createGain(); sfx.gain.value = .32; sfx.connect(lim);
+  mus = ac.createGain(); mus.gain.value = .11; mus.connect(lim);
+  hiss = ac.createBuffer(1, ac.sampleRate / 2, ac.sampleRate); const b = hiss.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1;
+  return true;
+}
+// f0→f1 に音程を動かす単音
+function tone(t, f0, f1, len, vol, type, to) {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle';
+  o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g).connect(to || sfx); o.start(t); o.stop(t + len + .02);
+}
+function noise(t, f0, f1, len, vol, type) {
+  const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; s.loop = true; q.type = type || 'lowpass';
+  q.frequency.setValueAtTime(f0, t); q.frequency.exponentialRampToValueAtTime(f1, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(q).connect(g).connect(sfx); s.start(t); s.stop(t + len + .02);
+}
+const run = (t, notes, gap, len, vol, type) => notes.forEach((n, i) => tone(t + i * gap, hz(n), hz(n), len, vol, type));
+const SE = {
+  hit: t => { noise(t, 2400, 300, .09, .7); tone(t, 190, 80, .09, .5); },
+  crit: t => { noise(t, 5000, 300, .18, .9); tone(t, 320, 60, .2, .7, 'sawtooth'); tone(t + .03, 1200, 1800, .12, .25); },
+  ouch: t => { tone(t, 240, 95, .16, .55, 'square'); noise(t, 900, 200, .1, .5); },
+  item: t => run(t, [76, 83], .055, .12, .4),
+  coin: t => run(t, [88, 93], .06, .16, .3, 'square'),
+  heal: t => run(t, [72, 76, 79, 84], .065, .28, .35, 'sine'),
+  magic: t => { tone(t, 420, 1500, .28, .3, 'sine'); tone(t + .05, 630, 2100, .28, .2); },
+  level: t => { run(t, [72, 76, 79], .09, .16, .4); run(t + .27, [84, 88, 91], 0, .45, .25); },
+  stairs: t => run(t, [64, 60, 57, 52], .09, .14, .4),
+  trap: t => run(t, [70, 64, 58], .06, .13, .35, 'square'),
+  boom: t => { noise(t, 1600, 60, .55, 1); tone(t, 120, 35, .5, .9, 'sine'); },
+  shoot: t => noise(t, 900, 4200, .11, .4, 'bandpass'),
+  win: t => { run(t, [67, 72, 76, 79], .12, .22, .4); run(t + .5, [72, 76, 79, 84], 0, .8, .22); },
+  boss: t => { run(t, [40, 41, 40, 41], .13, .2, .5, 'sawtooth'); tone(t + .52, 82, 55, .6, .6, 'sawtooth'); },
+  warn: t => run(t, [81, 81, 81], .1, .07, .3, 'square'),
+  over: t => run(t, [67, 63, 60, 55, 48], .19, .42, .4),
+};
+// 8分音符の並び。0は休み。bass は2つに1回鳴らす
+const BGM = {
+  title:  { b: .24, lead: [72,0,76,0,79,0,76,0, 77,0,81,0,79,0,0,0, 74,0,77,0,81,0,77,0, 76,0,74,0,72,0,0,0], bass: [48,55,52,55, 53,57,48,55, 50,57,53,57, 55,59,48,55], w: 'triangle' },
+  normal: { b: .3, lead: [0,0,69,0,0,0,72,0, 0,71,0,0,64,0,0,0, 0,0,67,0,0,0,65,0, 0,64,0,0,0,0,0,0, 0,0,69,0,0,0,76,0, 0,74,0,0,71,0,0,0, 0,0,72,0,71,0,68,0, 0,69,0,0,0,0,0,0], bass: [45,52,45,52, 40,47,40,47, 41,48,43,50, 40,47,40,44, 45,52,45,52, 43,50,43,47, 41,48,40,44, 45,52,45,45], w: 'sine' },
+  boss:   { b: .165, lead: [64,0,64,67,0,64,70,69, 67,0,64,0,62,0,63,0, 64,0,64,67,0,71,70,67, 72,0,71,0,68,0,71,0], bass: [40,40,40,43, 40,40,45,46, 40,40,40,43, 45,45,47,47], w: 'square' },
+};
+function tick() { // 少し先まで予約する
+  timer = 0; if (!kind || !on || !ac || document.hidden) return;
+  const m = BGM[kind]; if (when < ac.currentTime) when = ac.currentTime + .06;
+  while (when < ac.currentTime + .5) {
+    const n = m.lead[step % m.lead.length], b = step % 2 ? 0 : m.bass[step / 2 % m.bass.length];
+    if (n) tone(when, hz(n), hz(n), m.b * 2.2, m.w === 'square' ? .3 : .75, m.w, mus);
+    if (b) tone(when, hz(b), hz(b), m.b * 1.8, .8, 'triangle', mus);
+    when += m.b; step++;
+  }
+  timer = setTimeout(tick, 200);
+}
+function stop() { // 予約ずみの音ごと切る
+  clearTimeout(timer); timer = 0;
+  if (mus) { const v = mus.gain.value; mus.disconnect(); mus = ac.createGain(); mus.gain.value = v; mus.connect(lim); }
+}
+const wake = () => { if (ac && ac.state !== 'running' && on && !document.hidden) ac.resume().catch(() => {}); };
+function begin() { stop(); step = 0; when = 0; if (kind && on && ac) tick(); }
+
+document.addEventListener('visibilitychange', () => {
+  if (!ac) return;
+  if (document.hidden) { stop(); ac.suspend().catch(() => {}); } else if (on) { wake(); begin(); }
+});
+window.DungeonSound = {
+  get on() { return on; },
+  set on(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* 保存できない環境 */ } if (on) { this.unlock(); } else stop(); },
+  unlock() { if (!on || !start()) return; wake(); if (kind && !timer) begin(); },
+  play(name) {
+    if (!on || !ac || document.hidden || !SE[name]) return; wake();
+    const t = ac.currentTime; if (t - (last[name] === undefined ? -1 : last[name]) < .04) return; // 同じ音の重なりすぎを防ぐ
+    last[name] = t; SE[name](t + .005);
+  },
+  bgm(k) { k = BGM[k] ? k : null; if (k === kind) return; kind = k; begin(); },
+};
+})();
