@@ -1,2 +1,9 @@
 [build]
   publish = "."
+
+# 古い住所(homepage-uto.netlify.app)ではiPhoneでログインできないため、今の住所へ移す(2026-12-27)
+[[redirects]]
+  from = "/*"
+  to = "https://homepage-1d0de.web.app/:splat"
+  status = 302
+  force = true
