@@ -56,6 +56,8 @@ const $ = id => document.getElementById(id);
 const NAME = ['','歩','香','桂','銀','金','角','飛','玉','と','杏','圭','全','','馬','龍'];
 const { Game, HANDICAPS } = Shogi;
 firebase.initializeApp(firebaseConfig);
+// 回線やiPhoneの状態でリアルタイム通信が詰まる場合は、自動で別の通信方式に切り替える
+firebase.firestore().settings({ experimentalAutoDetectLongPolling: true, merge: true });
 // 家族だけが読み書きできる settings の下に、対局を1件だけ置く(settings/config には触らない)
 const ref = firebase.firestore().collection('settings').doc('shogiOnline');
 const fresh = handicap => ({ handicap, moves: [], sente: null, gote: null, resigned: 0, undoBy: 0, no: Date.now() });
@@ -74,26 +76,45 @@ async function change(fn) {
   if (busy) return;
   busy = true;
   try {
+    let now;
     await firebase.firestore().runTransaction(async t => {
       const snap = await t.get(ref), cur = snap.exists ? snap.data() : fresh(0);
-      const next = fn(cur);
-      if (next) t.set(ref, next);
+      let next = fn(cur);
+      if (next) { next = { ...next, rev: Date.now() > (cur.rev || 0) ? Date.now() : cur.rev + 1 }; t.set(ref, next); }
+      now = next || cur;
     });
+    apply(now); // お知らせを待たずに自分の画面へ反映する
   } catch (e) { fail(e); }
   busy = false;
 }
+// サーバーの内容を画面に反映する(同じ内容なら何もしない)
+let shown = '';
+function apply(d) {
+  const text = JSON.stringify([d.no, d.handicap, d.moves, d.sente && d.sente.uid, d.gote && d.gote.uid, d.resigned, d.undoBy]);
+  if (text === shown) return;
+  // 遅れて届いた古い内容で、指したばかりの手を消さない
+  if (data && d.rev < data.rev) return;
+  shown = text;
+  const moved = data && data.no === d.no && d.moves.length > data.moves.length;
+  data = d; game = new Game(d.handicap); d.moves.forEach(m => game.play(m)); sel = null;
+  $('promo').hidden = true;
+  render();
+  if (moved && game.side === mySide() && navigator.vibrate) navigator.vibrate(150);
+}
+// 念のため、画面を見ている間は3秒ごとにも確かめる
+async function check() {
+  if (!me || document.hidden) return;
+  try { const snap = await ref.get({ source: 'server' }); if (snap.exists) apply(snap.data()); } catch (e) { fail(e); shown = ''; }
+}
+setInterval(check, 3000);
+document.addEventListener('visibilitychange', check);
 
 firebase.auth().onAuthStateChanged(user => {
   if (!user) { $('msg').innerHTML = '先に <a href="../../" style="color:#ffd27a">我が家</a> でログインしてください'; return; }
   me = user;
   ref.onSnapshot(snap => {
     if (!snap.exists) { change(cur => cur); return; }
-    const d = snap.data();
-    const moved = data && data.no === d.no && d.moves.length > data.moves.length;
-    data = d; game = new Game(d.handicap); d.moves.forEach(m => game.play(m)); sel = null;
-    $('promo').hidden = true;
-    render();
-    if (moved && game.side === mySide() && navigator.vibrate) navigator.vibrate(150);
+    apply(snap.data());
   }, fail);
 });
 
