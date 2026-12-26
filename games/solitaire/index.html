@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ソリティア</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="../common/cards.css">
+<style>
+#area{--w:min(13vw,66px);width:calc(var(--w)*7 + 18px)}
+.line{display:grid;grid-template-columns:repeat(7,var(--w));gap:3px;margin-bottom:10px;align-items:start}
+.col{display:flex;flex-direction:column;min-height:calc(var(--w)*1.45)}
+.col .cd+.cd{margin-top:calc(var(--w)*-1.02)}
+.col .cd.back+.cd{margin-top:calc(var(--w)*-1.2)}
+.fan{display:flex}.fan .cd+.cd{margin-left:calc(var(--w)*-.6)}
+.cd.sel{transform:none}
+</style>
+</head>
+<body>
+<nav><a href="../">← ゲーム</a><h1>ソリティア</h1><span id="info" style="font-size:12px;color:#a9b8ae"></span></nav>
+<div id="area"><div class="line" id="top"></div><div class="line" id="tab"></div></div>
+<div id="msg" role="status"></div>
+<div class="row"><button id="undo">戻す</button><button id="auto">自動で仕上げる</button></div>
+<div class="row"><button id="new1">新しく（1枚めくり）</button><button id="new3">新しく（3枚めくり）</button></div>
+<script src="logic.js"></script>
+<script src="../common/cards.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const K = Klondike, KEY = 'solitaire-v1';
+const LABEL = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+let g, hist = [], sel = null, wins = 0;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { g = s.g; hist = s.hist; wins = s.wins; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g, hist: hist.slice(-100), wins })); } catch (e) {} };
+function attempt(fn) {
+  const before = JSON.stringify(g), was = K.won(g);
+  if (!fn()) return false;
+  hist.push(before); sel = null;
+  if (!was && K.won(g)) wins++;
+  save(); render(); return true;
+}
+function tap(from, index) {
+  const p = K.pile(g, from);
+  if (sel) {
+    const s = sel;
+    if (attempt(() => K.move(g, s.from, s.index, from))) return;
+    // 同じ札をもう一度押したら、置ける所へ自動で送る
+    if (s.from === from && s.index === index) {
+      for (const to of ['f0', 'f1', 'f2', 'f3', 't0', 't1', 't2', 't3', 't4', 't5', 't6']) {
+        if (to[0] === 't' && from[0] === 't' && index === 0 && !K.pile(g, to).length) continue;
+        if (attempt(() => K.move(g, from, index, to))) return;
+      }
+      sel = null; return render();
+    }
+  }
+  sel = p[index] && p[index].up ? { from, index } : null;
+  render();
+}
+function card(from, i, c) {
+  const d = c.up ? cardEl(LABEL[c.r] || c.r, c.s) : document.createElement('div');
+  if (!c.up) d.className = 'cd back';
+  if (sel && sel.from === from && i >= sel.index) d.classList.add('sel');
+  d.onclick = e => { e.stopPropagation(); tap(from, i); };
+  return d;
+}
+function empty(text, click) { const d = document.createElement('div'); d.className = 'cd empty'; d.textContent = text; d.onclick = click; return d; }
+function render() {
+  const top = [];
+  const stock = g.stock.length ? empty('', null) : empty('↻', null);
+  if (g.stock.length) stock.className = 'cd back';
+  stock.onclick = () => attempt(() => K.turn(g));
+  top.push(stock);
+  const w = document.createElement('div'); w.className = 'fan';
+  const show = g.waste.slice(-g.draw);
+  show.forEach((c, k) => {
+    const i = g.waste.length - show.length + k, d = card('w', i, c);
+    if (i !== g.waste.length - 1) d.onclick = null;
+    w.appendChild(d);
+  });
+  if (!show.length) w.appendChild(empty('', null));
+  top.push(w, document.createElement('div'));
+  g.found.forEach((f, n) => top.push(f.length ? card('f' + n, f.length - 1, f[f.length - 1]) : empty('A', () => tap('f' + n, 0))));
+  $('top').replaceChildren(...top);
+  $('tab').replaceChildren(...g.tab.map((t, n) => {
+    const col = document.createElement('div'); col.className = 'col';
+    t.forEach((c, i) => col.appendChild(card('t' + n, i, c)));
+    if (!t.length) col.appendChild(empty('K', () => tap('t' + n, 0)));
+    return col;
+  }));
+  $('info').textContent = `${g.moves}手・${wins}勝`;
+  $('msg').textContent = K.won(g) ? 'クリア！' : '札を選んで置き先をタップ（同じ札を2回で自動）';
+  $('undo').disabled = !hist.length;
+  $('auto').disabled = !K.canFinish(g);
+}
+function start(draw) { g = K.deal(draw); hist = []; sel = null; save(); render(); }
+$('new1').onclick = () => start(1);
+$('new3').onclick = () => start(3);
+$('undo').onclick = () => { if (hist.length) { g = JSON.parse(hist.pop()); sel = null; save(); render(); } };
+$('auto').onclick = () => attempt(() => { let n = 0; while (K.step(g)) n++; return n > 0; });
+if (g) render(); else start(1);
+</script>
+</body>
+</html>

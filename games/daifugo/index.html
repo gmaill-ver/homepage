@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>大富豪</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="../common/cards.css">
+<style>
+#cpus{width:min(100%,520px);display:flex;gap:6px}
+.cpu{flex:1;background:#27332d;border-radius:8px;padding:8px 4px;text-align:center;font-size:13px;border:2px solid transparent}
+.cpu.turn,#mine.turn{border-color:#ffd27a}
+.cpu b{display:block;font-size:20px}
+#table{width:min(100%,520px);height:128px;display:flex;align-items:center;justify-content:center;background:#24503a;border-radius:12px;margin-top:8px;--w:50px}
+#table .cd{margin:0 -3px}
+#state{font-size:12px;color:#a9b8ae;margin-top:4px}
+#mine{width:min(100%,520px);display:flex;flex-wrap:wrap;justify-content:center;gap:16px 3px;padding:18px 2px 10px;border:2px solid transparent;border-radius:10px;--w:min(11.5vw,50px)}
+</style>
+</head>
+<body>
+<nav><a href="../">← ゲーム</a><h1>大富豪</h1><span id="round" style="font-size:12px;color:#a9b8ae"></span></nav>
+<div id="cpus"></div>
+<div id="table"></div>
+<div id="state"></div>
+<div id="msg" role="status"></div>
+<div id="mine"></div>
+<div class="row"><button class="go" id="play">出す</button><button id="pass">パス</button><button id="menu">ルール・新しく</button></div>
+<div class="over" id="setup" hidden><div class="box">
+  <label><input type="checkbox" id="eight"> 8切り</label>
+  <label><input type="checkbox" id="revolution"> 革命（4枚以上）</label>
+  <label><input type="checkbox" id="stairs"> 階段（同じマーク3枚以上の連番）</label>
+  <label><input type="checkbox" id="swap"> 2回戦からカード交換</label>
+  <label><input type="checkbox" id="foul"> 反則あがり（ジョーカー・2・8）</label>
+  <button class="go" id="start">最初から始める</button><button id="close">閉じる</button>
+</div></div>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+<script src="../common/cards.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const G = DaifugoGame, KEY = 'daifugo-v1';
+const LABEL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '2' };
+const NAMES = ['あなた', 'CPU 1', 'CPU 2', 'CPU 3'];
+let opt = { eight: true, revolution: true, stairs: true, swap: true, foul: false };
+let round = 1, total = [0, 0, 0, 0], g, sel = new Set(), timer;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { opt = s.opt; round = s.round; total = s.total; g = s.g; sel = new Set(); } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ opt, round, total, g })); } catch (e) {} };
+const el = c => cardEl(LABEL[c.r] || c.r, c.s);
+
+function begin(prev) {
+  clearTimeout(timer); sel.clear();
+  g = G.deal(opt, prev);
+  if (g.swapped.length) {
+    const t = cs => cs.map(c => c.r === 16 ? 'JK' : (LABEL[c.r] || c.r) + '♠♥♦♣'[c.s]).join(' ');
+    g.log = `交換: ${t(g.swapped[0])} を渡して ${t(g.swapped[1])} をもらった`;
+  }
+  save(); render(); loop();
+}
+function loop() {
+  clearTimeout(timer);
+  if (g.done || g.turn === 0) return;
+  timer = setTimeout(() => { G.auto(g); after(); }, 850);
+}
+function after() {
+  if (g.done) g.order.forEach((p, i) => total[p] += [3, 2, 1, 0][i]);
+  save(); render(); loop();
+}
+function selected() { return [...sel].map(i => g.hands[0][i]); }
+function render() {
+  $('round').textContent = round + '回戦';
+  $('cpus').replaceChildren(...[1, 2, 3].map(p => {
+    const d = document.createElement('div'); d.className = 'cpu' + (g.turn === p && !g.done ? ' turn' : '');
+    const place = g.out.indexOf(p);
+    const state = g.done ? G.RANKS[g.order.indexOf(p)] : place >= 0 ? G.RANKS[place] : g.bad.includes(p) ? '反則' : g.passed[p] ? 'パス' : '';
+    d.innerHTML = `${NAMES[p]}<b>${g.hands[p].length}枚</b>${state || '&nbsp;'}`;
+    return d;
+  }));
+  $('table').replaceChildren(...g.fieldCards.map(el));
+  $('state').textContent = (g.rev ? '革命中（弱い札が強い）　' : '') + (g.owner >= 0 ? NAMES[g.owner] + 'が出した札' : '場は空');
+  $('mine').className = !g.done && g.turn === 0 ? 'turn' : '';
+  $('mine').replaceChildren(...g.hands[0].map((c, i) => {
+    const d = el(c); if (sel.has(i)) d.classList.add('sel');
+    d.onclick = () => { sel.has(i) ? sel.delete(i) : sel.add(i); render(); };
+    return d;
+  }));
+  const mine = !g.done && g.turn === 0;
+  if (g.done) {
+    $('msg').textContent = `あなたは${G.RANKS[g.order.indexOf(0)]}。通算 ${total[0]}点（相手 ${total.slice(1).join('・')}）`;
+    $('play').textContent = '次の回へ'; $('play').disabled = false; $('pass').disabled = true; return;
+  }
+  const ok = mine && sel.size && Daifugo.beats(Daifugo.meld(selected(), g.opt), g.field, g.rev);
+  const none = mine && g.field && !Daifugo.options(g.hands[0], g.field, g.rev, g.opt).length;
+  $('msg').textContent = (g.log ? g.log + '　' : '') + (!mine ? NAMES[g.turn] + 'の番…' : none ? '出せる札がありません' : 'あなたの番です');
+  $('play').textContent = '出す'; $('play').disabled = !ok; $('pass').disabled = !(mine && g.field);
+}
+$('play').onclick = () => {
+  if (g.done) { round++; begin(g.order); return; }
+  if (g.turn !== 0 || !G.act(g, selected())) return;
+  sel.clear(); after();
+};
+$('pass').onclick = () => { if (g.turn === 0 && G.act(g, null)) { sel.clear(); after(); } };
+$('menu').onclick = () => { for (const k in opt) $(k).checked = opt[k]; $('setup').hidden = false; };
+$('close').onclick = () => { $('setup').hidden = true; };
+$('start').onclick = () => { for (const k in opt) opt[k] = $(k).checked; round = 1; total = [0, 0, 0, 0]; $('setup').hidden = true; begin(); };
+if (g) { render(); loop(); } else begin();
+</script>
+</body>
+</html>

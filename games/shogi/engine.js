@@ -1,0 +1,401 @@
+// 将棋のルールとコンピュータの思考。画面(index.html)と Web Worker、テスト(node)で共用する。
+(function (root) {
+'use strict';
+// 駒: 1歩 2香 3桂 4銀 5金 6角 7飛 8玉 / 成りは+8(と9 成香10 成桂11 成銀12 馬14 龍15)。先手は正、後手は負。
+// マス: r*9+c (r=0 が後手側の一段目、c=0 が9筋)
+const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const GOLD = [0,1,2,3,4,6];
+const STEP = {1:[1],4:[0,1,2,5,7],5:GOLD,8:[0,1,2,3,4,5,6,7],9:GOLD,10:GOLD,11:GOLD,12:GOLD,14:[1,3,4,6],15:[0,2,5,7]};
+const SLIDE = {2:[1],6:[0,2,5,7],7:[1,3,4,6],14:[0,2,5,7],15:[1,3,4,6]};
+const FLIP = [5,6,7,3,4,0,1,2]; // 後手から見た方向
+const stepT = [[], []], slideT = [[], []], stepM = [[], []], slideM = [[], []];
+for (let s = 0; s < 2; s++) for (let t = 1; t < 16; t++) {
+  const conv = d => s ? FLIP[d] : d;
+  stepT[s][t] = (STEP[t] || []).map(conv); slideT[s][t] = (SLIDE[t] || []).map(conv);
+  stepM[s][t] = stepT[s][t].reduce((m, d) => m | 1 << d, 0);
+  slideM[s][t] = slideT[s][t].reduce((m, d) => m | 1 << d, 0);
+}
+const RAY = [];
+for (let sq = 0; sq < 81; sq++) {
+  RAY[sq] = DIRS.map(([dr, dc]) => {
+    const a = []; let r = (sq / 9 | 0) + dr, c = sq % 9 + dc;
+    while (r >= 0 && r < 9 && c >= 0 && c < 9) { a.push(r * 9 + c); r += dr; c += dc; }
+    return a;
+  });
+}
+// 乱数は固定の種(同じ局面は毎回同じ値)
+let seed = 2463534242;
+const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed | 0; };
+const Z = [0, 1].map(() => ({
+  b: Array.from({ length: 31 * 81 }, rnd), h: Array.from({ length: 2 * 8 * 19 }, rnd), side: rnd()
+}));
+
+const sideIdx = p => p > 0 ? 0 : 1;
+const rankOf = (sq, side) => side > 0 ? (sq / 9 | 0) : 8 - (sq / 9 | 0); // 敵陣の奥が0
+
+// 駒落ち: 上手(盤の上側・後手の位置)から外すマス。駒落ちは上手が先に指す
+const HANDICAPS = [
+  { name: '平手', off: [] }, { name: '香落ち', off: [8] }, { name: '角落ち', off: [16] }, { name: '飛車落ち', off: [10] },
+  { name: '飛香落ち', off: [10, 8] }, { name: '二枚落ち', off: [10, 16] }, { name: '四枚落ち', off: [10, 16, 0, 8] },
+  { name: '六枚落ち', off: [10, 16, 0, 8, 1, 7] }
+];
+
+class Game {
+  constructor(handicap = 0) {
+    this.board = new Int8Array(81);
+    this.hand = [new Int8Array(8), new Int8Array(8)];
+    const back = [2,3,4,5,8,5,4,3,2];
+    for (let c = 0; c < 9; c++) {
+      this.board[c] = -back[c]; this.board[72 + c] = back[c];
+      this.board[18 + c] = -1; this.board[54 + c] = 1;
+    }
+    this.board[10] = -7; this.board[16] = -6; this.board[64] = 6; this.board[70] = 7;
+    for (const sq of HANDICAPS[handicap].off) this.board[sq] = 0;
+    this.side = handicap ? -1 : 1;
+    this.king = [76, 4];
+    this.h1 = 0; this.h2 = 0;
+    for (let sq = 0; sq < 81; sq++) if (this.board[sq]) this.xorBoard(this.board[sq], sq);
+    this.keys = [this.key()]; this.checks = [false]; this.stack = [];
+  }
+  xorBoard(p, sq) { const i = (p + 15) * 81 + sq; this.h1 ^= Z[0].b[i]; this.h2 ^= Z[1].b[i]; }
+  xorHand(s, t, n) { const i = (s * 8 + t) * 19 + n; this.h1 ^= Z[0].h[i]; this.h2 ^= Z[1].h[i]; }
+  key() { return this.h1 + ',' + this.h2; }
+
+  attacked(sq, by) {
+    const s = by > 0 ? 0 : 1, b = this.board;
+    for (let d = 0; d < 8; d++) {
+      const ray = RAY[sq][d], back = 7 - d; // 相手の駒がこちらへ来る向き
+      for (let i = 0; i < ray.length; i++) {
+        const p = b[ray[i]];
+        if (!p) continue;
+        if (p * by > 0) {
+          const t = p * by;
+          if (i === 0 && (stepM[s][t] >> back & 1)) return true;
+          if (slideM[s][t] >> back & 1) return true;
+        }
+        break;
+      }
+    }
+    const r = (sq / 9 | 0) + 2 * by, c = sq % 9;
+    if (r >= 0 && r < 9) {
+      if (c > 0 && b[r * 9 + c - 1] === 3 * by) return true;
+      if (c < 8 && b[r * 9 + c + 1] === 3 * by) return true;
+    }
+    return false;
+  }
+  inCheck(side = this.side) { return this.attacked(this.king[side > 0 ? 0 : 1], -side); }
+
+  // 手は整数: 移動元(0-80、打つ手は81+駒) | 移動先<<7 | 成り<<14
+  pseudo(capturesOnly) {
+    const out = [], b = this.board, side = this.side, s = side > 0 ? 0 : 1;
+    const add = (f, t, type) => {
+      const rf = rankOf(f, side), rt = rankOf(t, side);
+      const can = type <= 7 && type !== 5 && (rf < 3 || rt < 3);
+      const dead = ((type === 1 || type === 2) && rt === 0) || (type === 3 && rt < 2);
+      if (can) out.push(f | t << 7 | 1 << 14);
+      if (!dead) out.push(f | t << 7);
+    };
+    for (let f = 0; f < 81; f++) {
+      const p = b[f];
+      if (p * side <= 0) continue;
+      const type = p * side;
+      for (const d of stepT[s][type]) {
+        const ray = RAY[f][d];
+        if (!ray.length) continue;
+        const q = b[ray[0]] * side;
+        if (q < 0 || (!q && !capturesOnly)) add(f, ray[0], type);
+      }
+      for (const d of slideT[s][type]) {
+        for (const t of RAY[f][d]) {
+          const q = b[t] * side;
+          if (q > 0) break;
+          if (q < 0 || !capturesOnly) add(f, t, type);
+          if (q) break;
+        }
+      }
+      if (type === 3) {
+        const r = (f / 9 | 0) - 2 * side, c = f % 9;
+        if (r >= 0 && r < 9) for (const dc of [-1, 1]) {
+          if (c + dc < 0 || c + dc > 8) continue;
+          const t = r * 9 + c + dc, q = b[t] * side;
+          if (q < 0 || (!q && !capturesOnly)) add(f, t, 3);
+        }
+      }
+    }
+    if (capturesOnly) return out;
+    const h = this.hand[s];
+    let pawnFiles = 0;
+    if (h[1]) for (let sq = 0; sq < 81; sq++) if (b[sq] === side) pawnFiles |= 1 << sq % 9;
+    for (let type = 1; type <= 7; type++) {
+      if (!h[type]) continue;
+      for (let t = 0; t < 81; t++) {
+        if (b[t]) continue;
+        const rt = rankOf(t, side);
+        if ((type <= 2 && rt === 0) || (type === 3 && rt < 2)) continue;
+        if (type === 1 && (pawnFiles >> t % 9 & 1)) continue; // 二歩
+        out.push((81 + type) | t << 7);
+      }
+    }
+    return out;
+  }
+
+  make(m) {
+    const f = m & 127, t = m >> 7 & 127, pr = m >> 14, b = this.board, side = this.side, s = side > 0 ? 0 : 1;
+    const cap = b[t];
+    this.stack.push([m, cap, this.h1, this.h2]);
+    if (f > 80) {
+      const type = f - 81;
+      this.xorHand(s, type, this.hand[s][type]--);
+      b[t] = type * side; this.xorBoard(b[t], t);
+    } else {
+      const p = b[f];
+      this.xorBoard(p, f); b[f] = 0;
+      if (cap) {
+        this.xorBoard(cap, t);
+        const type = Math.abs(cap) & 7 || 8;
+        if (type < 8) this.xorHand(s, type, ++this.hand[s][type]);
+      }
+      b[t] = pr ? p + 8 * side : p; this.xorBoard(b[t], t);
+      if (p * side === 8) this.king[s] = t;
+    }
+    this.side = -side;
+    this.h1 ^= Z[0].side; this.h2 ^= Z[1].side;
+  }
+  unmake() {
+    const [m, cap, h1, h2] = this.stack.pop();
+    const f = m & 127, t = m >> 7 & 127, pr = m >> 14, b = this.board;
+    this.side = -this.side;
+    const side = this.side, s = side > 0 ? 0 : 1;
+    if (f > 80) { this.hand[s][f - 81]++; b[t] = 0; }
+    else {
+      const p = pr ? b[t] - 8 * side : b[t];
+      b[f] = p; b[t] = cap;
+      if (cap) { const type = Math.abs(cap) & 7; if (type) this.hand[s][type]--; }
+      if (p * side === 8) this.king[s] = f;
+    }
+    this.h1 = h1; this.h2 = h2;
+  }
+
+  // 指した後に自玉が取られないか。打ち歩詰めも除く
+  isLegal(m) {
+    const side = this.side;
+    this.make(m);
+    let ok = !this.inCheck(side);
+    if (ok && (m & 127) === 82 && this.inCheck()) ok = this.hasLegal();
+    this.unmake();
+    return ok;
+  }
+  legal() { return this.pseudo().filter(m => this.isLegal(m)); }
+  hasLegal() { return this.pseudo().some(m => this.isLegal(m)); }
+
+  // 対局で実際に指す(千日手の判定用に記録を残す)
+  play(m) { this.make(m); this.keys.push(this.key()); this.checks.push(this.inCheck()); }
+
+  // null=対局中 / {winner: 1|-1|0, reason}
+  result() {
+    if (!this.hasLegal()) return { winner: -this.side, reason: this.inCheck() ? '詰み' : '指す手がない' };
+    const k = this.keys[this.keys.length - 1];
+    const at = [];
+    this.keys.forEach((x, i) => { if (x === k) at.push(i); });
+    if (at.length >= 4) {
+      // 繰り返しの間ずっと王手をしていた側は反則負け
+      const from = at[0], last = this.keys.length - 1;
+      for (const parity of [0, 1]) {
+        let all = true, n = 0;
+        for (let i = last - parity; i > from; i -= 2) { n++; if (!this.checks[i]) all = false; }
+        if (all && n) {
+          const checker = parity === 0 ? -this.side : this.side;
+          return { winner: -checker, reason: '連続王手の千日手' };
+        }
+      }
+      return { winner: 0, reason: '千日手' };
+    }
+    return null;
+  }
+}
+
+/* ---- 思考 ---- */
+const VAL = [0, 90, 315, 405, 495, 540, 855, 990, 0, 540, 530, 530, 520, 0, 1100, 1300];
+const HANDVAL = [0, 105, 355, 455, 570, 640, 990, 1140];
+const MATE = 1000000;
+
+function evaluate(g) {
+  const b = g.board, k0 = g.king[0], k1 = g.king[1];
+  const kr = [k0 / 9 | 0, k1 / 9 | 0], kc = [k0 % 9, k1 % 9];
+  let v = 0;
+  for (let sq = 0; sq < 81; sq++) {
+    const p = b[sq];
+    if (!p) continue;
+    const s = p > 0 ? 0 : 1, sign = p > 0 ? 1 : -1, t = p * sign;
+    const r = sq / 9 | 0, c = sq % 9, adv = p > 0 ? 8 - r : r;
+    let x = VAL[t];
+    if (t === 8) {
+      x += adv <= 1 ? 40 - Math.abs(c - 4) * -12 : -adv * 30; // 玉は下段の端寄り
+    } else {
+      const own = Math.max(Math.abs(r - kr[s]), Math.abs(c - kc[s]));
+      const opp = Math.max(Math.abs(r - kr[1 - s]), Math.abs(c - kc[1 - s]));
+      if ((t === 5 || t === 4 || (t >= 9 && t <= 12)) && own <= 2) x += own === 1 ? 45 : 25; // 守り
+      if (opp <= 3) x += (4 - opp) * 14; // 敵玉に迫る
+      if (t === 1 || t === 4 || t === 3) x += adv * 4;
+      if (t === 7 || t === 6) x += (adv >= 6 ? 40 : 0);
+    }
+    v += sign * x;
+  }
+  for (let t = 1; t <= 7; t++) v += HANDVAL[t] * (g.hand[0][t] - g.hand[1][t]);
+  return v * g.side + 15;
+}
+
+function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0 } = {}) {
+  if (random && Math.random() < random) {
+    const all = g.legal();
+    if (all.length) return { move: all[Math.random() * all.length | 0], depth: 0, score: 0 };
+  }
+  const tt = new Map(), killers = [], hist = new Int32Array(1 << 15);
+  const deadline = Date.now() + ms;
+  const seen = new Set(g.keys.slice(0, -1));
+  let nodes = 0, stop = false, limit = false;
+  const timeUp = () => { if ((++nodes & 1023) === 0 && limit && Date.now() > deadline) stop = true; return stop; };
+
+  function order(moves, first, ply) {
+    const b = g.board, k = killers[ply] || [];
+    const sc = moves.map(m => {
+      if (m === first) return [1e9, m];
+      const f = m & 127, t = m >> 7 & 127, cap = Math.abs(b[t]);
+      let s = 0;
+      if (cap) s = 100000 + VAL[cap] * 10 - (f > 80 ? 0 : VAL[Math.abs(b[f])] / 10);
+      if (m >> 14) s += 50000;
+      if (!s) s = m === k[0] ? 40000 : m === k[1] ? 39000 : Math.min(hist[m & 32767], 30000);
+      return [s, m];
+    });
+    sc.sort((a, c) => c[0] - a[0]);
+    return sc.map(x => x[1]);
+  }
+
+  function quiesce(alpha, beta, ply, depth) {
+    if (timeUp()) return 0;
+    const stand = evaluate(g);
+    if (stand >= beta) return stand;
+    if (stand > alpha) alpha = stand;
+    if (depth <= 0) return alpha;
+    const side = g.side;
+    for (const m of order(g.pseudo(true), 0, ply)) {
+      const cap = Math.abs(g.board[m >> 7 & 127]);
+      if (stand + VAL[cap] * 2 + 250 < alpha) continue;
+      g.make(m);
+      if (g.inCheck(side)) { g.unmake(); continue; }
+      const v = -quiesce(-beta, -alpha, ply + 1, depth - 1);
+      g.unmake();
+      if (stop) return 0;
+      if (v >= beta) return v;
+      if (v > alpha) alpha = v;
+    }
+    return alpha;
+  }
+
+  function search(depth, alpha, beta, ply, canNull) {
+    if (timeUp()) return 0;
+    const key = g.h1, check = g.inCheck();
+    if (check && ply < 20) depth++;
+    if (depth <= 0) return quiesce(alpha, beta, ply, 6);
+    const e = tt.get(key);
+    let first = 0;
+    if (e && e.h2 === g.h2) {
+      first = e.move;
+      if (e.depth >= depth && (e.flag === 0 || (e.flag === 1 && e.v >= beta) || (e.flag === -1 && e.v <= alpha))) return e.v;
+    }
+    if (canNull && !check && depth >= 3 && evaluate(g) >= beta) {
+      g.side = -g.side; g.h1 ^= Z[0].side; g.h2 ^= Z[1].side;
+      const v = -search(depth - 3, -beta, -beta + 1, ply + 1, false);
+      g.side = -g.side; g.h1 ^= Z[0].side; g.h2 ^= Z[1].side;
+      if (stop) return 0;
+      if (v >= beta) return beta;
+    }
+    const side = g.side, a0 = alpha;
+    let best = -Infinity, bestMove = 0, n = 0;
+    for (const m of order(g.pseudo(), first, ply)) {
+      const quiet = !g.board[m >> 7 & 127] && !(m >> 14);
+      g.make(m);
+      if (g.inCheck(side)) { g.unmake(); continue; }
+      if ((m & 127) === 82 && g.inCheck() && !g.hasLegal()) { g.unmake(); continue; } // 打ち歩詰め
+      n++;
+      let v;
+      if (seen.has(g.key())) v = 0;
+      else {
+        const red = depth >= 3 && n > 6 && quiet && !check ? (n > 20 ? 2 : 1) : 0;
+        if (n === 1) v = -search(depth - 1, -beta, -alpha, ply + 1, true);
+        else {
+          v = -search(depth - 1 - red, -alpha - 1, -alpha, ply + 1, true);
+          if (v > alpha && (red || v < beta)) v = -search(depth - 1, -beta, -alpha, ply + 1, true);
+        }
+      }
+      g.unmake();
+      if (stop) return 0;
+      if (v > best) { best = v; bestMove = m; }
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) {
+        if (quiet) { const k = killers[ply] || (killers[ply] = [0, 0]); if (k[0] !== m) { k[1] = k[0]; k[0] = m; } hist[m & 32767] += depth * depth; }
+        break;
+      }
+    }
+    if (!n) return -MATE + ply;
+    if (tt.size > 400000) tt.clear();
+    tt.set(key, { h2: g.h2, depth, v: best, move: bestMove, flag: best >= beta ? 1 : best <= a0 ? -1 : 0 });
+    return best;
+  }
+
+  let moves = g.legal();
+  if (!moves.length) return { move: 0, depth: 0, score: -MATE };
+  let best = moves[0], score = 0, reached = 0;
+  let scored = [];
+  for (let depth = 1; depth <= maxDepth; depth++) {
+    let alpha = -Infinity, iterBest = 0;
+    const list = [];
+    for (const m of order(moves, best, 0)) {
+      g.make(m);
+      let v;
+      if (seen.has(g.key())) v = g.inCheck() ? -MATE / 2 : 0; // 連続王手の千日手は避ける
+      else if (noise) v = -search(depth - 1, -Infinity, Infinity, 1, true);
+      else if (!iterBest) v = -search(depth - 1, -Infinity, -alpha, 1, true);
+      else {
+        v = -search(depth - 1, -alpha - 1, -alpha, 1, true);
+        if (v > alpha) v = -search(depth - 1, -Infinity, -alpha, 1, true);
+      }
+      g.unmake();
+      if (stop) break;
+      list.push([v, m]);
+      if (v > alpha) { alpha = v; iterBest = m; }
+    }
+    if (iterBest) { best = iterBest; score = alpha; }
+    if (stop) break;
+    reached = depth; scored = list;
+    limit = true; // 1手読みは必ず終える
+    if (Math.abs(score) > MATE - 100 || Date.now() > deadline) break;
+  }
+  if (noise && scored.length) {
+    // 弱い設定: 評価値に揺れを足して選ぶ
+    best = scored.map(([v, m]) => [v + Math.random() * noise, m]).sort((a, b) => b[0] - a[0])[0][1];
+  }
+  return { move: best, depth: reached, score };
+}
+
+// 強さ 1〜100 を思考の設定にする。低いほど浅く読み、評価に揺れを足し、ときどきでたらめに指す
+function levelParams(n) {
+  const mix = (a, b, x) => Math.round(a + (b - a) * x);
+  if (n <= 20) return { ms: 1500, maxDepth: 1, noise: mix(900, 220, (n - 1) / 19), random: Math.max(0, (16 - n) / 30) };
+  if (n <= 40) return { ms: 1500, maxDepth: 2, noise: mix(260, 70, (n - 21) / 19), random: 0 };
+  if (n <= 60) return { ms: 1500, maxDepth: 3, noise: mix(80, 10, (n - 41) / 19), random: 0 };
+  return { ms: Math.round(300 * Math.pow(40, (n - 61) / 39)), maxDepth: 32, noise: 0, random: 0 }; // 0.3秒〜12秒
+}
+const api = { Game, think, evaluate, levelParams, HANDICAPS };
+if (typeof module !== 'undefined') module.exports = api;
+else root.Shogi = api;
+
+// Web Worker として動くとき: 指し手の列を受け取り、次の手を返す
+if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof module === 'undefined') {
+  self.onmessage = e => {
+    const { id, moves, level, handicap } = e.data, g = new Game(handicap);
+    moves.forEach(m => g.play(m));
+    self.postMessage({ id, ...think(g, levelParams(level)) });
+  };
+}
+})(this);
