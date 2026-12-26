@@ -84,6 +84,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .score{font-size:40px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.3}
 .words{display:grid;gap:6px;margin-top:8px}
 .words button{padding:10px;font-size:14px;text-align:left;min-height:44px}
+/* ドット絵 */
+.dot{image-rendering:pixelated;width:16px;height:16px;vertical-align:middle}
+.chips .dot{width:32px;height:32px;display:block;margin:0 auto}
+#classes .dot{vertical-align:-3px}
+.list .e .dot{width:28px;height:28px}
+.list .m>.dot{vertical-align:-3px}
 @media(max-width:360px){#acts button{flex-direction:column;gap:0;font-size:11px;line-height:1.3}#acts b{line-height:1.1}}
 @media(max-height:640px){#dpad{width:150px}#log{height:44px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}

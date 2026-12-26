@@ -21,7 +21,7 @@ class View {
   constructor(canvas) {
     this.cv = canvas; this.c = canvas.getContext('2d');
     this.g = null; this.sp = new Map(); this.fx = []; this.cache = new Map();
-    this.raf = 0; this.w = this.h = 0; this.ts = 32; this.camX = this.camY = 0;
+    this.raf = 0; this.w = this.h = 0; this.ts = 32; this.camX = this.camY = 0; this.dots = new Map();
     this._avatar = '🧒'; this._map = false; this._aim = false;
     this.frame = this.frame.bind(this);
     this.resize();
@@ -96,7 +96,14 @@ class View {
     if (!document.hidden && (this.fx.length || this.g.s.danger || [...this.sp.values()].some(o => now < o.t + MOVE))) this.raf = requestAnimationFrame(this.frame);
   }
   // ---- 部品 ----
+  sprite(key, x, y, size, alpha) { // ドット絵。にじまないよう、1ドットを画面の整数画素にする
+    let im = this.dots.get(key); if (!im) this.dots.set(key, im = DungeonSprites.canvasOf(key));
+    const c = this.c, d = this.dpr, w = Math.max(1, Math.round(size * d / 16)) * 16 / d, snap = v => Math.round(v * d) / d;
+    c.save(); c.imageSmoothingEnabled = false; if (alpha !== undefined) c.globalAlpha = alpha;
+    c.drawImage(im, snap(x - w / 2), snap(y - w / 2), w, w); c.restore();
+  }
   emoji(e, x, y, size, alpha) { // 中心(x,y)に描く。同じ絵は使い回す
+    const dot = typeof DungeonSprites !== 'undefined' && DungeonSprites.BY_EMOJI[e]; if (dot) return this.sprite(dot, x, y, size, alpha);
     const px = Math.max(4, Math.round(size)), key = e + px; let im = this.cache.get(key);
     if (!im) {
       if (this.cache.size > 300) this.cache.clear();

@@ -20,7 +20,9 @@ function open(content, onClose) { stopAuto(); $('box').replaceChildren(...[conte
 function close() { $('over').hidden = true; closeFn = null; }
 $('over').onclick = e => { if (e.target === $('over') && closeFn) closeFn(); };
 const btn = (text, fn, cls) => h('button', { onclick: fn, className: cls || '' }, text);
-const row = (e, name, sub, right, fn) => h(fn ? 'button' : 'div', Object.assign({ className: fn ? '' : 'row' }, fn ? { onclick: fn } : {}), h('span', { className: 'e' }, e), h('span', { className: 'm' }, name, sub ? h('small', {}, sub) : null), right !== undefined && right !== '' ? h('span', { className: 'r' }, right) : null);
+// 絵文字にドット絵があれば差し替える(保存データやランキングは絵文字のまま)
+const face = e => { const k = typeof DungeonSprites !== 'undefined' && DungeonSprites.BY_EMOJI[e]; if (!k) return e; const cv = DungeonSprites.canvasOf(k); cv.className = 'dot'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', e); return cv; };
+const row = (e, name, sub, right, fn) => h(fn ? 'button' : 'div', Object.assign({ className: fn ? '' : 'row' }, fn ? { onclick: fn } : {}), h('span', { className: 'e' }, face(e)), h('span', { className: 'm' }, name, sub ? h('small', {}, sub) : null), right !== undefined && right !== '' ? h('span', { className: 'r' }, right) : null);
 const btns = (...b) => h('div', { className: 'btns' }, ...b.filter(Boolean));
 const ask = (text, yes, fn) => open([h('p', {}, text), btns(btn(yes, () => { close(); fn(); }, 'go'), btn('やめる', close))]);
 
@@ -33,8 +35,8 @@ function title() {
   if (!$('play').hidden) return;
   if (!unlocked(pref.cls)) pref.cls = 'hero';
   $('sound').textContent = Snd.on ? '🔊' : '🔇';
-  $('avatars').replaceChildren(...AV.map(a => h('button', { className: a === pref.av ? 'sel' : '', onclick: () => { pref.av = a; store.set('dg.pref', pref); title(); } }, a)));
-  $('classes').replaceChildren(...Object.keys(CLS).map(c => { const ok = unlocked(c), d = CLS[c]; return h('button', { className: c === pref.cls ? 'sel' : '', disabled: !ok, onclick: () => { pref.cls = c; store.set('dg.pref', pref); title(); } }, `${ok ? d.e : '🔒'} ${d.n}`, h('small', {}, ok ? d.d : `${d.un}と使える${progress(c)}`)); }));
+  $('avatars').replaceChildren(...AV.map(a => h('button', { className: a === pref.av ? 'sel' : '', onclick: () => { pref.av = a; store.set('dg.pref', pref); title(); } }, face(a))));
+  $('classes').replaceChildren(...Object.keys(CLS).map(c => { const ok = unlocked(c), d = CLS[c]; return h('button', { className: c === pref.cls ? 'sel' : '', disabled: !ok, onclick: () => { pref.cls = c; store.set('dg.pref', pref); title(); } }, face(ok ? d.e : '🔒'), ` ${d.n}`, h('small', {}, ok ? d.d : `${d.un}と使える${progress(c)}`)); }));
   $('resume').replaceChildren(...['dg.save.adv', 'dg.save.daily'].map(k => { const v = readSave(k); return v && h('button', { className: 'go', onclick: () => resume(k) }, `つづきから　${v.s.floor}階 Lv${v.s.p.lv}`, h('small', {}, `${MODE[v.s.mode]}${v.practice ? '（練習）' : ''}・${CLS[v.s.cls].n}`)); }).filter(Boolean));
   const t = today(), done = Net.dailyDone(t), has = !!$('resume').children.length;
   $('modes').replaceChildren(
@@ -257,7 +259,7 @@ function rank(kind, date) {
   const l = Net.ranking(kind, date);
   open([h('h2', {}, '🏆 家族ランキング'), h('div', { className: 'tabs' }, ...['daily', 'normal', 'easy'].map(k => btn(k === 'daily' ? '今日' : MODE[k], () => rank(k), k === kind ? 'sel' : ''))),
     kind === 'daily' ? h('p', { className: 'dim' }, `${date} のダンジョン`) : null,
-    l.length ? h('div', { className: 'list' }, ...l.map((r, i) => row(['🥇', '🥈', '🥉'][i] || String(i + 1), `${r.avatar} ${r.name}`, `${r.floor}階で${r.cause}・Lv${r.lv} ${CLS[r.cls] ? CLS[r.cls].n : ''}`, r.score.toLocaleString()))) : h('p', {}, 'まだ記録がありません。一番乗りのチャンス！'),
+    l.length ? h('div', { className: 'list' }, ...l.map((r, i) => row(['🥇', '🥈', '🥉'][i] || String(i + 1), [face(r.avatar), ` ${r.name}`], `${r.floor}階で${r.cause}・Lv${r.lv} ${CLS[r.cls] ? CLS[r.cls].n : ''}`, r.score.toLocaleString()))) : h('p', {}, 'まだ記録がありません。一番乗りのチャンス！'),
     btns(btn('とじる', close))]);
 }
 function dex(tab) {
