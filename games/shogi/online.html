@@ -41,6 +41,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="engine.js"></script>
+<script>if (!window.firebase) document.getElementById('msg').innerHTML = '通信の準備ができませんでした。<a href="" style="color:#ffd27a">ここを押して開き直す</a>';</script>
 <script>
 const firebaseConfig = {
     apiKey: "AIzaSyC8Syu7eWzv3MyNEjToHI26YYjO7F3tAKM",
@@ -61,6 +62,10 @@ firebase.firestore().settings({ experimentalAutoDetectLongPolling: true, merge: 
 // 家族だけが読み書きできる settings の下に、対局を1件だけ置く(settings/config には触らない)
 const ref = firebase.firestore().collection('settings').doc('shogiOnline');
 const fresh = handicap => ({ handicap, moves: [], sente: null, gote: null, resigned: 0, undoBy: 0, no: Date.now() });
+// 通信が固まったまま待ち続けないようにする
+const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('時間切れ')), ms))]);
+const KEEP = 'shogiOnline.last';
+let synced = false; // サーバーの内容を一度でも受け取ったか
 let me = null, data = null, game = null, sel = null, busy = false;
 
 const mySide = () => !data || !me ? 0 : data.sente && data.sente.uid === me.uid ? 1 : data.gote && data.gote.uid === me.uid ? -1 : 0;
@@ -73,25 +78,29 @@ function fail(e) {
 }
 // 他の人の操作とぶつからないように、読み直してから書き換える
 async function change(fn) {
-  if (busy) return;
+  if (busy) return false;
   busy = true;
+  let ok = true;
   try {
     let now;
-    await firebase.firestore().runTransaction(async t => {
+    await limit(firebase.firestore().runTransaction(async t => {
       const snap = await t.get(ref), cur = snap.exists ? snap.data() : fresh(0);
       let next = fn(cur);
       if (next) { next = { ...next, rev: Date.now() > (cur.rev || 0) ? Date.now() : cur.rev + 1 }; t.set(ref, next); }
       now = next || cur;
-    });
+    }), 10000);
     apply(now); // お知らせを待たずに自分の画面へ反映する
-  } catch (e) { fail(e); }
+  } catch (e) { fail(e); ok = false; }
   busy = false;
+  return ok;
 }
 // サーバーの内容を画面に反映する(同じ内容なら何もしない)
 let shown = '';
-function apply(d) {
+function apply(d, old) {
+  if (!old && !synced) { synced = true; shown = ''; }
+  if (!old && !busy) try { localStorage.setItem(KEEP, JSON.stringify(d)); } catch (e) {}
   const text = JSON.stringify([d.no, d.handicap, d.moves, d.sente && d.sente.uid, d.gote && d.gote.uid, d.resigned, d.undoBy]);
-  if (text === shown) return;
+  if (text === shown) { if (data && d.rev > data.rev) data = d; return; }
   // 遅れて届いた古い内容で、指したばかりの手を消さない
   if (data && d.rev < data.rev) return;
   shown = text;
@@ -101,27 +110,70 @@ function apply(d) {
   render();
   if (moved && game.side === mySide() && navigator.vibrate) navigator.vibrate(150);
 }
-// 念のため、画面を見ている間は3秒ごとにも確かめる
-async function check() {
-  if (!me || document.hidden) return;
-  try { const snap = await ref.get({ source: 'server' }); if (snap.exists) apply(snap.data()); } catch (e) { fail(e); shown = ''; }
+// リアルタイムのお知らせは詰まることがあるので、別の通信路でサーバーに直接聞きに行く
+const URL_ = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/settings/shogiOnline`;
+function plain(v) { // サーバーの書式を普通の値に直す
+  if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, plain(x)]));
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(plain);
+  if ('integerValue' in v || 'doubleValue' in v) return Number(v.integerValue ?? v.doubleValue);
+  return 'nullValue' in v ? null : v.stringValue ?? v.booleanValue;
 }
-setInterval(check, 3000);
+async function ask() {
+  const res = await fetch(URL_, { headers: { Authorization: 'Bearer ' + await me.getIdToken() }, cache: 'no-store', signal: AbortSignal.timeout(5000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { code: res.status === 403 ? 'permission-denied' : '' });
+  return plain({ mapValue: await res.json() });
+}
+// 相手の手を待つ間だけ1秒ごと。長考・自分の番・お知らせが順調な時は間隔をあけて、無料の読み取り回数を節約する
+let live = false, changedAt = Date.now(), timer = 0, asking = false, misses = 0;
+function gap() {
+  const waiting = data && data.sente && data.gote && mySide() && !result() && game.side !== mySide(), t = Date.now() - changedAt;
+  return !waiting || live ? 3000 : t < 90000 ? 1000 : t < 300000 ? 2000 : 4000;
+}
+function again() { clearTimeout(timer); timer = setTimeout(check, gap()); }
+async function check() {
+  if (!me || document.hidden || asking) return;
+  asking = true;
+  try {
+    const d = await limit(ask(), 7000), before = shown;
+    if (misses > 2) shown = '';
+    misses = 0;
+    if (!d && !data) change(cur => cur); // まだ対局が1つも無い
+    if (d && !busy) { apply(d); if (before && shown !== before) { live = false; changedAt = Date.now(); } }
+  } catch (e) { if (++misses > 2 || e.code) fail(e); }
+  asking = false;
+  again();
+}
 document.addEventListener('visibilitychange', check);
 
+let authed = false;
+setTimeout(() => { if (!authed) $('msg').innerHTML = 'つながりません。<a href="" style="color:#ffd27a">ここを押して開き直す</a>'; }, 9000);
 firebase.auth().onAuthStateChanged(user => {
+  authed = true;
   if (!user) { $('msg').innerHTML = '先に <a href="../../" style="color:#ffd27a">我が家</a> でログインしてください'; return; }
   me = user;
+  // つながるまでは、この端末で最後に見た盤を出しておく(指せるのは、つながってから)
+  try { const d = JSON.parse(localStorage.getItem(KEEP)); if (d && !data && Array.isArray(d.moves)) apply(d, true); } catch (e) { localStorage.removeItem(KEEP); data = null; shown = ''; }
+  check();
   ref.onSnapshot(snap => {
     if (!snap.exists) { change(cur => cur); return; }
+    if (busy) return; // 送っている途中の古い内容で、動かした駒を戻さない
+    const before = shown;
     apply(snap.data());
+    if (before && shown !== before) { live = true; changedAt = Date.now(); } // お知らせのほうが先に届いた
   }, fail);
 });
 
 function send(m) {
   const no = data.no, n = data.moves.length, side = mySide();
   sel = null;
-  change(cur => cur.no === no && cur.moves.length === n && !cur.resigned && side ? { ...cur, moves: [...cur.moves, m], undoBy: 0 } : null);
+  if (busy || !side) return;
+  const old = data;
+  apply({ ...data, moves: [...data.moves, m], undoBy: 0 }); // 返事を待たずに駒を動かす
+  change(cur => cur.no === no && cur.moves.length === n && !cur.resigned && side ? { ...cur, moves: [...cur.moves, m], undoBy: 0 } : null).then(ok => {
+    changedAt = Date.now(); again();
+    if (!ok) { shown = ''; data = null; apply(old); $('msg').textContent = '送れませんでした。もう一度指してください'; }
+  });
 }
 function piece(p) {
   const d = document.createElement('div'), t = Math.abs(p);
@@ -129,7 +181,7 @@ function piece(p) {
   d.textContent = t === 8 ? ((data.handicap ? p < 0 : p > 0) ? '王' : '玉') : NAME[t];
   return d;
 }
-const myTurn = () => data && mySide() === game.side && !result() && data.sente && data.gote;
+const myTurn = () => data && synced && mySide() === game.side && !result() && data.sente && data.gote;
 const targets = () => sel === null || !myTurn() ? [] : game.legal().filter(m => (m & 127) === sel);
 const nameOf = side => { const p = side > 0 ? data.sente : data.gote; return p ? p.name : '空席'; };
 const moverAt = i => (data.handicap ? -1 : 1) * (i % 2 ? -1 : 1);
@@ -166,13 +218,14 @@ function render() {
   $('info').textContent = `${HANDICAPS[data.handicap].name}・${data.moves.length}手`;
   $('seats').hidden = !!mine || (!!data.sente && !!data.gote);
   $('sit1').disabled = !!data.sente; $('sit2').disabled = !!data.gote;
-  $('msg').textContent = res ? (res.winner === 0 ? '引き分け' : nameOf(res.winner) + 'の勝ち') + '（' + res.reason + '）'
+  $('msg').textContent = !synced ? '接続しています…（前回の盤面）' : res ? (res.winner === 0 ? '引き分け' : nameOf(res.winner) + 'の勝ち') + '（' + res.reason + '）'
     : !data.sente || !data.gote ? (mine ? '相手が座るのを待っています' : '席を選んでください')
     : data.undoBy && data.undoBy !== mine ? '相手が「待った」を頼んでいます（待ったを押すと戻ります）'
     : data.undoBy ? '「待った」の返事を待っています'
     : !mine ? '観戦中' : game.side === mine ? (game.inCheck() ? '王手です' : 'あなたの番です') : '相手の番です';
-  $('undo').disabled = !mine || !data.moves.length || data.undoBy === mine;
-  $('resign').disabled = !mine || !!res;
+  if (!synced) $('seats').hidden = true;
+  $('undo').disabled = !synced || !mine || !data.moves.length || data.undoBy === mine;
+  $('resign').disabled = !synced || !mine || !!res;
 }
 function tap(sq) {
   if (!myTurn()) return;
@@ -202,7 +255,7 @@ $('resign').onclick = () => { $('ask').textContent = '投了しますか？'; $(
 $('rn').onclick = () => { $('confirm').hidden = true; };
 $('ry').onclick = () => { const side = mySide(); $('confirm').hidden = true; change(cur => ({ ...cur, resigned: side })); };
 HANDICAPS.forEach((h, i) => $('handicap').add(new Option(h.name + (i ? '（後手の駒を落とす）' : ''), i)));
-$('new').onclick = () => { if (data) $('setup').hidden = false; };
+$('new').onclick = () => { if (data && synced) $('setup').hidden = false; };
 $('close').onclick = () => { $('setup').hidden = true; };
 $('start').onclick = () => { $('setup').hidden = true; const h = +$('handicap').value; change(() => fresh(h)); };
 </script>
