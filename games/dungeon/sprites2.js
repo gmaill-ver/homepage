@@ -1,0 +1,117 @@
+// 我が家ダンジョン: ドット絵の続き(動物・虫・ボス・道具・設備)。sprites.js のあとに読み込む
+(function (root) {
+'use strict';
+const S = root.DungeonSprites || require('./sprites.js');
+const BASE = { k: '#2b1d22', w: '#ffffff', p: '#ff9191', m: '#c2545a', n: '#2b1d22' };
+// 8文字の行は左半分。右半分は鏡うつしにする
+const add = (key, emoji, pal, text) => {
+  const px = text.trim().split(/\s+/).map(r => r.length === 8 ? r + [...r].reverse().join('') : r);
+  S.SPRITES[key] = { pal: Object.assign({}, BASE, pal), px }; if (emoji) S.BY_EMOJI[emoji] = key;
+};
+add('dust', '🫧', { o: '#b9c4d6', h: '#eef3fb', d: '#8d9ab0' }, `
+........ ........ ........ ......kk ....kkoo ..kkoooo .kohhooo .kohoooo
+koookooo koookooo koppoooo koooooom kooooooo .kdddddd ..kkkkkk ........`);
+add('mouse', '🐭', { g: '#a9a3ad', n: '#ff7f95' }, `
+........ .kkk.... kgppk... kgpppkkk kggpgggg .kkggggg ..kggggg ..kggkgg
+..kggkgg ..kpgggn ..kggggw ...kkkkk ..kggwww ..kggwww ...kkkkk ........`);
+add('bat', '🦇', { b: '#6d5aa8', v: '#4a3b7c', y: '#ffe05a', r: '#e2564f' }, `
+........ ........ ....kk.. ....kbkk k...kbbb kk.kbbbb kvkkbbbb kvvkbyyb
+kvvvbykb kvvvbbbb kvkvrrrr kk.kbbwb k...kbbb .....kkk ........ ........`);
+add('cat', '🐱', { o: '#f0a04a', d: '#c9772c', m: '#3a3f5c', n: '#e0607a' }, `
+........ .kk..... .kok.... .kopkkkk .kooodoo .koooodo .mmmmmmm .mmwkmmm
+.koooooo .kowwwwn ..kwwwwk ...kkkkk ..koooww ..koooww ..kwkkkk ........`);
+add('mush', '🍄', { r: '#e2473f', s: '#ffe6c4', h: '#ff8d7f' }, `
+........ .....kkk ...kkrrr ..khrrww .khwwrww krrwwrrr krrrrrrr kkrrrrrr
+..kkkkkk ...kssss ...kskss ...kskss ...kpssm ...kssss ....kkkk ........`);
+add('bee', '🐝', { y: '#ffcf3f', c: '#d8f1ff', u: '#8cc7e8' }, `
+........ .....k.. ......k. .uuu.kkk ucccukyy ucccckyy uccckyky .uuukyky
+...kpyyy ...kyyym ...kkkkk ...kyyyy ...kkkkk ....kyyy .....kkk .......k`);
+add('frog', '🐸', { g: '#63bf4b', l: '#e9f7b8', d: '#3f9138' }, `
+........ ........ ..kkk... .kwwwk.. .kwkwkkk .kwkwggg .kgggggg kggggggg
+kgpggggg kggmmmmm kggggggg .kggllll .kdkllll kggkllll kkkkkkkk ........`);
+add('owl', '🦉', { b: '#9a6a3e', l: '#f1dcae', y: '#ffb52e', d: '#6f4826' }, `
+........ .k...... .kk.kkkk .kbkbbbb .kbbbdbb .kbwwwbb .kbwkwbb .kbwwwby
+.kbbbbyy kdbbllll kdbbldll kdbbllll kkbbldll ..kbllll ...kyykk ........`);
+add('bomb', '💣', { b: '#4a4f66', h: '#aeb6d6', y: '#ffe05a', o: '#ff8a2a', f: '#d8c39a', s: '#e5a13b' }, `
+.......y ......yo .......f .....kkk ...kkbbb ..kbbbbb .kbhbbbb .kbbbbbb
+.kbwkbbb .kbwkbbb .kbpbbmm .kbbbbbb ..kbbbbb ...kkbbb ..ksskkk ..kkkk..`);
+add('scorp', '🦂', { r: '#c4456a', y: '#ffe05a', d: '#93304e' }, `
+........kkkkk... .......krrrrrk.. .......krkkkrrk. ......kyk...krrk .kk....k....krrk krrk.kk.....krrk krkrkrrk...krrk. krkkkrrk..krrk..
+.krrkkkkkkrrk... ..kkrrrrrrrrk... ..krwkrrwkrrrk.. ..krwkrrwkrrdk.. ..krrrmmrrrddk.. ...krrrrrrddk... ..k.kk.kk.kk.k.. .k..k..k...k..k.`);
+add('wolf', '🐺', { g: '#6f86ad', d: '#4d6288', y: '#ffe05a' }, `
+........ .kk..... .kgk.... .kgpkkkk .kgggddd .kggggdd .kgyykgg .kggykgg
+..kwwggg ..kwwwwn ...kwwwk ...kkwww ..kgkkkk ..kggdww ..kgkdww ..kkkkkk`);
+add('dragon', '🐉', { r: '#d8483c', v: '#8c2740', l: '#ffd98a', y: '#fff0b8' }, `
+..y..... ..yk.kkk ...kkrrr k..krrrr vk.krwkr vvkkrwkr vvvkrrrr vvvkrrnr
+vkvkrlll k.vkkwlw ...krkkk ..krrlll ..krrlll ..krrlll ..kwkkww ...kk.kk`);
+add('gold', '🌟', { y: '#ffd93b', h: '#fff7bd', o: '#efa91f' }, `
+.......k ......kh ......kh .....kyh .kkkkkyy khhhyyyy .kyyyyyy ..kyykyy
+..kyykyy ..kpyyym .kyyyyyy .kyyyyyo .kyyookk kyok.... kkk..... ........`);
+add('dog', '🐶', { b: '#a8683a', r: '#e2473f', y: '#ffd93b' }, `
+........ ........ ..kkkkkk .kbkwwww kbbkwwww kbbkwkww kbbkwkww kbbkwwwn
+.kkkpwwk ...kwwww ....kkkk ....krry ...kwwww ...kwwww ...kwkww ...kkkkk`);
+add('rabbit', '🐰', { c: '#5fa8e8', n: '#ff7f95' }, `
+...kk... ..kwpk.. ..kwpk.. ..kwpk.. ..kwpkkk ..kwwwww .kwwwwww .kwwkwww
+.kwwkwww .kwpwwwn ..kwwwww ...kkkkk ..kwcccc ...kcccc ...kwwkk ...kkkk.`);
+add('bear', '🐻', { b: '#a06a3c', l: '#ecc894', c: '#e2473f' }, `
+........ .kkk.... kbbbkkkk kblbbbbb kkbbbbbb .kbbbbbb .kbbkbbb .kbbkbll
+.kbpblln ..kbblll ...kkkkk ..kbcccc ..kbcccc ...kbbbb ...kbbkk ...kkkk.`);
+add('dino', '🦖', { g: '#57b36a', l: '#e4f5b5', y: '#ffb52e' }, `
+.......y ....kkky ...kgggg ..kggggg ..kgwkgg ..kgwkgg ..kggggg ..kpgggg
+..kwmwmw ...kgggg ...kkkkk ..kgglll .kgkglll ..kkglll ...kggkk ...kkkk.`);
+add('b1', '🌪️', { o: '#b7bdd0', h: '#eef2fb', d: '#838ba5', y: '#ffd23f', r: '#e2473f' }, `
+...y..yy ...yy.yy ...yyyyr ..kkkkkk .koooooo koohhhoo kwwkkooo kowwkooo
+.koooomm ..kooomw ..kddooo ...kohhh ....kddo ....kooo .....kdd ......kk`);
+add('b2', '🐲', { c: '#4fa9c9', d: '#2f7d9e', i: '#c9f4ff', g: '#8fa3b3', w: '#f4fbff', y: '#ffe05a' }, `
+.i....k. .ik..kkk ..kkkccc i..kcccc ik.kcykc iikkcykc iiikcccc iiikccnc
+ikikwwww k.ikkcwc ...kkkkk ..kwwwww ..kwwgww ..kkkkkk ..kwwgww ..kkkkkk`);
+add('grave', '🪦', { g: '#a5adb8', d: '#7b8492', h: '#d3d9e2', l: '#5f9a4c' }, `
+........ ........ ....kkkk ...khggg ..khgggg ..kggggg ..kgdddd ..kggggg
+..kggddd ..kggggg ..kggggg ..kggggd ..kggggg .lkggggd lllkkkkk ........`);
+add('spring', '⛲', { b: '#52b4ee', h: '#d4f3ff', g: '#c5cad6', d: '#8b93a5' }, `
+.......h .....h.h ......hb ....h..b .......b ..kkkkkb .kgbbbbb .kgbbhbb
+.kdggggg ..kkkkkk .....kgg .....kgg .kkkkkgg kgbbhbbb kdgggggg kkkkkkkk`);
+add('forge', '⚒️', { g: '#8d97ab', h: '#d5dceb', d: '#5a6377', b: '#8a5a33', o: '#ff8a2a', y: '#ffe05a' }, `
+.........oy..... ......y..o...... ................ .kkkkkkkkkkkkkk. khhhhhhhhhhhhhhk .kggggggggggggk. ..kkgggggggggk.. ....kggggggkk...
+.....kddddk..... .....kddddk..... ....kggggggk.... ...kddddddddk... ..kkkkkkkkkkkk.. ..kbbbbbbbbbbk.. ..kbbbbbbbbbbk.. ..kkkkkkkkkkkk..`);
+add('chest', '🎁', { b: '#a4622f', d: '#7a4420', y: '#ffd23f', o: '#d99a1e' }, `
+........ ........ ........ ...kkkkk ..kbbbbb .kybbbbb .kybbbbb .kyyyyyy
+.kkkkkky .kybbbky .kybbbko .kybbbbk .kyddddd .kyddddd ..kkkkkk ........`);
+
+// ---- 道具: 形を塗ってから、まわりに自動でふちを付ける ----
+function icon(key, emoji, paint) {
+  const g = Array.from({ length: 16 }, () => Array(16).fill('.')), pal = Object.assign({}, BASE), names = {}; let n = 0;
+  const ch = c => names[c] || (pal[names[c] = 'ABCDEFGHIJ'[n++]] = c, names[c]);
+  const dot = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < 16 && y < 16) g[y][x] = ch(c); };
+  const o = { dot, rect: (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) dot(x + i, y + j, c); },
+    line: (x0, y0, x1, y1, c, w) => { const m = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= m; i++) { const x = x0 + (x1 - x0) * i / m, y = y0 + (y1 - y0) * i / m; dot(x, y, c); if (w) dot(x + 1, y, c); } },
+    disc: (x, y, r, c, ry) => { for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) if (((i - x) / r) ** 2 + ((j - y) / (ry || r)) ** 2 <= 1) dot(i, j, c); } };
+  paint(o); const src = g.map(r => r.slice());
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (src[y][x] === '.' && [[0,1],[1,0],[0,-1],[-1,0]].some(([a, b]) => src[y + b] && src[y + b][x + a] && src[y + b][x + a] !== '.')) g[y][x] = 'k';
+  S.SPRITES[key] = { pal, px: g.map(r => r.join('')) }; S.BY_EMOJI[emoji] = key;
+}
+const blade = (c, h, grip, guard, wide) => o => { o.line(5, 10, 13, 2, c, 1); if (wide) o.line(5, 9, 12, 2, c); o.line(6, 9, 12, 3, h); o.line(2, 13, 4, 11, grip, 1); o.line(3, 8, 7, 12, guard, 1); };
+icon('i_dagger', '🗡️', blade('#c9d6ea', '#ffffff', '#7a4a2a', '#d8483c', 1));
+icon('i_sword', '⚔️', blade('#ffe27a', '#fffbe0', '#3a4fae', '#e2a11e', 1));
+icon('i_vamp', '🔱', blade('#d23a55', '#ff9aa8', '#3b2440', '#7d2c8a', 1));
+icon('i_bat', '🏏', o => { o.line(6, 9, 11, 4, '#d9a05c', 1); o.line(7, 10, 13, 4, '#d9a05c', 1); o.line(7, 7, 11, 3, '#f2c98a', 1); o.line(2, 13, 5, 10, '#8a5530', 1); });
+icon('i_umbrella', '🌂', o => { o.line(5, 11, 12, 4, '#ff7fae', 1); o.line(6, 8, 10, 4, '#ffb3d0', 1); o.line(7, 11, 12, 6, '#d6497f', 1); o.line(12, 3, 13, 2, '#e9e9f2'); o.line(4, 12, 3, 13, '#8a5530'); o.dot(2, 12, '#8a5530'); });
+icon('i_broom', '🧹', o => { o.line(6, 8, 13, 1, '#a4622f', 1); o.disc(5, 11, 3.3, '#e8c052'); o.line(2, 11, 4, 13, '#c99a2e'); o.line(5, 7, 8, 10, '#d8483c'); });
+icon('i_pan', '🍳', o => { o.disc(6, 6, 4.6, '#565d70'); o.disc(6, 6, 3.4, '#3b4152'); o.disc(6, 6, 2.4, '#ffffff'); o.dot(6, 6, '#ffc02e'); o.line(10, 10, 13, 13, '#8a5530', 1); });
+icon('i_hammer', '🔨', o => { o.line(3, 13, 9, 7, '#a4622f', 1); o.line(6, 3, 12, 9, '#9aa5ba', 1); o.line(7, 2, 13, 8, '#d5dceb', 1); o.line(6, 4, 11, 9, '#727d94', 1); });
+icon('i_axe', '🪓', o => { o.line(3, 13, 11, 5, '#a4622f', 1); o.disc(9, 4, 3.2, '#c9d6ea'); o.line(6, 3, 9, 1, '#ffffff'); o.line(10, 6, 12, 4, '#7a4420', 1); });
+icon('i_shield', '🛡️', o => { o.rect(3, 2, 10, 7, '#4a7fd6'); o.rect(4, 9, 8, 2, '#4a7fd6'); o.rect(5, 11, 6, 1, '#3a63ad'); o.rect(7, 12, 2, 1, '#3a63ad'); o.rect(7, 3, 2, 8, '#ffd23f'); o.rect(4, 5, 8, 2, '#ffd23f'); });
+icon('i_ring', '💍', o => { o.disc(7.5, 9.5, 4.4, '#ffd23f'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x - 7.5) ** 2 + (y - 9.5) ** 2 <= 6.4) o.dot(x, y, '#5a4a20'); o.rect(6, 2, 4, 3, '#5fe0e8'); o.rect(6, 2, 2, 1, '#ffffff'); });
+icon('i_herb', '🌿', o => { o.line(7, 14, 8, 6, '#3f8a3a'); o.disc(4.5, 8, 2.6, '#6cc75a', 1.8); o.disc(11, 9, 2.6, '#6cc75a', 1.8); o.disc(5.5, 4, 2.4, '#8ddc72', 2); o.disc(10, 4.5, 2.6, '#8ddc72', 2); });
+icon('i_scroll', '📜', o => { o.rect(4, 3, 9, 10, '#f3e2b4'); o.rect(3, 2, 11, 2, '#d8b978'); o.rect(3, 12, 11, 2, '#d8b978'); o.rect(6, 6, 5, 1, '#a07a4a'); o.rect(6, 8, 5, 1, '#a07a4a'); o.rect(6, 10, 3, 1, '#d8483c'); });
+icon('i_wand', '🪄', o => { o.line(3, 13, 10, 6, '#8a5530', 1); o.disc(11.5, 4.5, 2.4, '#b06df0'); o.dot(11, 4, '#f0dcff'); o.dot(6, 3, '#ffe05a'); o.dot(14, 9, '#ffe05a'); });
+icon('i_rice', '🍙', o => { o.disc(7.5, 5, 2.4, '#ffffff'); o.disc(7.5, 8, 4.2, '#ffffff', 3); o.rect(3, 9, 10, 4, '#ffffff'); o.rect(6, 9, 4, 4, '#2f3a4a'); });
+icon('i_bento', '🍱', o => { o.rect(2, 4, 12, 9, '#c23b34'); o.rect(3, 5, 5, 7, '#ffffff'); o.rect(5, 8, 1, 1, '#e2473f'); o.rect(9, 5, 4, 3, '#ffc94a'); o.rect(9, 9, 4, 3, '#6cc75a'); });
+icon('i_pudding', '🍮', o => { o.rect(5, 4, 6, 2, '#8a4a1e'); o.rect(4, 6, 8, 5, '#ffd86a'); o.rect(5, 6, 1, 2, '#8a4a1e'); o.rect(9, 6, 1, 3, '#8a4a1e'); o.rect(2, 11, 12, 2, '#e9eef7'); });
+icon('i_bow', '🏹', o => { o.line(4, 2, 10, 3, '#a4622f'); o.line(10, 3, 12, 6, '#a4622f'); o.line(12, 6, 13, 12, '#a4622f'); o.line(3, 13, 11, 5, '#e6d3a5'); o.line(4, 3, 12, 11, '#dfe6f2'); o.dot(12, 4, '#c9d6ea'); o.dot(11, 4, '#c9d6ea'); o.dot(3, 12, '#d8483c'); o.dot(4, 13, '#d8483c'); });
+icon('i_stone', '🪨', o => { o.disc(7.5, 9, 5, '#9aa0ae', 3.8); o.disc(6, 7.6, 2.4, '#c9ceda', 1.4); });
+icon('i_cookie', '🍪', o => { o.disc(7.5, 7.5, 5, '#d99a52'); o.disc(6.5, 6.5, 3, '#ecb872'); for (const [x, y] of [[5, 6], [9, 5], [7, 9], [10, 9]]) o.dot(x, y, '#5a3218'); });
+icon('i_coin', '🪙', o => { o.disc(7.5, 7.5, 5, '#e2a11e'); o.disc(7.5, 7.5, 4, '#ffd23f'); o.rect(7, 5, 2, 5, '#b87a10'); o.dot(5, 5, '#fff7bd'); });
+icon('i_medal', '🏅', o => { o.line(4, 1, 7, 6, '#e2473f', 1); o.line(11, 1, 8, 6, '#4a7fd6', 1); o.disc(7.5, 9.5, 3.9, '#ffd23f'); o.disc(7.5, 9.5, 2.2, '#fff0a0'); o.dot(7, 9, '#e2a11e'); o.dot(8, 10, '#e2a11e'); });
+if (typeof module !== 'undefined') module.exports = S;
+})(typeof window !== 'undefined' ? window : globalThis);
