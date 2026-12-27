@@ -33,7 +33,7 @@
   <label><span>強さ</span><b id="lv" style="width:2.4em"></b><input type="range" id="level" min="1" max="100" style="flex:1;min-width:0"></label>
   <div style="display:flex;gap:6px"><button id="down">−1</button><button id="up">＋1</button></div>
   <label><span>手番</span><select id="me"><option value="1">先手</option><option value="-1">後手</option></select></label>
-  <label><span>手合い</span><select id="handicap"></select></label>
+  <label><span>駒落ち</span><select id="handicap"></select></label>
   <label id="who-row"><span>落とす側</span><select id="who"><option value="cpu">コンピュータの駒を落とす</option><option value="me">自分の駒を落とす</option></select></label>
   <button class="go" id="start">対局開始</button><button id="close">閉じる</button>
 </div></div>
@@ -152,7 +152,7 @@ const showLevel = () => { $('lv').textContent = $('level').value; };
 $('level').oninput = showLevel;
 $('down').onclick = () => { $('level').value = +$('level').value - 1; showLevel(); };
 $('up').onclick = () => { $('level').value = +$('level').value + 1; showLevel(); };
-HANDICAPS.forEach((h, i) => $('handicap').add(new Option(h.name, i)));
+HANDICAPS.forEach((h, i) => $('handicap').add(new Option(i ? h.name + '（ハンデ）' : '平手（駒落ちなし）', i)));
 const sync = () => { const h = +$('handicap').value > 0; $('who-row').style.display = h ? '' : 'none'; $('me').disabled = h; };
 $('handicap').onchange = sync;
 function openSetup() {
