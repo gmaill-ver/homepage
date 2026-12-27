@@ -14,6 +14,8 @@ const view = new DungeonView($('cv'));
 let pref = store.get('dg.pref', { av: '👦', cls: 'hero' });
 if (!pref || typeof pref !== 'object') pref = { av: '👦', cls: 'hero' };
 if (!AV.includes(pref.av)) pref.av = AV[0]; if (!CLS[pref.cls]) pref.cls = 'hero';
+// 配置の版が古い端末は、一度だけ新しい既定(矢印は左)にもどす。そのあとメニューで選んだ向きは残る
+if (pref.padV !== 2) { pref.padV = 2; pref.side = 'left'; store.set('dg.pref', pref); }
 let game = null, run = null, aim = null, auto = 0, closeFn = null;
 
 // ---- 小窓 ----
@@ -100,7 +102,7 @@ function resume(k) { const v = readSave(k); if (!v) return title(); run = { id: 
 // 倒れた瞬間も保存する(閉じて開き直しても、倒れる前には戻れない)
 function save() { if (game && run) store.set(slot(game.s.mode), { id: run.id, practice: run.practice, av: run.av, s: game.s }); }
 
-const side = () => $('pad').classList.toggle('left', pref.side === 'left');
+const side = () => $('pad').classList.toggle('left', pref.side !== 'right');
 function start(g) {
   side();
   game = g; aim = null; Snd.unlock();
@@ -336,7 +338,7 @@ function ending() {
 }
 $('menu').onclick = () => {
   if (!game || aim) return;
-  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), btn(`音：${Snd.on ? 'オン' : 'オフ'}`, () => { Snd.on = !Snd.on; if (Snd.on) music(); else Snd.bgm(null); $('menu').onclick(); }), btn(`矢印の場所：${pref.side === 'left' ? '左' : '右'}`, () => { pref.side = pref.side === 'left' ? 'right' : 'left'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.s.cleared ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
+  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), btn(`音：${Snd.on ? 'オン' : 'オフ'}`, () => { Snd.on = !Snd.on; if (Snd.on) music(); else Snd.bgm(null); $('menu').onclick(); }), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.s.cleared ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
 };
 
 // ---- ランキング・図鑑・遊び方 ----

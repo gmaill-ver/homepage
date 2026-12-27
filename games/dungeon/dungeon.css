@@ -58,7 +58,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #log p{flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
 #log p.new{color:var(--ink);white-space:normal}
 #pad{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:10px;padding:4px 10px 0}
-#dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(52vw,212px);aspect-ratio:1;touch-action:none}
+#dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(58vw,232px);aspect-ratio:1;touch-action:none}
 #dpad button{font-size:18px;color:var(--dim);min-width:0}
 #dpad button.on{background:#2d3350;color:var(--ink)}
 #acts{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:240px}
@@ -94,7 +94,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #classes .dot{vertical-align:-3px}
 .list .e .dot{width:28px;height:28px}
 .list .m>.dot{vertical-align:-3px}
-@media(max-width:360px){#acts button{font-size:12px}}
+@media(max-width:360px){#dpad{width:52vw}#acts button{font-size:12px}}
 @media(max-height:640px){#dpad{width:150px}#log{height:44px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 
