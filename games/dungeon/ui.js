@@ -59,7 +59,6 @@ function readSave(k) { const v = store.get(k); return v && v.s && v.s.v === 1 &&
 const RANKS = [[m => m.clearCount >= 5, '伝説の床下王'], [m => m.best >= 20, 'うらの世界の旅人'], [m => m.cleared, '我が家の勇者'], [m => m.best >= 11, '屋根裏の探検家'], [m => m.friends >= 10, 'モンスターの親友'], [m => m.best >= 6, '台所の裏の冒険者'], [m => m.best >= 3, '床下の探検家'], [m => m.runs > 0, 'かけだし冒険者'], [() => true, '見ならい']];
 const styled = () => RANKS.find(r => r[0](Net.meta))[1];
 const gifts = () => GIFT.filter(g => (Net.meta.medals || 0) >= g[0]).map(g => g[1]);
-const newDaily = d => d > '2026-12-27'; // この日までの今日のダンジョンは、前の決まりのまま(全員同じ条件にする)
 function title() {
   if (!$('village').hidden) return village.meet(folk()); // 村にいる間に届いた家族の記録
   if (!$('play').hidden) return;
@@ -90,7 +89,7 @@ function begin(mode) {
     const t = today(), practice = mode === 'daily' && Net.dailyDone(t), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     if (mode === 'daily' && !practice) Net.startDaily(t);
     run = { id, practice, av: pref.av };
-    start(new Game({ mode, cls: mode === 'daily' ? 'hero' : pref.cls, seed: mode === 'daily' ? 'daily-' + t : id, date: t, graves: f => Net.grave(f), gift: gifts().includes(pref.gift) ? pref.gift : '', rpg: mode !== 'daily' || newDaily(t) }));
+    start(new Game({ mode, cls: mode === 'daily' ? 'hero' : pref.cls, seed: mode === 'daily' ? 'daily-' + t : id, date: t, graves: f => Net.grave(f), gift: gifts().includes(pref.gift) ? pref.gift : '' }));
     const first = () => { if (!Net.meta.runs && !store.get('dg.helped')) { store.set('dg.helped', 1); help(); } };
     if (mode !== 'daily' && !store.get('dg.story')) { store.set('dg.story', 1); talk(pref.av, '', STORY0, first); } else first();
   };
