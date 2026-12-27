@@ -59,6 +59,33 @@ add('bear', '🐻', { b: '#a06a3c', l: '#ecc894', c: '#e2473f' }, `
 add('dino', '🦖', { g: '#57b36a', l: '#e4f5b5', y: '#ffb52e' }, `
 .......y ....kkky ...kgggg ..kggggg ..kgwkgg ..kgwkgg ..kggggg ..kpgggg
 ..kwmwmw ...kgggg ...kkkkk ..kgglll .kgkglll ..kkglll ...kggkk ...kkkk.`);
+add('bug', '🐛', { g: '#7c86a0', h: '#b9c3d8', d: '#525b75', f: '#ffd9a8' }, `
+........ ........ ....k... .....k.. ....kkkk ...kffff ..kfffff ..kfkfff
+..kpfffm .kkkkkkk .kgghhhh kdddgggg .kgghhhh kdddgggg .kkddddd ...kkkkk`);
+add('cord', '🔌', { b: '#4b5672', h: '#8794b8', y: '#ffd23f', o: '#e0922a' }, `
+.....y.. .....y.. ....ky.. ...kkykk ..khhhhh ..khbbbb ..kbwkbb ..kbwkbb
+..kbpbbm ...kbbbb ....kkkk ..kkkooo .kooookk .kokkooo ..kooook ...kkkko`);
+add('monkey', '🐵', { b: '#9a5f38', l: '#f3c99a', d: '#734322' }, `
+........ ....kkkk ...kbbbb .kkbbbbb klkblllb klkbllll klkblkll .kkblkll
+..kbpllm ...kblll ...kkkkk ..kbbbbb .kbkblll .kbkblll .kkkbbbb ...kkkkk`);
+add('kettle', '🫖', { r: '#d8483c', h: '#ff9b86', d: '#9c2d2c', s: '#e9f4ff', y: '#ffd23f' }, `
+..s..... .s...... ..s...kk ......ky ...kkkkk ..kkdddd kkkhrrrr krkrrrrr
+krkrwkrr kkkrwkrr .kkprrrm ..krrrrr ..kdrrrr ...kdddd ....kkkk ........`);
+add('drum', '🥁', { r: '#d8483c', d: '#9c2d2c', c: '#fff0cf', y: '#ffd23f', b: '#a4622f' }, `
+kk...... kbk..... .kbk.... ..kbkkkk ..kkcccc .kcccccc .kyccccc .kyyyyyy
+.krkwkrr .krwwkrr .krprrrm .krrrrrr .kyyyyyy .kdddddd ..kkdddd ....kkkk`);
+add('doll', '🪆', { r: '#e0496a', f: '#ffdfc0', h: '#8a4a2a', y: '#ffd23f', g: '#5fae5a', b: '#3f7fc4' }, `
+......kk ....kkrr ...krrrr ...krhhh ..krhfff ..krfkff ..krpffm ...krfff
+..kkyyyy .kbbbrrr .kbbrrgr .kbbrgyy .kbbrrgr .kbbbrrr ..kyyyyy ...kkkkk`);
+add('tanuki', '🦝', { b: '#9b7a58', d: '#4b382c', l: '#f2dcb8', g: '#6cc75a' }, `
+.....ggg .kk..kgg kddkkkkk kdbbbbbb .kbbbbbb .kbllbbb .kddddll kdddwkll
+kldddkln .kllllln ..klllmm ...kkkkk ..kbblll ..kbblll ..kddlll ...kkkkk`);
+add('shadow', '👤', { v: '#4a3a78', d: '#2c2150', h: '#7560ab', y: '#ffe05a' }, `
+........ .....kkk ...kkhhh ..khvvvv ..kvvvvv .kvvvvvv .kvyyvvv .kvvyyvv
+.kvvvvvv .kvvvyvy .kvvvvyv kvvvvvvv kvdvvvvv kddvvdvv .kkdddvd ...kkkdd`);
+add('mirror', '🪞', { y: '#e5b13b', h: '#fff0a0', c: '#a8def2', b: '#74b9dc', d: '#a4731c' }, `
+.....yhh ...kyyyy ..kyyccc .kyycccc .kycwccc kyycckcc kyccckcc kycpcccc
+kycccccm kyyccccc .kyybbbb .kdyybbb ..kddyyy ...kkddd .....kdd ...kkddd`);
 add('b1', '🌪️', { o: '#b7bdd0', h: '#eef2fb', d: '#838ba5', y: '#ffd23f', r: '#e2473f' }, `
 ...y..yy ...yy.yy ...yyyyr ..kkkkkk .koooooo koohhhoo kwwkkooo kowwkooo
 .koooomm ..kooomw ..kddooo ...kohhh ....kddo ....kooo .....kdd ......kk`);

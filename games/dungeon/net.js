@@ -8,7 +8,7 @@ const CFG = {
   storageBucket: 'homepage-1d0de.firebasestorage.app', messagingSenderId: '463980799643',
   appId: '1:463980799643:web:c8d65d86c1f24f409d883e', measurementId: 'G-YM3BTEE4N9',
 };
-const PER = 3, TOP = 30, DAYS = 7, GRAVES = 40, PER_GRAVE = 8, IDS = 100, QUEUE = 200;
+const PER = 3, TOP = 30, DAYS = 7, GRAVES = 40, PER_GRAVE = 8, IDS = 300, QUEUE = 200;
 let ref = null, user = null, resolved = false, stop = null, cloud = null, busy = false, again = false, started = false, notify = () => {};
 
 // ---- 値の検査 ----
@@ -38,10 +38,10 @@ function cleanRun(v) { // 送信待ちの1件
   for (const k in obj(v.got)) if (has(ITEM, k)) got[k] = 1;
   return { id, mode: ['normal', 'easy', 'daily'].includes(v.mode) ? v.mode : 'normal', date: day(v.date), cls: v.cls, avatar: str(v.avatar, 12), word: str(v.word, 40), relic: relic(v.relic),
     over: { score: num(o.score, 9999999), floor: num(o.floor, 999), lv: num(o.lv, 999), cause: str(o.cause, 40), clear: o.clear === true, alive: o.alive === true },
-    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
+    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
 }
 function cleanMeta(v) {
-  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6) };
+  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6) };
   // 新しい版で増えた id も消さずに残す
   for (const k of Object.keys(obj(v.met)).slice(0, 300)) if (okKey(k) && num(v.met[k], 1e7)) m.met[k] = num(v.met[k], 1e7);
   for (const k of Object.keys(obj(v.got)).slice(0, 300)) if (okKey(k)) m.got[k] = 1;
@@ -50,7 +50,7 @@ function cleanMeta(v) {
 function addRun(m, r) { // met は「1 + たおした数」。合わせるときは、たおした数だけを足す
   for (const k in r.met) m.met[k] = (m.met[k] || 1) + r.met[k] - 1;
   Object.assign(m.got, r.got);
-  m.best = Math.max(m.best, r.over.floor); m.runs++; m.magic += r.magic; m.friends += r.friends;
+  m.best = Math.max(m.best, r.over.floor); m.runs++; m.magic += r.magic; m.friends += r.friends; m.medals += r.medals || 0;
   if (r.over.clear) { m.cleared = true; m.clearCount++; }
   return m;
 }
