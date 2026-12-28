@@ -37,6 +37,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #net{font-size:12px;color:var(--dim);text-align:center;margin-top:16px;line-height:1.6}
 #net a{color:var(--gold)}
 
+/* 今日のお題・はげましの言葉 */
+.goal{color:var(--gold);line-height:1.6}
+.goal span{display:inline-block}
+#title .goal{font-size:13px;text-align:center;margin:-4px 0 10px}
+.cheer{margin:4px 0}
+
 /* 冒険中 */
 #play{height:100dvh;width:min(100%,640px);margin:0 auto;display:flex;flex-direction:column;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom));touch-action:none}
 #hud{padding:0 10px 6px}
@@ -80,7 +86,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .list button,.list .row{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 4px;font-size:14px;min-height:46px}
 .list .e{font-size:22px;width:28px;text-align:center;flex:none}
 .list .m{flex:1;min-width:0;line-height:1.45}
-.list small{display:block;font-size:12px;color:var(--dim)}
+.list small{display:block;font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+.list small.where{color:var(--gold)}
+.list .yet{opacity:.6}
 .list .r{font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 .tabs button{flex:1;padding:9px 2px;font-size:13px;min-height:44px}

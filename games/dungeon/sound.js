@@ -1,8 +1,12 @@
 // 我が家ダンジョン: 効果音とBGM(その場で合成。音声ファイルは使わない)
 (function () {
 'use strict';
-const KEY = 'dg.sound';
-let on = true; try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* 保存できない環境 */ }
+// dg.sound は前からある全体のオン・オフ。別々の設定がまだない端末では、それを両方に引き継ぐ
+const KEY = 'dg.sound', KEY_BGM = 'dg.sound.bgm', KEY_SE = 'dg.sound.se';
+let bgmOn = true, seOn = true;
+try { const old = localStorage.getItem(KEY) !== '0', get = k => { const v = localStorage.getItem(k); return v === null ? old : v !== '0'; }; bgmOn = get(KEY_BGM); seOn = get(KEY_SE); } catch (e) { /* 保存できない環境 */ }
+const any = () => bgmOn || seOn;
+function keep() { try { for (const [k, v] of [[KEY, any()], [KEY_BGM, bgmOn], [KEY_SE, seOn]]) localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* 保存できない環境 */ } }
 let ac = null, lim = null, sfx = null, mus = null, hiss = null, kind = null, timer = 0, step = 0, when = 0, last = {};
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -48,11 +52,15 @@ const SE = {
   pip: t => tone(t, 980, 940, .028, .1, 'square'), // 文字送り
   chest: t => { noise(t, 700, 250, .07, .35); run(t + .07, [67, 71, 74, 79, 83], .055, .13, .22, 'square'); tone(t + .35, hz(86), hz(86), .4, .22); },
   spell: t => { [62, 69, 74, 81, 78, 86].forEach((n, i) => tone(t + i * .045, hz(n), hz(n + 5), .1, .16, 'square')); tone(t + .05, 300, 1300, .34, .26, 'sine'); },
+  friend: t => { run(t, [67, 72, 76, 72, 79], .1, .16, .36); run(t + .52, [76, 79, 84], 0, .7, .2); }, // 仲間になった
   over: t => run(t, [67, 63, 60, 55, 48], .19, .42, .4),
 };
 // 8分音符の並び。0は休み。bass は2つに1回鳴らす。v=音量 l=音の長さ e=やまびこの遅れ(8分音符いくつ分)
 const BGM = {
   title:  { b: .24, lead: [72,0,76,0,79,0,76,0, 77,0,81,0,79,0,0,0, 74,0,77,0,81,0,77,0, 76,0,74,0,72,0,0,0], bass: [48,55,52,55, 53,57,48,55, 50,57,53,57, 55,59,48,55], w: 'triangle' },
+  // 冒険の村: 日なたをのんびり歩く
+  village: { b: .26, w: 'square', v: .17, l: 1.8, e: 1, lead: [67,0,71,0,74,0,71,0, 76,0,74,0,71,0,0,0, 72,0,76,0,79,0,76,0, 74,0,0,0,71,0,0,0, 71,0,74,0,76,0,79,0, 76,0,74,0,72,0,69,0, 74,0,72,0,69,0,66,0, 67,0,0,0,0,0,0,0],
+    bass: [43,50,47,50, 43,50,47,50, 48,55,52,55, 43,50,47,50, 40,47,43,47, 45,52,48,52, 50,57,54,57, 43,50,43,0] },
   normal: { b: .3, lead: [0,0,69,0,0,0,72,0, 0,71,0,0,64,0,0,0, 0,0,67,0,0,0,65,0, 0,64,0,0,0,0,0,0, 0,0,69,0,0,0,76,0, 0,74,0,0,71,0,0,0, 0,0,72,0,71,0,68,0, 0,69,0,0,0,0,0,0], bass: [45,52,45,52, 40,47,40,47, 41,48,43,50, 40,47,40,44, 45,52,45,52, 43,50,43,47, 41,48,40,44, 45,52,45,45], w: 'sine' },
   boss:   { b: .165, lead: [64,0,64,67,0,64,70,69, 67,0,64,0,62,0,63,0, 64,0,64,67,0,71,70,67, 72,0,71,0,68,0,71,0], bass: [40,40,40,43, 40,40,45,46, 40,40,40,43, 45,45,47,47], w: 'square' },
   // 床下: そろりそろりと歩く
@@ -73,7 +81,7 @@ const BGM = {
     bass: [53,57,60,57, 50,53,57,53, 46,50,53,50, 48,52,55,52, 53,57,60,57, 50,53,57,53, 48,52,46,48, 53,48,41,0] },
 };
 function tick() { // 少し先まで予約する
-  timer = 0; if (!kind || !on || !ac || document.hidden) return;
+  timer = 0; if (!kind || !bgmOn || !ac || document.hidden) return;
   const m = BGM[kind]; if (when < ac.currentTime) when = ac.currentTime + .06;
   while (when < ac.currentTime + .5) {
     const n = m.lead[step % m.lead.length], b = step % 2 ? 0 : m.bass[step / 2 % m.bass.length];
@@ -88,19 +96,22 @@ function stop() { // 予約ずみの音ごと切る
   clearTimeout(timer); timer = 0;
   if (mus) { const v = mus.gain.value; mus.disconnect(); mus = ac.createGain(); mus.gain.value = v; mus.connect(lim); }
 }
-const wake = () => { if (ac && ac.state !== 'running' && on && !document.hidden) ac.resume().catch(() => {}); };
-function begin() { stop(); step = 0; when = 0; if (kind && on && ac) tick(); }
+const wake = () => { if (ac && ac.state !== 'running' && any() && !document.hidden) ac.resume().catch(() => {}); };
+function begin() { stop(); step = 0; when = 0; if (kind && bgmOn && ac) tick(); }
 
 document.addEventListener('visibilitychange', () => {
   if (!ac) return;
-  if (document.hidden) { stop(); ac.suspend().catch(() => {}); } else if (on) { wake(); begin(); }
+  if (document.hidden) { stop(); ac.suspend().catch(() => {}); } else if (any()) { wake(); begin(); }
 });
 window.DungeonSound = {
-  get on() { return on; },
-  set on(v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* 保存できない環境 */ } if (on) { this.unlock(); } else stop(); },
-  unlock() { if (!on || !start()) return; wake(); if (kind && !timer) begin(); },
+  get on() { return any(); }, // どちらかが鳴るか
+  get bgmOn() { return bgmOn; },
+  set bgmOn(v) { bgmOn = !!v; keep(); if (bgmOn) this.unlock(); else stop(); },
+  get seOn() { return seOn; },
+  set seOn(v) { seOn = !!v; keep(); if (seOn) this.unlock(); },
+  unlock() { if (!any() || !start()) return; wake(); if (kind && bgmOn && !timer) begin(); },
   play(name) {
-    if (!on || !ac || document.hidden || !SE[name]) return; wake();
+    if (!seOn || !ac || document.hidden || !SE[name]) return; wake();
     const t = ac.currentTime; if (t - (last[name] === undefined ? -1 : last[name]) < .04) return; // 同じ音の重なりすぎを防ぐ
     last[name] = t; SE[name](t + .005);
   },

@@ -1,7 +1,7 @@
 // 我が家ダンジョン: 画面と操作
 (function () {
 'use strict';
-const { MON, ITEM, ABN, CLS, SPELL, QUEST, GIFT } = DungeonData, { Game, D, BAG } = Dungeon;
+const { MON, ITEM, ABN, CLS, SPELL, QUEST, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, goalOf = () => null } = DungeonData, { Game, D, BAG } = Dungeon;
 const Net = DungeonNet, Snd = DungeonSound;
 const $ = id => document.getElementById(id);
 const h = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
@@ -65,6 +65,7 @@ function title() {
   if (!$('village').hidden) return village.meet(folk()); // 村にいる間に届いた家族の記録
   if (!$('play').hidden) return;
   const mt = Net.meta; $('stat').replaceChildren(h('b', {}, styled()), h('span', {}, `最高 ${mt.best || 0}階`), h('span', {}, `メダル ${mt.medals || 0}`));
+  const gl = goalOf(today()), ge = $('goal'); if (ge) { ge.hidden = !gl; ge.textContent = gl ? `今日のお題：${gl.n}` : ''; }
   if (!unlocked(pref.cls)) pref.cls = 'hero';
   $('sound').textContent = Snd.on ? '🔊' : '🔇';
   $('avatars').replaceChildren(...AV.map(a => h('button', { className: a === pref.av ? 'sel' : '', onclick: () => { pref.av = a; store.set('dg.pref', pref); title(); } }, face(a))));
@@ -79,7 +80,11 @@ function title() {
   if (st === 'signedout') n.replaceChildren(h('a', { href: '../../' }, '我が家'), 'でログインすると、家族ランキングに参加できます');
   else n.textContent = st === 'online' ? `${Net.me ? Net.me.name : ''}さんの記録を家族と共有中` : st === 'denied' ? 'このアカウントは家族に登録されていないため、記録は端末の中だけに残ります' : st === 'offline' ? '通信できないため、記録はあとで送ります' : '接続しています…';
 }
-$('sound').onclick = () => { Snd.on = !Snd.on; Snd.unlock(); Snd.bgm(Snd.on ? 'title' : null); title(); };
+// BGMと効果音は別々に切りかえる(タイトルの音の設定と、冒険中のメニューで使う)
+const soundBtns = again => [btn(`BGM：${Snd.bgmOn ? 'オン' : 'オフ'}`, () => { Snd.bgmOn = !Snd.bgmOn; if (game) music(); else Snd.bgm('title'); again(); }),
+  btn(`効果音：${Snd.seOn ? 'オン' : 'オフ'}`, () => { Snd.seOn = !Snd.seOn; Snd.play('item'); again(); })];
+function soundBox() { title(); open([h('h2', {}, '音の設定'), btns(...soundBtns(soundBox), btn('とじる', close, 'go'))]); }
+$('sound').onclick = soundBox;
 // 倒れたのに結果画面を閉じていない冒険があれば、記録だけつける
 function settleFallen(k) { const v = store.get(k); if (v && v.s && v.s.over) { report(new Game({}, v.s), v, WORDS[0]); store.del(k); } }
 const STORY0 = ['ある晩、我が家から 靴下がかたほうだけ消えた。', '次の日は プリンが。その次の日は リモコンが…。', '床下をのぞくと、見たことのない扉が 光っている。', '家のみんなの おとしものを取りもどす 冒険が、いま始まる！'];
@@ -331,31 +336,48 @@ function ending() {
   const done = then => () => { if (!sent) { sent = true; report(g, r, word); store.del(slot(g.s.mode)); } then(); };
   const words = h('div', { className: 'words' }), draw = () => words.replaceChildren(...WORDS.map(w => btn(w, () => { word = w; draw(); }, w === word ? 'sel' : '')));
   draw();
-  open([h('h2', {}, o.clear ? 'ダンジョン制覇！' : o.alive ? 'おかえりなさい' : '冒険はここまで'), h('p', {}, `${o.floor}階で${o.cause}`), h('div', { className: 'score' }, o.score.toLocaleString() + '点'),
+  // お題は、冒険を始めた日のもので見る。date のない古い保存では出さない
+  const gd = String(g.s.date || ''), gl = goalOf(gd), gday = gd === today() ? '今日' : `${+gd.slice(5, 7)}/${+gd.slice(8)}`;
+  const goal = gl && h('p', { className: 'goal' }, `${gday}のお題「${gl.n}」`, h('span', {}, o[gl.k] >= gl.v ? '　達成！' : `　${o[gl.k]}/${gl.v}`));
+  const cheers = CHEER[cheerKind(o)], cheer = h('p', { className: 'cheer' }, cheers[Math.floor(Math.random() * cheers.length)]);
+  open([h('h2', {}, o.clear ? 'ダンジョン制覇！' : o.alive ? 'おかえりなさい' : '冒険はここまで'), h('p', {}, `${o.floor}階で${o.cause}`), h('div', { className: 'score' }, o.score.toLocaleString() + '点'), goal, cheer,
     h('p', { className: 'dim' }, `Lv${o.lv}・${o.kills}匹たおした・${o.gold}円・${o.turn}ターン${g.s.medals ? `・メダル${g.s.medals}枚` : ''}${r.practice ? '（練習なので記録なし）' : ''}`),
     grave ? [h('h3', {}, 'お墓に残すひとこと'), h('p', { className: 'dim' }, '家族が同じ階に来ると、お墓が見つかることがあります。いちばん良い装備を形見に残します。'), words] : null,
     btns(btn('ランキングを見る', done(() => { const m = g.s.mode; toTitle(); rank(m, g.s.date); }), 'go'), btn('タイトルへ', done(toTitle)))].flat(), null);
 }
 $('menu').onclick = () => {
   if (!game || aim) return;
-  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), btn(`音：${Snd.on ? 'オン' : 'オフ'}`, () => { Snd.on = !Snd.on; if (Snd.on) music(); else Snd.bgm(null); $('menu').onclick(); }), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.s.cleared ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
+  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), ...soundBtns(() => $('menu').onclick()), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.s.cleared ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
 };
 
 // ---- ランキング・図鑑・遊び方 ----
 function rank(kind, date) {
   kind = kind || 'daily'; date = date || today();
+  const tabs = h('div', { className: 'tabs' }, ...['daily', 'normal', 'easy', 'team'].map(k => btn(k === 'daily' ? '今日' : k === 'team' ? 'みんな' : MODE[k], () => rank(k), k === kind ? 'sel' : '')));
+  if (kind === 'team') {
+    const f = Net.family();
+    return open([h('h2', {}, 'みんなで目標'), tabs, h('p', { className: 'dim' }, '家族みんなの これまでの冒険を ぜんぶ合わせた数です。'),
+      f ? h('div', { className: 'list' }, ...TEAM.map(t => { const n = f[t.k], goal = t.steps.find(s => n < s), last = t.steps[t.steps.length - 1]; return row(t.e, t.n, goal ? `あと${(goal - n).toLocaleString()}${t.u}で 目標達成！` : 'さいごの目標まで 達成！', `${n.toLocaleString()} / ${(goal || last).toLocaleString()}`); })) : h('p', {}, '家族の記録が届くと、ここに出ます。（ログインが必要です）'),
+      btns(btn('とじる', close))]);
+  }
   const l = Net.ranking(kind, date);
-  open([h('h2', {}, '家族ランキング'), h('div', { className: 'tabs' }, ...['daily', 'normal', 'easy'].map(k => btn(k === 'daily' ? '今日' : MODE[k], () => rank(k), k === kind ? 'sel' : ''))),
+  open([h('h2', {}, '家族ランキング'), tabs,
     kind === 'daily' ? h('p', { className: 'dim' }, `${date} のダンジョン`) : null,
     l.length ? h('div', { className: 'list' }, ...l.map((r, i) => row(['🥇', '🥈', '🥉'][i] || String(i + 1), [face(r.avatar), ` ${r.name}`], `${r.floor}階で${r.cause}・Lv${r.lv} ${CLS[r.cls] ? CLS[r.cls].n : ''}`, r.score.toLocaleString()))) : h('p', {}, 'まだ記録がありません。一番乗りのチャンス！'),
     btns(btn('とじる', close))]);
 }
 function dex(tab) {
   const m = Net.meta, s = game ? game.s : { met: {}, got: {} }, mon = tab !== 'item';
+  const tabs = h('div', { className: 'tabs' }, btn('モンスター', () => dex(), !tab ? 'sel' : ''), btn('道具', () => dex('item'), tab === 'item' ? 'sel' : ''), btn('スタンプ', () => dex('stamp'), tab === 'stamp' ? 'sel' : ''));
+  if (tab === 'stamp') {
+    const l = stampsOf(m);
+    return open([h('h2', {}, `スタンプ帳　${l.filter(a => a.ok).length} / ${STAMP.length}`), tabs, h('p', { className: 'dim' }, '冒険をおえると、これまでの分も合わせてスタンプが押されます。'),
+      h('div', { className: 'list' }, ...l.map(a => { const r = row(a.ok ? a.e : '❔', a.n, a.d, a.ok ? '達成！' : `${a.now} / ${a.v}`); if (!a.ok) r.classList.add('yet'); return r; })), btns(btn('とじる', close))]);
+  }
   const ids = mon ? Object.keys(MON) : Object.keys(ITEM), src = mon ? 'met' : 'got', has = id => (m[src][id] || 0) || s[src][id];
   const kills = id => Math.max(0, (m.met[id] || 0) - 1) + Math.max(0, (s.met[id] || 0) - 1);
-  open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), h('div', { className: 'tabs' }, btn('モンスター', () => dex(), mon ? 'sel' : ''), btn('道具', () => dex('item'), mon ? '' : 'sel')),
-    h('div', { className: 'list' }, ...ids.map(id => { const d = mon ? MON[id] : ITEM[id]; return has(id) ? row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '') : row('❔', '？？？', ''); })), btns(btn('とじる', close))]);
+  open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs,
+    h('div', { className: 'list' }, ...ids.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) return row('❔', '？？？', ''); const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : ''); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}`)); return r; })), btns(btn('とじる', close))]);
 }
 function help() {
   const p = t => h('p', {}, t), t = x => h('h3', {}, x);
@@ -377,7 +399,7 @@ function folk() {
   return [{ e: '👵', n: '物知りばあさん', tip: 1 }, { e: '🐶', n: 'ポチ', dog: 1 }, ...fam.map(r => ({ e: r.avatar, n: r.name, r }))];
 }
 function enterVillage() {
-  Snd.unlock(); if (Snd.on) Snd.bgm('title'); if (!village) village = new DungeonVillage($('vcv'), { place, talk: chat });
+  Snd.unlock(); Snd.bgm('village'); if (!village) village = new DungeonVillage($('vcv'), { place, talk: chat });
   $('title').hidden = true; $('village').hidden = false; window.scrollTo(0, 0);
   village.start(pref.av, folk());
 }
@@ -395,7 +417,7 @@ function place(k) {
     ...['normal', 'easy', 'daily'].map(m => btn({ normal: 'ふつうの冒険', easy: 'やさしい冒険', daily: MODE.daily }[m], () => { close(); begin(m); })), btn('まだ行かない', close)]);
 }
 $('bVillage').onclick = enterVillage;
-$('vBack').onclick = () => { leaveVillage(); $('title').hidden = false; title(); };
+$('vBack').onclick = () => { leaveVillage(); $('title').hidden = false; title(); Snd.bgm('title'); };
 $('vcv').addEventListener('pointerdown', e => { e.preventDefault(); if ($('over').hidden) village.tap(e.clientX, e.clientY); });
 for (const b of $('vpad').children) b.onclick = () => village.move(b.dataset.d);
 document.addEventListener('keydown', e => { const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]; if (k && !$('village').hidden && $('over').hidden) { e.preventDefault(); village.move(k); } });

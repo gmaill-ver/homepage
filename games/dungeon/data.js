@@ -159,6 +159,59 @@ const TWIST = {
 const COLOR = ['あかい','あおい','きいろい','しろい','くろい','みどりの','むらさきの','ももいろの','はいいろの','ちゃいろの','だいだいの','みずいろの','まだらの','しましまの','きらきらの'];
 const WORD = ['ムニャムニャ','ポカポカ','ザワザワ','ピカピカ','モフモフ','カチカチ','ペラペラ','グルグル','フワフワ','ドキドキ','ニコニコ','ソワソワ'];
 const WOOD = ['さくらの','まつの','すぎの','たけの','うめの','ひのきの','かしの','くるみの'];
-root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, GIFT };
+// 今日のお題。日付だけで決まる(ゲームの乱数は使わない)。k は結果(over)の項目名
+const GOAL = [
+  { k:'kills', v:10,  n:'敵を10匹たおす' },
+  { k:'floor', v:4,   n:'4階にたどりつく' },
+  { k:'gold',  v:200, n:'200円もって冒険を終える' },
+  { k:'lv',    v:4,   n:'レベル4になる' },
+  { k:'kills', v:20,  n:'敵を20匹たおす' },
+  { k:'floor', v:6,   n:'6階にたどりつく' },
+];
+const goalOf = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? GOAL[Math.floor(Date.parse(date) / 864e5) % GOAL.length] || null : null;
+// 結果画面の一言。clear=制覇 / alive=生還 / lose=たおれた / quit=あきらめた
+const CHEER = {
+  clear: ['すごい！ 我が家のヒーローだ！', 'やったね！ 家族みんなに じまんしよう。', 'さいごまで よくがんばりました！', '今夜は お祝いのプリンだ！'],
+  alive: ['ぶじに帰ってきて えらい！', 'おかえり！ ごはんが できてるよ。', '引きぎわも 勇者のうち。いい判断だ！', '冒険の話、あとで きかせてね。'],
+  lose: ['ナイスファイト！ つぎは もっと行けるよ。', 'よくがんばったね。ひと休みして また行こう。', 'ここまで来たのが もうすごい！', 'まけた数だけ 強くなる。だいじょうぶ！'],
+  quit: ['また いつでも おいで。', '休むのも 冒険のうちだよ。', 'きょうは ここまで。おつかれさま！', 'つづきは また元気なときにね。'],
+};
+const cheerKind = o => o.clear ? 'clear' : o.alive ? 'alive' : String(o.cause).endsWith('やられた') ? 'lose' : 'quit';
+// 図鑑の「出る階」。19階から先は、hi が16以上の敵がまた出る(engine.js の kind と同じ決まり)
+function whereOf(id) {
+  const d = MON[id];
+  if (d.boss) return id === 'b4' ? '20階から先の 5階ごと' : id.slice(1) * 5 + '階';
+  if (!d.lo) return 'いつも いっしょ';
+  return d.hi >= 18 ? `${d.lo}階から先` : `${d.lo}〜${d.hi}階${d.hi >= 16 ? 'と 19階から先' : ''}`;
+}
+// 実績スタンプ帳。これまでの積み重ね(Net.meta)だけで決まるので、新しい保存はいらない。f の値が v 以上で押される
+const killsOf = m => Object.values(m.met || {}).reduce((a, n) => a + Math.max(0, n - 1), 0); // met は「1 + たおした数」
+const STAMP = [
+  { id:'run1',   e:'🌂', n:'はじめての冒険', d:'冒険を1回おえる', v:1, f:m => m.runs },
+  { id:'run10',  e:'🍙', n:'おなじみの床下', d:'冒険を10回おえる', v:10, f:m => m.runs },
+  { id:'floor5', e:'🌪️', n:'ほこりの うずの前へ', d:'5階にたどりつく', v:5, f:m => m.best },
+  { id:'floor10',e:'🐲', n:'つめたい とびらの前へ', d:'10階にたどりつく', v:10, f:m => m.best },
+  { id:'clear',  e:'⚔️', n:'我が家の平和', d:'ダンジョンを制覇する', v:1, f:m => m.cleared ? 1 : 0 },
+  { id:'ura',    e:'🪞', n:'あべこべの世界', d:'16階にたどりつく', v:16, f:m => m.best },
+  { id:'boss1',  e:'🧹', n:'大そうじ', d:'ほこり大王をたおす', v:1, f:m => Math.max(0, ((m.met || {}).b1 || 0) - 1) },
+  { id:'kill50', e:'🏏', n:'うでだめし', d:'モンスターを合計50匹たおす', v:50, f:killsOf },
+  { id:'kill300',e:'🔨', n:'うでじまん', d:'モンスターを合計300匹たおす', v:300, f:killsOf },
+  { id:'pal1',   e:'🍪', n:'はじめての なかま', d:'モンスターを1匹 仲間にする', v:1, f:m => m.friends },
+  { id:'pal10',  e:'🐶', n:'みんな ともだち', d:'モンスターを合計10匹 仲間にする', v:10, f:m => m.friends },
+  { id:'magic20',e:'📜', n:'巻物と杖の ものしり', d:'巻物と杖を合計20回使う', v:20, f:m => m.magic },
+  { id:'medal5', e:'🏅', n:'メダルあつめ', d:'我が家のメダルを5枚あつめる', v:5, f:m => m.medals },
+  { id:'medal25',e:'💍', n:'メダルの たからばこ', d:'我が家のメダルを25枚あつめる', v:25, f:m => m.medals },
+  { id:'met20',  e:'🦇', n:'モンスターはかせ', d:'モンスター20種類に出会う', v:20, f:m => Object.keys(m.met || {}).length },
+  { id:'got30',  e:'🛡️', n:'どうぐはかせ', d:'道具を30種類 見つける', v:30, f:m => Object.keys(m.got || {}).length },
+];
+const stampsOf = m => STAMP.map(s => { const n = Math.min(s.v, s.f(m) || 0); return { ...s, now: n, ok: n >= s.v }; });
+// みんなで目標。家族の記録の合計(DungeonNet.family)で見る。steps を順に目ざす
+const TEAM = [
+  { k:'kills',  e:'🏏', n:'みんなで モンスターをたおす', u:'匹', steps:[100, 500, 2000, 5000] },
+  { k:'kinds',  e:'📜', n:'みんなで モンスター図鑑をうめる', u:'種', steps:[15, 25, Object.keys(MON).length] },
+  { k:'medals', e:'🏅', n:'みんなで メダルをあつめる', u:'枚', steps:[10, 50, 150] },
+  { k:'runs',   e:'🍙', n:'みんなで 冒険に出かける', u:'回', steps:[10, 50, 200] },
+];
+root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, GIFT, GOAL, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
 if (typeof module !== 'undefined') module.exports = root.DungeonData;
 })(typeof window !== 'undefined' ? window : globalThis);

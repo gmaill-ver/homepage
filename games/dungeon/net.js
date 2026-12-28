@@ -208,6 +208,12 @@ const api = {
     if (kind === 'daily') { const d = obj(c.daily); return has(d, date) ? out(Object.values(obj(d[date]))) : []; }
     const n = {}; return out(arr(obj(c.runs)[kind])).filter(e => (n[e.uid] = (n[e.uid] || 0) + 1) <= PER).slice(0, TOP);
   },
+  family() { // みんなで目標の合計。読むだけ。自分の分は、送信待ちも入った meta を使う(二重には数えない)
+    if (!user || !cloud) return null;
+    const all = obj(cloud.players), list = Object.keys(all).filter(uid => uid !== user.uid).map(uid => cleanMeta(all[uid])).concat(api.meta), kinds = new Set(), t = { kills: 0, kinds: 0, medals: 0, runs: 0 };
+    for (const m of list) { for (const k in m.met) if (has(MON, k)) { kinds.add(k); t.kills += Math.max(0, m.met[k] - 1); } t.medals += m.medals; t.runs += m.runs; }
+    t.kinds = kinds.size; return t;
+  },
   dailyDone(date) {
     const who = owner(), d = obj(obj(cloud).daily);
     return arr(mine('dg.daily', who)).includes(date) || (has(d, date) && has(obj(d[date]), who));
