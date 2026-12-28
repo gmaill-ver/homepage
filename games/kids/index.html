@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ぽんぽんどうぶつ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;display:flex;flex-direction:column;background:#fffaf0;color:#5a4a3a;font-family:"Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN",sans-serif}
+header{display:flex;justify-content:space-between;align-items:flex-start;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
+header a{color:#8a7a68;font-size:13px;text-decoration:none;padding:4px 6px 4px 0}
+#mute{width:72px;height:72px;border-radius:50%;border:4px solid #f0c98a;background:#fff;font-size:36px;cursor:pointer}
+#mute[aria-pressed="true"]{background:#e6e1da;border-color:#b8b0a6}
+#play{flex:1;position:relative;overflow:hidden;margin:0 8px;border-radius:28px;background:#e3f4ff;transition:background .3s;cursor:pointer}
+.pop{position:absolute;left:0;top:0;line-height:1;pointer-events:none;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;animation:pop 2.4s ease-out forwards}
+@keyframes pop{
+  0%{transform:translate(-50%,-50%) scale(.1);opacity:0}
+  10%{transform:translate(-50%,-50%) scale(1.3);opacity:1}
+  18%{transform:translate(-50%,-50%) scale(.85)}
+  26%{transform:translate(-50%,-50%) scale(1.1)}
+  34%{transform:translate(-50%,-50%) scale(1)}
+  75%{transform:translate(-50%,-58%) scale(1);opacity:1}
+  100%{transform:translate(-50%,-75%) scale(.9);opacity:0}
+}
+#modes{display:flex;justify-content:space-evenly;align-items:center;gap:6px;padding:14px 4px max(14px,env(safe-area-inset-bottom))}
+#modes button{flex:none;width:clamp(72px,21vw,96px);aspect-ratio:1;border-radius:50%;border:4px solid #e4ddd3;background:#fff;font-size:clamp(36px,10vw,48px);line-height:1;cursor:pointer;transition:transform .2s}
+#modes button[aria-pressed="true"]{transform:scale(1.14);border:7px solid var(--edge);background:var(--fill)}
+</style>
+</head>
+<body>
+<header>
+  <a href="../">← ゲーム</a>
+  <button id="mute" type="button" aria-label="おとを けす" aria-pressed="false">🔊</button>
+</header>
+<main id="play" aria-label="タップして あそぶ ばしょ"></main>
+<div id="modes"></div>
+<script>
+(() => {
+'use strict';
+const MODES = [
+  {name:'どうぶつ', icon:'🐶', bg:'#e3f4ff', fill:'#bfe3ff', edge:'#4aa8e8',
+   items:['🐶','🐱','🐰','🐼','🐧','🐟','🐠','🐦','🐤','🐘','🦒','🐸','🐢','🐳','🦋','🐞']},
+  {name:'くだもの', icon:'🍎', bg:'#fff0e6', fill:'#ffd3bd', edge:'#f47c4c',
+   items:['🍎','🍓','🍌','🍇','🍊','🍉','🍑','🍒','🍍','🥝']},
+  {name:'おほしさま', icon:'⭐', bg:'#f1ebff', fill:'#ddd0ff', edge:'#9577e0',
+   items:['⭐','🌟','✨','💫','🌸','🌷','🌻','🌼','🌈']},
+  {name:'がっき', icon:'🎵', bg:'#e8f8e4', fill:'#c9efbf', edge:'#5cb84a',
+   items:['🔔','🥁','🎺','🎹']}
+];
+const MAX_POPS = 30;
+const SCALE = [261.6,293.7,329.6,392.0,440.0,523.3,587.3,659.3,784.0,880.0]; // ドレミソラ（どう重ねても にごらない）
+const play = document.getElementById('play');
+const modes = document.getElementById('modes');
+const mute = document.getElementById('mute');
+let mode = MODES[0], muted = false, last = '';
+
+/* ---- おと（タップされるまで作らない） ---- */
+let ac = null, out = null, pending = null, voices = 0;
+
+function unlock(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!ac) {
+    ac = new AC();
+    out = ac.createDynamicsCompressor(); // れんだしても おおきくなりすぎない
+    const vol = ac.createGain();
+    vol.gain.value = 0.5;
+    out.connect(vol).connect(ac.destination);
+  }
+  if (ac.state !== 'running') ac.resume().then(flush, () => {});
+}
+function flush(){
+  if (pending && !muted && ac.state === 'running') pending();
+  pending = null;
+}
+function sound(fn){
+  if (muted) return;
+  unlock();
+  if (!ac) return;
+  // iPhone は指を離すまで鳴らせないことがあるので、直近の1音だけ待たせる
+  if (ac.state === 'running') fn(); else pending = fn;
+}
+function tone(freq, {type='sine', to=freq, dur=0.4, peak=0.2, attack=0.01, delay=0} = {}){
+  if (voices >= 24) return;
+  const t = ac.currentTime + delay;
+  const osc = ac.createOscillator(), g = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (to !== freq) osc.frequency.exponentialRampToValueAtTime(to, t + Math.min(dur, 0.15));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(out);
+  voices++;
+  osc.onended = () => { voices--; g.disconnect(); };
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+function voice(item, f){
+  switch (mode.name) {
+    case 'どうぶつ': // ぽよん
+      tone(f * 0.7, {to:f * 1.3, dur:0.35, peak:0.25});
+      break;
+    case 'くだもの': // ころん（もっきん風）
+      tone(f, {type:'triangle', dur:0.3, peak:0.25});
+      tone(f * 3, {dur:0.08, peak:0.05});
+      break;
+    case 'おほしさま': // きらきら
+      [1, 1.5, 2].forEach((m, i) => tone(f * 2 * m, {dur:0.6, peak:0.09, delay:i * 0.07}));
+      break;
+    default:
+      if (item === '🔔') { tone(f * 2, {dur:1.2, peak:0.14}); tone(f * 5.4, {dur:0.5, peak:0.03}); }
+      else if (item === '🥁') { tone(180, {to:70, dur:0.25, peak:0.35, attack:0.005}); }
+      else if (item === '🎺') { tone(f, {type:'sawtooth', dur:0.4, peak:0.06, attack:0.05}); tone(f, {type:'triangle', dur:0.4, peak:0.12, attack:0.05}); }
+      else { [1, 2, 3].forEach(m => tone(f * m, {dur:0.7, peak:0.16 / (m * m)})); }
+  }
+}
+
+/* ---- ぽんっ ---- */
+function pop(x, y){
+  const w = play.clientWidth, h = play.clientHeight;
+  const size = Math.round(Math.max(72, Math.min(w, h) * (0.24 + Math.random() * 0.08)));
+  let item;
+  do { item = mode.items[Math.random() * mode.items.length | 0]; } while (item === last);
+  last = item;
+
+  const el = document.createElement('span');
+  el.className = 'pop';
+  el.textContent = item;
+  el.style.fontSize = size + 'px';
+  const half = size * 0.6;
+  el.style.left = Math.min(Math.max(x, half), w - half) + 'px';
+  el.style.top = Math.min(Math.max(y, half), h - half) + 'px';
+  el.addEventListener('animationend', () => el.remove());
+  play.appendChild(el);
+  while (play.childElementCount > MAX_POPS) play.firstElementChild.remove();
+
+  // 右へいくほど高い音
+  const i = Math.min(SCALE.length - 1, Math.max(0, x / w * SCALE.length | 0));
+  sound(() => voice(item, SCALE[i]));
+}
+
+play.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const r = play.getBoundingClientRect();
+  pop(e.clientX - r.left, e.clientY - r.top);
+});
+
+/* ---- ボタン ---- */
+// 指をもう1本置いたままでも反応するよう pointerdown を使う。click はキーボード操作用
+function press(button, fn){
+  button.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
+  button.addEventListener('click', e => { if (e.detail === 0) fn(); });
+}
+function select(m){
+  mode = m;
+  play.style.background = m.bg;
+  [...modes.children].forEach((b, i) => b.setAttribute('aria-pressed', MODES[i] === m));
+}
+MODES.forEach(m => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = m.icon;
+  b.setAttribute('aria-label', m.name);
+  b.style.setProperty('--fill', m.fill);
+  b.style.setProperty('--edge', m.edge);
+  press(b, () => {
+    select(m);
+    pop(play.clientWidth / 2, play.clientHeight / 2); // えらんだものを まんなかに出して知らせる
+  });
+  modes.appendChild(b);
+});
+select(mode);
+
+press(mute, () => {
+  muted = !muted;
+  pending = null;
+  mute.textContent = muted ? '🔇' : '🔊';
+  mute.setAttribute('aria-pressed', muted);
+  mute.setAttribute('aria-label', muted ? 'おとを だす' : 'おとを けす');
+  if (ac && out) muted ? ac.suspend() : unlock();
+});
+
+/* ---- 画面が動いたりメニューが出たりしないように ---- */
+['pointerup','touchend'].forEach(t => document.addEventListener(t, () => { if (!muted) unlock(); }));
+['contextmenu','selectstart','dragstart','dblclick','gesturestart','touchmove'].forEach(t =>
+  document.addEventListener(t, e => e.preventDefault(), {passive:false}));
+})();
+</script>
+</body>
+</html>
