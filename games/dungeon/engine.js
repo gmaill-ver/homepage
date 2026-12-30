@@ -498,7 +498,7 @@ class Game {
       const o = p.bag.find(i => i.id === it.id);
       if (o) {
         const k = Math.min(99 - o.n, it.n);
-        if (k > 0) { o.n += k; this.msg(`${d.n}を${k}こひろった。`); this.fx('snd', { n: 'item' }); }
+        if (k > 0) { o.n += k; if (it.seal > 0) o.seal = Math.max(o.seal || 0, it.seal); this.msg(`${d.n}を${k}こひろった。`); this.fx('snd', { n: 'item' }); }
         if (k < it.n) { it.n -= k; const c = this.near(p.x, p.y, 1); if (c) s.items.push(Object.assign(it, c, { left: 1 })); this.msg(`${d.n}は これ以上もてない。`); } // あふれた分は足もとに残す
         return true;
       }

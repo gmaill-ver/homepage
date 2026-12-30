@@ -860,6 +860,12 @@ const DOJO = [
     map:['########', '#..w..a#', '#......#', '#@.....#', '#.....b#', '########'] },
   { id:'kine', n:'3匹に かこまれた！', cls:'hero', goal:'kill', max:2, way:[['move', '', 2], ['move', '', 5]], h:'きねは、まわりの敵にも ひびく。だれを たたくかが だいじ。', p:{ hp:14 }, bag:[['kine']], mons:{ a:['frog',{ hp:14, at:8, df:0 }], b:['cat',{ hp:16, at:4, df:0 }], c:['mouse',{ hp:22, at:4, df:0 }] },
     map:['#####', '#a..#', '#.@b#', '#c..#', '#####'] },
+  { id:'drain', n:'ギリギリの たたかい', cls:'hero', goal:'kill', max:3, way:[['use', 'drain', 7], ['move', '', 1], ['move', '', 1]], h:'すいとりの杖は、あたえた ダメージの半分だけ 回復する。', p:{ hp:6 }, bag:[['umb'],['drain',0,1]], mons:{ a:['cat',{ hp:10, at:6, df:0 }], b:['cat',{ hp:18, at:6, df:0 }] },
+    map:['######', '#a..b#', '#.@..#', '#....#', '######'] },
+  { id:'mark', n:'マークを えらんで', cls:'trick', goal:'kill', max:3, way:[['cast', 'card', 2], ['move', '', 4], ['cast', 'card', 2]], h:'トランプシュートでも、カードは 1枚めくれる。', p:{ hp:16, mp:6, deck:[2, 0, 1, 3] }, bag:[['umb']], mons:{ a:['wolf',{ hp:24, at:8, df:0, called:1 }], b:['dust',{ hp:7, at:3, df:0 }] },
+    map:['########', '#@....a#', '#......#', '#b.....#', '########'] },
+  { id:'pull', n:'ようがんの むこう', cls:'hero', goal:'kill', max:5, way:[['move', '', 3], ['move', '', 5], ['move', '', 1], ['use', 'pull', 2], ['move', '', 5]], h:'ようがんの上では、敵も やけどする。ひきよせる前に、立つ場所を きめよう。', p:{ hp:12 }, bag:[['pole'],['pull',0,1]], mons:{ a:['golem',{ hp:18, at:30, df:0, stop:99 }], b:['mouse',{ hp:18, at:5, df:0, stop:99 }] },
+    map:['#########', '#@..LLLa#', '#...LLL.#', '#b..LLL.#', '#...LLL.#', '#########'] },
 ];
 const TALLY = ['quest', 'event', 'chest', 'brew', 'goal', 'perk', 'pet', 'week', 'month', 'quiz', 'coin']; // 冒険ごとに数えて、積み重ねに足すもの
 root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT5_MONTH, EXT6_FROM, EXT7_FROM, extOf, QUIZ, QUIZ4, QUIZ5, QUIZ6, QUEST5, QUEST6, CARD, DOJO, bossAt, PAINT, SEAFAV, shinyN, POST, PAY, postOf, FURN, ROOMW, ROOMF, BABY, WARA, CROP, cropAge, JOB, jobLv, JOBGET, JOBITEM, SEAITEM, seaKeys, COMBO, COMBO_K, combosOf, WEEK, MONTH, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, PERK, HEART, heartOf, PALSAY, scoreParts, SEASON, seasonOf, RECIPE, brewOf, LAND, landAt, MEAL, TALLY, teamLv, PAL, palOf, GIFT, GOAL, GOAL2, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };

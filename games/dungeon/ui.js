@@ -19,13 +19,14 @@ if (pref.padV !== 2) { pref.padV = 2; pref.side = 'left'; store.set('dg.pref', p
 let game = null, run = null, aim = null, auto = 0, closeFn = null;
 
 // ---- 小窓 ----
+let redo = null; // 記録が届いた時に かきなおす窓(タイトルの 選ぶ窓だけ)
 let typing = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const inert = v => { for (const id of ['title', 'play', 'village']) $(id).inert = v; }; // 窓が出ている間、後ろのボタンをキーボードで押せないようにする
 // 会話を連打したとき、次に出たボタンまで押してしまわないように少しだけ待つ
 let lock = 0; const guard = () => { lock = performance.now() + 400; };
 document.addEventListener('click', e => { if (performance.now() < lock) { e.stopPropagation(); e.preventDefault(); } }, true);
-function open(content, onClose) { inert(true);  stopAuto(); clearInterval(typing); $('box').className = ''; $('box').replaceChildren(...[content].flat().filter(Boolean)); $('box').scrollTop = 0; $('over').hidden = false; closeFn = onClose === undefined ? close : onClose; }
-function close() { inert(false); clearInterval(typing); $('over').hidden = true; closeFn = null; }
+function open(content, onClose) { redo = null; inert(true);  stopAuto(); clearInterval(typing); $('box').className = ''; $('box').replaceChildren(...[content].flat().filter(Boolean)); $('box').scrollTop = 0; $('over').hidden = false; closeFn = onClose === undefined ? close : onClose; }
+function close() { redo = null; inert(false); clearInterval(typing); $('over').hidden = true; closeFn = null; }
 // 窓を開いたタップの続きで、その窓が閉じないようにする(窓の外で押しはじめたときだけ閉じる)
 let pressed = null; document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 $('over').onclick = e => { if (e.target === $('over') && pressed === e.target && closeFn) closeFn(); };
@@ -70,7 +71,7 @@ const uraOpen = () => !!Net.meta.cleared;
 const gifts = () => GIFT.filter(g => (Net.meta.medals || 0) >= g[0]).map(g => g[1]);
 const jobPt = c => (Net.meta.job || {})[c] || 0;
 function nextTip() { // つぎに何をするとよいか。いまの記録から1つだけ
-  const m = Net.meta; if (!m.runs) return ['はじめての人へ', 'まずは下の「はじめての練習」。そのあとは「やさしい冒険」が おすすめです。'];
+  const m = Net.meta; if (!m.runs) return ['はじめての人へ', 'まずは「はじめての練習」。そのあとは「やさしい冒険」が おすすめです。'];
   if (m.best < 5) return ['つぎの目標', '5階の「ほこり大王」に会いにいこう。むずかしければ「やさしい冒険」で だいじょうぶ。'];
   const near = [['ninja', m.best / 5], ['mage', m.magic / 20], ['tamer', m.friends / 3], ['cook', Object.keys(m.got || {}).length / 20], ['bard', m.runs / 10], ['paint', Object.keys(m.met || {}).length / 25], ['trick', ((m.tally || {}).event || 0) / 10]].filter(a => !unlocked(a[0])).sort((a, b) => b[1] - a[1])[0];
   if (near) return ['つぎの目標', `${CLS[near[0]].un}と、「${CLS[near[0]].n}」で遊べます${progress(near[0])}`];
@@ -85,26 +86,46 @@ function title() {
   if (!unlocked(pref.cls)) pref.cls = 'hero';
   $('bLesson').hidden = mt.runs > 0; const tip = nextTip(); $('next').hidden = !tip; if (tip) $('next').replaceChildren(h('b', {}, tip[0] + '：'), tip[1]);
   $('sound').textContent = Snd.on ? '🔊' : '🔇';
-  $('avatars').replaceChildren(...AV.map(a => h('button', { className: a === pref.av ? 'sel' : '', onclick: () => { pref.av = a; store.set('dg.pref', pref); title(); } }, face(a))));
-  $('classes').replaceChildren(...Object.keys(CLS).map(c => { const ok = unlocked(c), d = CLS[c]; return h('button', { className: c === pref.cls ? 'sel' : '', disabled: !ok, onclick: () => { pref.cls = c; store.set('dg.pref', pref); title(); } }, face(ok ? d.e : '🔒'), ` ${d.n}`, h('small', {}, ok ? d.d : `${d.un}と使える${progress(c)}`), ok && jobLv(jobPt(c)) ? h('small', { className: 'job' }, `うでまえ ${jobLv(jobPt(c))}`) : ''); }));
+  $('bAvatar').replaceChildren(face(pref.av), h('small', {}, 'かえる')); $('bAvatar').ariaLabel = 'だれで行くか かえる';
+  const lv = jobLv(jobPt(pref.cls)); $('bClass').replaceChildren(h('span', {}, face(CLS[pref.cls].e), ` ${CLS[pref.cls].n}`, lv ? h('i', {}, `うでまえ ${lv}`) : ''), h('small', {}, '職業を かえる'));
   $('resume').replaceChildren(...SLOTS.map(k => { const v = readSave(k); return v && h('button', { className: 'go', onclick: () => resume(k) }, `つづきから　${v.s.floor}階 Lv${v.s.p.lv}`, h('small', {}, `${MODE[v.s.mode]}${v.practice ? '（練習）' : ''}・${CLS[v.s.cls].n}`)); }).filter(Boolean));
   const t = today(), done = Net.dailyDone(t), has = !!$('resume').children.length;
   $('modes').replaceChildren(
-    h('button', { className: has ? '' : 'go', onclick: () => begin('normal') }, 'ふつうの冒険', h('small', {}, '15階の大魔王をたおそう。その先には、うらの世界')),
-    h('button', { onclick: () => begin('easy') }, 'やさしい冒険', h('small', {}, '敵が弱めで、道具の名前がはじめからわかる')),
-    h('button', { onclick: () => begin('daily') }, `今日のダンジョン${done ? '（練習）' : ''}`, h('small', {}, done ? '今日の記録はもうつきました。何度でも練習できます' : '家族みんな同じ地形で勝負。記録は1日1回')),
-    ...['week', 'month'].map(k => { const r = ruleNow(k); return h('button', { className: 'sp', onclick: () => ruleBox(k) }, `${MODE[k]}：${r.n}`, h('small', {}, `${CLS[r.cls].n}で挑戦。${r.d}`)); }),
-    uraOpen() ? h('button', { onclick: () => begin('ura') }, 'うらの冒険', h('small', {}, '強い装備とレベル25で、16階から出発。30階、40階、そして50階の主をめざそう')) : '');
+    h('button', { className: has ? '' : 'go', onclick: () => begin('normal') }, 'ふつうの冒険', h('small', {}, '15階の大魔王をたおそう')),
+    h('button', { onclick: () => begin('easy') }, 'やさしい冒険', h('small', {}, '敵が弱め')),
+    h('button', { onclick: () => begin('daily') }, '今日のダンジョン', h('small', {}, done ? '記録ずみ・練習できます' : '記録は1日1回')),
+    h('button', { className: 'sp wide', onclick: specials }, 'とくべつな冒険', h('small', {}, `今週：${ruleNow('week').n}　今月：${ruleNow('month').n}${uraOpen() ? '　うらの冒険' : ''}`)));
+  if (redo) { const f = redo, y = $('box').scrollTop; f(); $('box').scrollTop = y; } // ひらいている 選ぶ窓も、新しい記録に合わせる
   const st = Net.status, n = $('net');
   if (st === 'signedout') n.replaceChildren(h('a', { href: '../../' }, '我が家'), 'でログインすると、家族ランキングに参加できます');
   else n.textContent = st === 'online' ? `${Net.me ? Net.me.name : ''}さんの記録を家族と共有中` : st === 'denied' ? 'このアカウントは家族に登録されていないため、記録は端末の中だけに残ります' : st === 'offline' ? '通信できないため、記録はあとで送ります' : '接続しています…';
 }
-// BGMと効果音は別々に切りかえる(タイトルの音の設定と、冒険中のメニューで使う)
+// タイトルにいつも出すのは「冒険に出る」ための物だけ。ほかは、選ぶ窓(だれで・職業・とくべつ・記録)に入れる
+function avatars() {
+  open([h('h2', {}, 'だれで行く？'), h('div', { className: 'chips' }, ...AV.map(a => h('button', { className: a === pref.av ? 'sel' : '', onclick: () => { pref.av = a; store.set('dg.pref', pref); close(); title(); } }, face(a)))), btns(btn('とじる', close))]);
+}
+function classes() {
+  open([h('h2', {}, '職業'), h('div', { className: 'jobs' }, ...Object.keys(CLS).map(c => { const ok = unlocked(c), d = CLS[c]; return h('button', { className: c === pref.cls ? 'sel' : '', disabled: !ok, onclick: () => { pref.cls = c; store.set('dg.pref', pref); close(); title(); } }, face(ok ? d.e : '🔒'), ` ${d.n}`, h('small', {}, ok ? d.d : `${d.un}と使える${progress(c)}`), ok && jobLv(jobPt(c)) ? h('small', { className: 'job' }, `うでまえ ${jobLv(jobPt(c))}`) : ''); })), btns(btn('とじる', close))]); redo = classes;
+}
+function specials() {
+  open([h('h2', {}, 'とくべつな冒険'), h('div', { className: 'btns modes' }, ...['week', 'month'].map(k => { const r = ruleNow(k); return h('button', { className: 'sp', onclick: () => ruleBox(k) }, `${MODE[k]}：${r.n}`, h('small', {}, `${CLS[r.cls].n}で挑戦。${r.d}`)); }),
+    uraOpen() ? h('button', { onclick: () => { close(); begin('ura'); } }, 'うらの冒険', h('small', {}, '強い装備とレベル25で、16階から出発。30階、40階、そして50階の主をめざそう')) : h('p', { className: 'dim' }, '15階の大魔王をたおすと、ここに「うらの冒険」が ふえます。')), btns(btn('とじる', close))]); redo = specials;
+}
+function book() {
+  open([h('h2', {}, '記録・図鑑'), h('div', { className: 'list' }, row('🏆', 'ランキング', '家族の順位を見る', '', () => rank()), row('📜', '冒険の記録', '最高記録・これまでの冒険・うでまえ', '', () => records()), row('🌟', '図鑑', 'モンスター・道具・スタンプ・おもいで', '', () => dex()), row('🏅', 'メダルの小屋', `いま ${Net.meta.medals || 0}枚。冒険に持っていく物をえらぶ`, '', medals)), btns(btn('とじる', close))]); redo = book;
+}
+// 設定は全部ここ(タイトルの右上と、冒険中のメニューの「設定」で使う)。back=とじた時に もどる所
+function settings(back) {
+  const again = () => settings(back), end = back || close, tgl = (text, f) => btn(text, () => { f(); store.set('dg.pref', pref); again(); }); title();
+  open([h('h2', {}, '設定'), h('h3', {}, '音'), h('div', { className: 'btns two sets' }, ...soundBtns(again)), h('h3', {}, '画面と操作'),
+    h('div', { className: 'btns two sets' }, tgl(`文字：${pref.big ? '大きい' : 'ふつう'}`, () => { pref.big = !pref.big; bigText(); }), tgl(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; side(); }),
+      tgl(`振動：${pref.vib === false ? 'オフ' : 'オン'}`, () => { pref.vib = pref.vib === false; buzz(30); }), tgl(`歩く速さ：${pref.quick ? 'はやい' : 'ふつう'}`, () => { pref.quick = !pref.quick; })), btns(btn(back ? 'メニューにもどる' : 'とじる', end, 'go'))], end);
+}
+// BGMと効果音は別々に切りかえる
 const soundBtns = again => [btn(`BGM：${Snd.bgmOn ? 'オン' : 'オフ'}`, () => { Snd.bgmOn = !Snd.bgmOn; if (game) music(); else Snd.bgm('title'); again(); }),
-  btn(`効果音：${Snd.seOn ? 'オン' : 'オフ'}`, () => { Snd.seOn = !Snd.seOn; Snd.play('item'); again(); }), btn(`音の大きさ：${['小さい', 'ふつう', '大きい'][Snd.vol]}`, () => { Snd.vol = (Snd.vol + 1) % 3; Snd.play('level'); again(); }), btn(`文字の大きさ：${pref.big ? '大きい' : 'ふつう'}`, () => { pref.big = !pref.big; store.set('dg.pref', pref); bigText(); again(); })];
+  btn(`効果音：${Snd.seOn ? 'オン' : 'オフ'}`, () => { Snd.seOn = !Snd.seOn; Snd.play('item'); again(); }), btn(`音の大きさ：${['小さい', 'ふつう', '大きい'][Snd.vol]}`, () => { Snd.vol = (Snd.vol + 1) % 3; Snd.play('level'); again(); })];
 const bigText = () => { document.documentElement.classList.toggle('bigtext', !!pref.big); if (game) { view.resize(); view.refresh(); } }; // 窓の中と、冒険のきろくの文字
-function soundBox() { title(); open([h('h2', {}, '音と文字の設定'), btns(...soundBtns(soundBox), btn('とじる', close, 'go'))]); }
-$('sound').onclick = soundBox;
+$('sound').onclick = () => settings();
 // 倒れたのに結果画面を閉じていない冒険があれば、記録だけつける
 function settleFallen(k) { const v = store.get(k); if (v && v.s && v.s.over) { report(new Game({}, v.s), v, WORDS[0]); store.del(k); } }
 const STORY0 = ['ある晩、我が家から 靴下がかたほうだけ消えた。', '次の日は プリンが。その次の日は リモコンが…。', '床下をのぞくと、見たことのない扉が 光っている。', '家のみんなの おとしものを取りもどす 冒険が、いま始まる！'];
@@ -534,9 +555,9 @@ function ending() {
 }
 $('menu').onclick = () => {
   if (!game || aim) return;
-  if (run.dojo) return open([h('h2', {}, 'メニュー'), btns(btn('問題にもどる', close, 'go'), btn('はじめから やりなおす', () => dojoPlay(run.dojo)), ...soundBtns(() => $('menu').onclick()), btn('道場にもどる', dojoLeave))]);
-  if (run.lesson) return open([h('h2', {}, 'メニュー'), btns(btn('練習にもどる', close, 'go'), ...soundBtns(() => $('menu').onclick()), btn('練習を やめる', toTitle))]);
-  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), h('div', { className: 'btns two' }, ...soundBtns(() => $('menu').onclick()), btn(`振動：${pref.vib === false ? 'オフ' : 'オン'}`, () => { pref.vib = pref.vib === false; store.set('dg.pref', pref); buzz(30); $('menu').onclick(); }), btn(`歩く速さ：${pref.quick ? 'はやい' : 'ふつう'}`, () => { pref.quick = !pref.quick; store.set('dg.pref', pref); $('menu').onclick(); })), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', () => help()), game.canHome() ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
+  if (run.dojo) return open([h('h2', {}, 'メニュー'), btns(btn('問題にもどる', close, 'go'), btn('はじめから やりなおす', () => dojoPlay(run.dojo)), btn('設定', () => settings($('menu').onclick)), btn('道場にもどる', dojoLeave))]);
+  if (run.lesson) return open([h('h2', {}, 'メニュー'), btns(btn('練習にもどる', close, 'go'), btn('設定', () => settings($('menu').onclick)), btn('練習を やめる', toTitle))]);
+  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go')), h('div', { className: 'btns two' }, btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', () => help())), btns(btn('設定', () => settings($('menu').onclick)), game.canHome() ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
 };
 
 // ---- ランキング・図鑑・遊び方 ----
@@ -656,6 +677,7 @@ const HELP = [
     ['砂ば', 'その場で 足ぶみ（●）すると ほれます。お金や道具が 出ることがあります。1つの砂で1回だけ。'],
     ['おもいでのかけら・季節のつつみ', 'かけらを ひろうと、この家の思い出が 1話ずつ読めます。つつみからは、その季節だけの たからものが 出ます。どちらも図鑑で見られます。']]],
   ['🏅', '冒険の種類と村', 'とくべつダンジョン・畑・あそび小屋', [
+    ['ふつうの冒険・やさしい冒険', 'どちらも 15階の大魔王を たおすのが 目標です。その先には「うらの世界」が 続きます。やさしい冒険は、敵が弱めで、道具の名前が はじめからわかります。'],
     ['今日のダンジョン', '家族みんな同じ地形で勝負。記録は1日1回、そのあとは練習できます。'],
     ['今週・今月のとくべつ', '週と月で 条件がかわります。何度でも挑戦でき、いちばん良い記録が 順位にのります。'],
     ['うらの冒険', '15階の大魔王をたおすと、16階から始まる「うらの冒険」で遊べます。21階から「ゆめの我が家」、31階から「おもいでの我が家」、41階から「これからの我が家」。'],
@@ -903,7 +925,7 @@ function medals() {
   open([head('🏅', `メダルの小屋　${n}枚`), h('p', { className: 'dim' }, 'メダルは減りません。集めた枚数で、冒険に1つ持っていけるものが増えます。（今日のダンジョンには持ちこめません）'),
     h('div', { className: 'list' }, ...GIFT.map(([need, id]) => { const got = ok.includes(id), r = row(got ? ITEM[id].e : '？', got ? ITEM[id].n : `メダル${need}枚で もらえる`, got ? ITEM[id].d : `あと${need - n}枚`, got && pref.gift === id ? '持っていく' : '', () => { pref.gift = pref.gift === id ? '' : id; store.set('dg.pref', pref); medals(); }); r.disabled = !got; return r; })), btns(btn('とじる', close))]);
 }
-$('bMedal').onclick = medals; $('bRank').onclick = () => rank(); $('bRecord').onclick = () => records(); $('bDex').onclick = () => dex(); $('bHelp').onclick = () => help(); $('bLesson').onclick = lesson;
+$('bAvatar').onclick = avatars; $('bClass').onclick = classes; $('bBook').onclick = book; $('bHelp').onclick = () => help(); $('bLesson').onclick = lesson;
 
 window.addEventListener('resize', () => { if (game) { view.resize(); view.refresh(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });

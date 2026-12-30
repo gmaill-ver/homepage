@@ -11,18 +11,17 @@
 </head>
 <body>
 <main id="title">
-  <nav><a href="../">← ゲーム</a><button id="sound" class="mini" aria-label="音の設定">🔊</button></nav>
+  <nav><a href="../">← ゲーム</a><button id="bHelp">遊び方</button><button id="sound" class="mini" aria-label="設定">🔊</button></nav>
   <header><canvas id="scene" aria-hidden="true"></canvas><h1>我が家ダンジョン</h1><p>床下の扉の先は、毎回ちがう迷宮</p></header>
   <div id="stat"></div>
   <p id="goal" class="goal" hidden></p>
-  <p id="next" class="next" hidden></p>
   <button id="bLesson">はじめての練習<small>うごく・たたかう・道具を使うを、ひとつずつ ためせます</small></button>
   <div id="resume"></div>
-  <section><h2>だれで行く？</h2><div id="avatars" class="chips"></div></section>
-  <section><h2>職業</h2><div id="classes"></div></section>
+  <h2>冒険に出る</h2>
+  <div id="who"><button id="bAvatar"></button><button id="bClass"></button></div>
   <section id="modes"></section>
-  <button id="bVillage">冒険の村へ<small>家族や村の人と話したり、準備をしたり</small></button>
-  <div class="links"><button id="bMedal">メダルの小屋</button><button id="bRank">ランキング</button><button id="bRecord">冒険の記録</button><button id="bDex">図鑑</button><button id="bHelp">遊び方</button></div>
+  <div class="links"><button id="bVillage">冒険の村へ<small>準備や おしゃべり</small></button><button id="bBook">記録・図鑑<small>ランキング・メダルも</small></button></div>
+  <p id="next" class="next" hidden></p>
   <p id="net" role="status"></p>
 </main>
 
