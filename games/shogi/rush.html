@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>詰将棋 3分チャレンジ</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body>
+<nav><a href="./">← 将棋</a><h1>3分チャレンジ</h1><span id="info"></span></nav>
+<div class="score"><div><span>残り時間</span><b id="left">3:00</b></div><div><span>解けた数</span><b id="count">0</b></div><div><span>まちがい</span><b id="miss">0/3</b></div></div>
+<div class="stand" id="st-top" style="display:none"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div id="msg" role="status"></div>
+<div class="row" id="kinds"></div>
+<div class="row"><button id="pass" disabled>この問題をとばす</button><button id="quit" disabled>やめる</button></div>
+<div class="panel" id="after" hidden><b id="atitle"></b><div id="alist" class="cards"></div><p class="note">押すと、答えを盤で見られます。</p></div>
+<div class="panel"><b>これまでの記録</b><div id="best" class="phases"></div><div id="last" class="recent"></div><p class="note">3分間で、詰将棋を何問解けるかをためします。まちがい3回で終わりです。とばした問題は、まちがいに数えません。この端末の中だけに保存しています。</p></div>
+<div class="row"><a class="btn" href="tsume.html">ゆっくり解く（詰将棋）</a></div>
+<div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
+<div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { load, reply, solution, givesCheck, readRush, rushOrder, RUSH, RUSH_MS, RUSH_MISS } = Tsume, { make } = ShogiUI;
+const KEY = 'shogi-rush';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readRush(t); };
+// state: idle=始める前 play=考え中 wait=相手の番や次の問題を待つ間 end=終わり show=答えを見ている
+let state = 'idle', kind = null, list = [], k = 0, g = load(Tsume.PROBLEMS[0]), n = 0, sel = null, pend = null, last = null, tip = null, note = 'むずかしさを選ぶと、すぐに始まります', solved = 0, miss = 0, left = RUSH_MS, tick = 0, job = 0, wrong = [], face = null;
+const later = (fn, ms) => { const id = job; setTimeout(() => { if (id === job) fn(); }, ms); };
+const running = () => state === 'play' || state === 'wait';
+function next() {
+  if (k >= list.length) { list = rushOrder(kind.kinds); k = 0; }
+  const p = list[k++]; g = load(p); n = p[0]; sel = pend = last = tip = null; state = 'play'; note = `${n}手で詰ませてください`; render();
+}
+function start(r) {
+  job++; kind = r; list = rushOrder(r.kinds); k = 0; solved = miss = 0; left = RUSH_MS; wrong = []; tick = Date.now(); $('after').hidden = true; next(); scrollTo({ top: 0 });
+}
+function finish(why) {
+  job++; state = 'end'; sel = pend = tip = null; $('promo').hidden = true;
+  const s = stored(), record = solved > s.best[kind.id];
+  if (record) s.best[kind.id] = solved;
+  s.last.push({ t: Date.now(), k: kind.id, n: solved, miss }); s.last = s.last.slice(-20);
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  note = `${why}　${solved}問解けました` + (record ? '。新記録です' : '');
+  ShogiUI.play(solved ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  if (solved) ShogiBadge.note(solved >= 10 ? { rush: kind.id } : {});
+  $('after').hidden = !wrong.length; $('atitle').textContent = 'もう一度見たい問題';
+  $('alist').replaceChildren(...wrong.map((p, i) => { const b = make('button', '', `${i + 1}　${p[0]}手詰め`); b.onclick = () => show(p); return b; }));
+  render();
+}
+function show(p) {
+  job++; state = 'show'; g = load(p); last = sel = pend = null; const ms = solution(p);
+  note = '答え：' + ShogiUI.kifu(ms, 0, load(p)).map(x => x.text).join(' '); render(); scrollTo({ top: 0 });
+  ms.forEach((m, i) => later(() => { g.make(m); last = m; ShogiUI.play('move'); render(); }, 900 * (i + 1)));
+}
+function fail(text) {
+  miss++; wrong.push(list[k - 1]); ShogiUI.play('lose'); state = 'wait';
+  if (miss >= RUSH_MISS) { later(() => finish('まちがいが3回になりました。'), 700); note = text; render(); return; }
+  note = text + '。次の問題へ進みます'; render(); later(next, 1000);
+}
+function play(m) {
+  if (!running()) return;
+  if (!givesCheck(g, m)) { sel = pend = null; note = 'その手は王手になっていません'; render(); return; }
+  g.make(m); last = m; sel = pend = null; n--;
+  const r = reply(g, n - 1);
+  if (!r.move) { solved++; state = 'wait'; note = '正解です'; ShogiUI.play('win'); render(); later(next, 450); return; }
+  if (r.escapes || n < 1) { fail('その手では逃げられます'); return; }
+  ShogiUI.play('check'); state = 'wait'; note = '相手の番です…'; render();
+  later(() => { g.make(r.move); last = r.move; n--; state = 'play'; note = `あと${n}手で詰みます`; ShogiUI.play('move'); render(); }, 350);
+}
+const targets = () => sel === null || state !== 'play' ? [] : g.legal().filter(m => (m & 127) === sel);
+function tap(sq) {
+  if (state !== 'play') return;
+  const hit = targets().filter(m => (m >> 7 & 127) === sq);
+  if (hit.length && ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
+  pend = null;
+  if (hit.length === 2) { const p = g.board[sel]; ShogiUI.askPromotion(face(p), face(p + 8), up => play(hit.find(m => !!(m >> 14) === up))); }
+  else if (hit.length === 1) play(hit[0]);
+  else { sel = g.board[sq] > 0 && sel !== sq ? sq : null; render(); }
+}
+const showTime = () => { const s = Math.ceil(Math.max(0, left) / 1000); $('left').textContent = ShogiUI.clock(s * 1000); $('left').classList.toggle('low', running() && s <= 10); };
+function render() {
+  face = ShogiUI.draw({ g, view: 1, last, sel, pend, list: targets(), tip, names: ['あなたの持ち駒', '相手'], turn: state === 'play' ? 1 : 0, onSq: tap, onHand: f => { if (state === 'play') { sel = sel === f ? null : f; pend = null; render(); } } });
+  $('msg').textContent = pend !== null ? '同じマスをもう一度押すと指します' : note; $('msg').className = state === 'end' ? 'fin' : '';
+  $('count').textContent = solved; $('miss').textContent = `${miss}/${RUSH_MISS}`; $('info').textContent = kind ? kind.name : ''; showTime();
+  $('pass').disabled = state !== 'play'; $('quit').disabled = !running();
+  const s = stored();
+  [...$('kinds').children].forEach(b => { b.disabled = running(); });
+  $('best').replaceChildren(...RUSH.map(r => { const d = make('div'); d.append(make('span', '', r.name), make('b', '', s.best[r.id] ? s.best[r.id] + '問' : '—')); d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${r.name}の最高 ${s.best[r.id]}問`); return d; }));
+  $('last').replaceChildren(...s.last.slice(-5).reverse().map(x => { const d = new Date(x.t); return make('div', '', `${d.getMonth() + 1}/${d.getDate()}　${RUSH.find(r => r.id === x.k).name}　${x.n}問（まちがい${x.miss || 0}）`); }));
+}
+RUSH.forEach(r => { const b = make('button', 'go', r.name); b.append(make('small', '', r.text)); b.onclick = () => start(r); $('kinds').append(b); });
+$('pass').onclick = () => { if (state === 'play') { wrong.push(list[k - 1]); next(); } };
+$('quit').onclick = () => { if (running()) finish('ここまで。'); };
+// 画面を閉じていた間は、時間を進めない
+let beep = 0;
+setInterval(() => {
+  const now = Date.now(), d = Math.min(now - tick, 1000); tick = now;
+  if (!running() || document.hidden) return;
+  left -= d; const s = Math.ceil(left / 1000);
+  if (left <= 0) { finish('時間です。'); return; }
+  if (s !== beep && s <= 5) ShogiUI.play('tick'); beep = s; showTime();
+}, 200);
+ShogiUI.lookButton($('look'), () => render(), false);
+ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
+ShogiUI.soundButton($('sound'));
+render();
+</script>
+</body>
+</html>

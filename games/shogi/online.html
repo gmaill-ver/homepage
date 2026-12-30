@@ -66,6 +66,7 @@ let synced = false; // サーバーの内容を一度でも受け取ったか
 const WATCH = new URLSearchParams(location.search).get('watch') === '1';
 let flip = false, pend = null, okAt = 0; // 観戦の盤の向き / 2度押しで待っているマス / 最後にサーバーと話せた時刻
 let me = null, data = null, game = null, sel = null, busy = false;
+let turnAt = 0; // 今の番が始まった時刻(この端末で気づいた時。通信には使わない)
 let viewAt = null; // 前の局面を見ている時の手数(見るだけ。相手の画面は変わらない)
 // ひとこと: 決まった言葉だけを番号で送る。say = { uid, k: 番号, at: 時刻 }。前の版の画面は、知らない項目として読みとばす
 const WORDS = ['よろしくお願いします', 'いい手ですね', '少し考えます', 'ありがとうございました'];
@@ -102,7 +103,8 @@ async function change(fn) {
 // サーバーの内容を画面に反映する(同じ内容なら何もしない)
 let shown = '';
 function apply(d, old) {
-  if (!old && !synced) { synced = true; shown = ''; }
+  const first = !old && !synced;
+  if (first) { synced = true; shown = ''; }
   if (!old && !busy) try { localStorage.setItem(KEEP, JSON.stringify(d)); } catch (e) {}
   if (!old) showSay(d);
   const text = JSON.stringify([d.no, d.handicap, d.moves, d.sente && d.sente.uid, d.gote && d.gote.uid, d.resigned, d.undoBy, d.drawBy || 0, d.drawn || 0]);
@@ -111,6 +113,7 @@ function apply(d, old) {
   if (data && d.rev < data.rev) return;
   shown = text;
   const same = data && data.no === d.no, moved = same && d.moves.length > data.moves.length, ended = same && !!result();
+  if (first || !same || d.moves.length !== data.moves.length || (!(data.sente && data.gote) && d.sente && d.gote)) turnAt = first && d.rev > 0 && d.rev < Date.now() ? d.rev : Date.now(); // 開いた時は、最後に書きかわった時刻から
   data = d; game = new Game(d.handicap); d.moves.forEach(m => game.play(m)); sel = pend = viewAt = null;
   $('promo').hidden = true;
   render();
@@ -270,7 +273,7 @@ function render() {
     const el = $(id); el.replaceChildren();
     el.classList.toggle('turn', !res && !!data.sente && !!data.gote && game.side === side);
     const w = document.createElement('span'); w.className = 'who'; w.textContent = nameOf(side); el.appendChild(w);
-    if (el.classList.contains('turn')) { const b = document.createElement('em'); b.textContent = side === mine ? 'あなたの番' : '考え中'; w.appendChild(b); }
+    if (el.classList.contains('turn')) { const b = document.createElement('em'); b.dataset.word = side === mine ? 'あなたの番' : '考え中'; w.appendChild(b); showTurn(); }
     for (let t = 7; t >= 1; t--) {
       const n = g.hand[side > 0 ? 0 : 1][t];
       if (!n) continue;
@@ -312,6 +315,13 @@ function render() {
   // 別のタブを見ていても、自分の番だと分かるようにする
   document.title = data && synced && mine && game.side === mine && !res && data.sente && data.gote ? '● あなたの番 - 将棋' : '将棋（オンライン）';
 }
+// 考えている時間。1時間をこえたら(日をまたぐ対局など)出さない
+function showTurn() {
+  const b = document.querySelector('.stand em'); if (!b) return;
+  const ms = Date.now() - turnAt, text = b.dataset.word + (synced && turnAt && ms < 3600000 ? ' ' + ShogiUI.clock(ms) : '');
+  if (b.textContent !== text) b.textContent = text;
+}
+setInterval(() => { if (!document.hidden) showTurn(); }, 1000);
 function tap(sq) {
   if (!myTurn()) return;
   const cand = targets().filter(m => (m >> 7 & 127) === sq);

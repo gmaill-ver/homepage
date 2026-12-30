@@ -394,7 +394,7 @@ function evaluatePlus(g) {
   return v * g.side + 15 + (Math.min(a1 * a1, 900) - Math.min(a0 * a0, 900)) * g.side * .8;
 }
 
-function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0, plus = false, pv = false } = {}) {
+function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0, plus = false, pv = false, skip = null } = {}) {
   if (shallow && maxDepth > 1 && Math.random() < shallow) maxDepth--; // ときどき1手浅く読む(強さの段差をなめらかにする)
   if (random && Math.random() < random) {
     const all = g.legal();
@@ -406,7 +406,7 @@ function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0
   const again = () => seenAt.has(g.h1) && seen.has(g.key()), score_ = plus ? () => evaluatePlus(g) : () => evaluate(g);
   // 詰みを先にさがす(王手の連続だけを、決まった局面の数まで)
   const mateMemo = new Map();
-  if (plus) { const x = findMate(g, 9, 4000, mateMemo); if (x) return { move: x.move, depth: x.n, score: MATE - x.n, ...(pv ? { pv: matePath(g, x.n) } : {}) }; }
+  if (plus) { const x = findMate(g, 9, 4000, mateMemo); if (x && !(skip && skip.includes(x.move))) return { move: x.move, depth: x.n, score: MATE - x.n, ...(pv ? { pv: matePath(g, x.n) } : {}) }; }
   let nodes = 0, stop = false, limit = false;
   const timeUp = () => { if ((++nodes & 1023) === 0 && limit && Date.now() > deadline) stop = true; return stop; };
 
@@ -507,6 +507,7 @@ function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0
   }
 
   let moves = g.legal();
+  if (skip) moves = moves.filter(m => !skip.includes(m)); // 候補の手: もう出した手を除いて、その次をさがす
   if (!moves.length) return { move: 0, depth: 0, score: -MATE };
   let best = moves[0], score = 0, reached = 0;
   let scored = [];
@@ -589,19 +590,26 @@ function rate(g, deep = false) {
   const r = think(g, { ms: deep ? 400 : 80, maxDepth: deep ? 12 : 6, plus: true, pv: true });
   return { v: r.score * g.side, best: r.move, pv: r.pv };
 }
-const api = { matePath, mateMoves, canMate, findMate, STEP, SLIDE, rate, Game, think, evaluate, danger, evaluatePlus, levelParams, HANDICAPS };
+// 候補の手を、いい順に n 個。{ move, score(指す側から見た点), pv }
+function candidates(g, n = 3, ms = 400) {
+  const out = [];
+  while (out.length < n) { const r = think(g, { ms, plus: true, pv: true, skip: out.map(x => x.move) }); if (!r.move) break; out.push({ move: r.move, score: r.score, pv: r.pv }); }
+  return out.sort((a, b) => b.score - a.score); // 時間で区切って読むので、あとの手のほうが良く見えたら入れかえる
+}
+const api = { candidates, matePath, mateMoves, canMate, findMate, STEP, SLIDE, rate, Game, think, evaluate, danger, evaluatePlus, levelParams, HANDICAPS };
 if (typeof module !== 'undefined') module.exports = api;
 else root.Shogi = api;
 
 // Web Worker として動くとき: 指し手の列を受け取り、次の手を返す
 if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof module === 'undefined') {
   self.onmessage = e => {
-    const { id, moves, level, handicap, params, review, deep } = e.data, g = new Game(handicap); // params はヒント用(強さの設定とは別)
+    const { id, moves, level, handicap, params, review, deep, many } = e.data, g = new Game(handicap); // params はヒント用(強さの設定とは別)
     if (review) { // 振り返り: 開始の局面から1手ずつ形勢を返す
       for (let i = 0; i <= moves.length; i++) { if (i) g.play(moves[i - 1]); self.postMessage({ id, i, ...rate(g, deep) }); }
       return;
     }
     moves.forEach(m => g.play(m));
+    if (many) { self.postMessage({ id, side: g.side, list: g.result() ? [] : candidates(g, many) }); return; }
     if (!params && !handicap && level > 30 && moves.length < 12) { // 序盤は見本の手順から選ぶ
       try { if (!self.Joseki) importScripts('joseki.js'); const m = self.Joseki.bookMove(moves); if (m) { self.postMessage({ id, move: m, depth: 0, score: 0 }); return; } } catch (err) {}
     }

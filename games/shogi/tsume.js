@@ -115,6 +115,59 @@ const PROBLEMS = [
   [11, '9/7k1/6p2/6+NB1/6R2/9/9/9/9', 'P'],
   [11, 'k1B6/B8/1g7/2g6/9/9/9/9/9', '2S'],
   [11, '5n3/7k1/6p2/7B1/6R1+B/9/9/9/9', '2P'],
+  // ここから下はバッチ13で足した分
+  [1, '1p7/k8/9/+S1N6/9/9/9/9/9', 'L'],
+  [1, '9/6R2/7pk/9/7+P1/9/9/9/9', 'S'],
+  [1, '3k+p4/9/2+L1+B4/9/9/9/9/9/9', 'B'],
+  [1, '1l7/kB7/2+P6/9/9/9/9/9/9', 'B'],
+  [1, '5k3/3g3+L1/4+S4/9/9/9/9/9/9', 'S'],
+  [1, '9/1pB6/k8/1l7/9/9/9/9/9', 'L'],
+  [1, '4k4/9/6N2/5B3/3+R5/9/9/9/9', '-'],
+  [1, '9/5G1k1/6p1P/8B/9/9/9/9/9', 'G'],
+  [1, '4p4/2Sk5/2P2+S3/9/9/9/9/9/9', 'R'],
+  [1, '9/7gp/8k/9/7G1/7N1/9/9/9', '-'],
+  [1, '6gkn/9/6RS1/9/9/9/9/9/9', 'N'],
+  [1, 'gk+p6/g8/1+N7/9/9/9/9/9/9', 'N'],
+  [3, '1k7/9/2+L6/9/9/9/9/9/9', 'SN'],
+  [3, '4k4/9/5S3/9/9/9/9/9/9', '2R'],
+  [3, '7k1/7p1/7S1/9/9/9/9/9/9', 'SL'],
+  [3, '9/5k3/9/4+S2S1/9/9/9/9/9', 'GS'],
+  [3, '9/6k2/9/5GB2/9/9/9/9/9', '2S'],
+  [3, '+PR7/2k6/2lp5/9/9/9/9/9/9', 'BG'],
+  [3, '1k+p6/R8/R8/9/9/9/9/9/9', 'S'],
+  [3, '5k3/3+Rg4/3R2G2/9/9/9/9/9/9', '-'],
+  [5, '5k3/9/9/5G3/9/9/9/9/9', 'R2G'],
+  [5, '9/3k5/9/5+R3/9/9/9/9/9', 'R2G'],
+  [5, '8k/7n1/6R2/9/9/9/9/9/9', '2SP'],
+  [5, '5Bl2/7k1/9/9/9/9/9/9/9', 'R2L'],
+  [5, 'k8/p8/1+p+S6/9/9/9/9/9/9', '2GS'],
+  [5, '7p1/7k1/8s/7S1/9/9/9/9/9', 'RSL'],
+  [5, '9/p1k6/4B4/P8/3L5/9/9/9/9', 'RL'],
+  [5, 's1l6/k1n6/9/1+B7/9/9/9/9/9', '2RG'],
+  [5, '7p1/5S1kn/9/8+B/9/9/9/9/9', 'GS'],
+  [5, '8+R/5S3/7k1/9/7s1/8S/9/9/9', '2G'],
+  [7, 'k8/2S6/9/9/9/9/9/9/9', 'BSL'],
+  [7, '7k1/5S3/5+S3/9/9/9/9/9/9', 'RBL'],
+  [7, '9/5g1k1/9/7G1/9/9/9/9/9', '2RG'],
+  [7, '7k1/9/8s/7S1/9/9/9/9/9', '2RGS'],
+  [7, '6+L2/7k1/9/5+L2p/9/9/9/9/9', 'GSLP'],
+  [7, '5k3/7S1/6R2/7+R1/9/9/9/9/9', '2S'],
+  [7, '3+R5/1k7/9/3G5/1p7/9/9/9/9', 'BNLP'],
+  [7, '3+P5/4k4/9/5PR2/9/9/9/9/9', 'RS'],
+  [9, '9/9/5p1k1/9/6+N1+p/9/9/9/9', 'RGSN'],
+  [9, '9/7k1/5GL2/7+N1/9/9/9/9/9', 'B'],
+  [9, '9/6+Spk/9/8+B/9/9/9/9/9', 'BN'],
+  [9, '9/2+P6/1k7/9/2g6/3+L5/S8/9/9', 'RNL'],
+];
+// お正月の問題: 盤の形が左右対称(かがみもち)。ほかの問題とは別に数える
+const FEST = [
+  [3, '3sks3/9/4S4/9/9/9/9/9/9', 'SL'],
+  [3, '2n1s1n2/4k4/2R3R2/9/9/9/9/9/9', 'BG'],
+  [5, '9/9/4k4/1S5S1/4G4/9/9/9/9', 'G2S'],
+  [5, '9/9/9/2P1k1P2/9/4+P4/9/9/9', 'RG'],
+  [5, '9/9/1BS3SB1/4k4/9/3P1P3/9/9/9', 'R'],
+  [5, '9/9/4k4/9/2+R1G1+R2/9/9/9/9', '2LP'],
+  [7, '9/4k4/9/9/3S1S3/9/9/9/9', '2G2S'],
 ];
 const LETTER = { P: 1, L: 2, N: 3, S: 4, G: 5, B: 6, R: 7, K: 8 }, TOTAL = [0, 18, 4, 4, 4, 4, 2, 2];
 
@@ -164,6 +217,29 @@ function solution(p) {
   }
   return out;
 }
+// 左右を入れかえた問題。詰み方は同じで、見た目が変わる
+const mirror = ([n, sfen, ...rest]) => [n, sfen.split('/').map(r => r.match(/\+?./g).reverse().join('')).join('/'), ...rest];
+/* ---- 3分チャレンジ ---- */
+const RUSH = [{ id: 'easy', name: 'やさしい', text: '1手詰め', kinds: [1] }, { id: 'mid', name: 'ふつう', text: '1手詰めと3手詰め', kinds: [1, 3] }, { id: 'hard', name: 'むずかしい', text: '3手詰めと5手詰め', kinds: [3, 5] }];
+const RUSH_MS = 180000, RUSH_MISS = 3;
+// 出す順。同じ問題が続かないように全部を1回ずつ並べ、半分くらいは左右を入れかえる
+function rushOrder(kinds, rnd = Math.random) {
+  const a = PROBLEMS.filter(p => kinds.includes(p[0])).map(p => rnd() < .5 ? mirror(p) : p);
+  for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// 保存: { best: { easy: 数 }, last: [{ t, k, n, miss }] }
+function readRush(text) {
+  let s = null; try { s = JSON.parse(text); } catch (e) {}
+  const best = {}; for (const r of RUSH) { const n = s && s.best && s.best[r.id]; best[r.id] = Number.isInteger(n) && n > 0 ? n : 0; }
+  return { best, last: (s && Array.isArray(s.last) ? s.last : []).filter(x => x && x.t > 0 && x.n >= 0 && RUSH.some(r => r.id === x.k)).slice(-20) };
+}
+/* ---- お正月の詰将棋(1月1日から1日1問ずつ開く。15日まで) ---- */
+function festival(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  if (m === 12 && d >= 25) return { year: y + 1, open: 0 }; // 予告だけ
+  return m === 1 && d <= 15 ? { year: y, open: Math.min(d, FEST.length) } : null;
+}
 /* ---- 今日の1問(3手詰めと5手詰めから。同じ日なら家族みんな同じ問題) ---- */
 const dayNo = day => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 864e5); }; // day は 2026-12-30 の形
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -187,6 +263,6 @@ function readTsume(text) {
   const list = a => Array.isArray(a) ? a.filter(x => typeof x === 'string') : [], i = s ? PROBLEMS.findIndex(p => p[1] === s.cur) : 0;
   return { solved: list(s && s.solved), days: list(s && s.days).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)), cur: Math.max(0, i) };
 }
-const api = { daily, today, streak, readTsume, PROBLEMS, load, mates, reply, solution, givesCheck };
+const api = { mirror, RUSH, RUSH_MS, RUSH_MISS, rushOrder, readRush, FEST, festival, daily, today, streak, readTsume, PROBLEMS, load, mates, reply, solution, givesCheck };
 if (isNode) module.exports = api; else root.Tsume = api;
 })(this);

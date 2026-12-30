@@ -17,7 +17,8 @@
 <div class="row"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
 <div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="record">戦績とバッジ</button></div>
 <div class="row"><a class="btn" href="learn.html">はじめての練習</a><a class="btn" href="note.html" id="notes">復習ノート</a><a class="btn" href="duo.html">2人で・観戦</a></div>
-<div class="row"><a class="btn" href="tsume.html">詰将棋</a><a class="btn" href="joseki.html">戦法と手筋</a><a class="btn" href="kifu.html">棋譜の再生</a></div>
+<div class="row"><a class="btn" href="tsume.html" id="tsume">詰将棋</a><a class="btn" href="rush.html">3分チャレンジ</a></div>
+<div class="row"><a class="btn" href="joseki.html">戦法と手筋</a><a class="btn" href="kifu.html">棋譜の再生</a></div>
 <div class="row"><button id="tap2" class="wide"></button><button id="sound"></button></div>
 <div class="row"><button id="castles">囲い図鑑</button><button id="look">盤と補助</button></div>
 <div id="kifu" hidden>
@@ -297,7 +298,7 @@ setInterval(() => {
     turn += d;
     const r = ShogiUI.remain(limit(), used, turn), sec = Math.ceil(r.left / 1000);
     if (r.out) { timeUp(); return; }
-    if (sec !== beep && (sec <= 5 || sec === 10)) ShogiUI.play('tick'); // 残り10秒と、5秒からは1秒ごとに鳴らす
+    if (sec !== beep && (sec <= 5 || sec === 10)) { ShogiUI.play('tick'); if (sec <= 5 || limit().main || limit().byo > 10000) ShogiUI.speak(sec === 10 ? '残り10秒' : String(sec)); } // 残り10秒と、5秒からは1秒ごとに鳴らす。読み上げがオンなら声でも
     beep = sec;
   }
   showTime();
@@ -394,7 +395,8 @@ $('start').onclick = () => {
   $('setup').hidden = true; begin();
 };
 restore();
-{ const n = ShogiUI.loadNotes().filter(x => x.ok < ShogiUI.DONE).length; if (n) $('notes').textContent = `復習ノート ${n}`; }
+{ const f = Tsume.festival(Tsume.today()); if (f && f.open) $('tsume').textContent = '詰将棋（お正月）'; }
+{ const n = ShogiUI.dueNotes(ShogiUI.loadNotes(), Date.now()).length; if (n) { $('notes').textContent = `復習ノート ${n}`; $('notes').setAttribute('aria-label', `復習ノート。今日の復習が${n}問`); } }
 if (location.search === '?go=1') history.replaceState(null, '', './'); // 練習のあとの、はじめての対局
 else if (!moves.length) openSetup();
 </script>

@@ -11,13 +11,15 @@
 <nav><a href="./">← 将棋</a><h1>詰将棋</h1><span id="info"></span></nav>
 <div class="row tabs"><button id="t1" aria-label="1手詰め">1手</button><button id="t3" aria-label="3手詰め">3手</button><button id="t5" aria-label="5手詰め">5手</button><button id="t7" aria-label="7手詰め">7手</button><button id="t9" aria-label="9手詰め">9手</button><button id="t11" aria-label="11手詰め">11手</button><button id="tday" aria-label="今日の1問">今日</button></div>
 <div id="daily"></div>
+<div class="panel" id="fest" hidden><b id="ftitle"></b><p class="note" id="ftext"></p><div id="fnums"></div></div>
 <div class="bwrap" style="margin-top:6px"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
 <div class="stand turn" id="st-bot"></div>
 <div id="msg" role="status"></div>
 <div class="row"><button class="go" id="next">次の問題</button><button id="retry">やり直す</button><button id="hint">ヒント</button><button id="answer">答え</button></div>
 <div id="nums"></div>
-<div class="row"><button id="guide">駒の動き</button><button id="tap2" class="wide"></button></div>
-<div class="row"><button id="record">記録とバッジ</button><button id="look">盤と駒</button><button id="sound"></button></div>
+<div class="row"><a class="btn" href="rush.html">3分チャレンジ</a><button id="record">記録とバッジ</button></div>
+<div class="row"><button id="tap2" class="wide"></button><button id="sound"></button></div>
+<div class="row"><button id="guide">駒の動き</button><button id="look">盤と駒</button></div>
 <p class="note" style="width:min(100%,520px)">王手をつづけて、相手の玉を詰ませます。盤に無い残りの駒は全部相手が持っていて、打って守ることもあります。</p>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 
@@ -28,17 +30,19 @@
 <script src="badge.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const { PROBLEMS, load, mates, reply, solution, givesCheck, daily, today, streak, readTsume } = Tsume;
+const { PROBLEMS, load, mates, reply, solution, givesCheck, daily, today, streak, readTsume, FEST, festival } = Tsume;
 const KEY = 'shogi-tsume', KINDS = [1, 3, 5, 7, 9, 11];
 // 保存は「解けた問題の盤の文字」。問題を足したり並べ替えたりしても、ずれない
 let solved, days, cur; // days: 今日の1問を解いた日
 { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} ({ solved, days, cur } = readTsume(t)); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ solved, days: days.slice(-400), cur: PROBLEMS[cur][1] })); } catch (e) {} };
 let tip = null; // ヒントで光らせるマス
+let fest = -1; // お正月の問題を開いている時の番号(ふだんは -1)
+const prob = () => fest < 0 ? PROBLEMS[cur] : FEST[fest], festKey = i => `${festival(today()) ? festival(today()).year : ''}:${i + 1}`;
 let g, left, sel, pend, last, state, note, job = 0; // left: 残りの手数 / state: play=考え中 wait=相手の番 ok=正解 ng=失敗 show=答え
 
-function open(i) {
-  job++; tip = null; cur = i; g = load(PROBLEMS[i]); left = PROBLEMS[i][0];
+function open(i, f = -1) {
+  job++; tip = null; cur = i; fest = f; g = load(prob()); left = prob()[0];
   sel = pend = last = null; state = 'play'; note = `${left}手で詰ませてください`;
   $('promo').hidden = true; save(); render();
 }
@@ -51,6 +55,7 @@ function play(m) {
   const r = reply(g, left - 1);
   if (!r.move) {
     state = 'ok'; note = '正解です。詰みました';
+    if (fest >= 0) { ShogiBadge.note({ fest: festKey(fest) }); note = fest === FEST.length - 1 ? '正解です。今年もよろしくお願いします' : '正解です。お正月の1問が解けました'; ShogiUI.play('win'); ShogiUI.flash('詰み'); render(); return; }
     if (!solved.includes(PROBLEMS[cur][1])) solved.push(PROBLEMS[cur][1]);
     if (cur === daily(today()) && !days.includes(today())) { days.push(today()); note = `正解です。今日の1問 ${streak(days, today())}日つづけて`; }
     save(); ShogiBadge.note(!ShogiBadge.load().tried.includes(PROBLEMS[cur][1]) ? { clean: PROBLEMS[cur][1] } : {}); ShogiUI.play('win'); ShogiUI.flash('詰み'); render(); return;
@@ -65,7 +70,7 @@ function play(m) {
   }, 700);
 }
 // まちがい・ヒント・答えのあとは「一発正解」に数えない。すでに解けた問題はそのまま
-function missed() { ShogiBadge.miss(PROBLEMS[cur][1]); }
+function missed() { if (fest < 0) ShogiBadge.miss(PROBLEMS[cur][1]); }
 // 次に動かす駒だけを光らせる。もう一度押すと行き先も
 function showHint() {
   if (state !== 'play') return;
@@ -78,8 +83,8 @@ function showHint() {
   render();
 }
 function showAnswer() {
-  missed(); open(cur); state = 'show';
-  const moves = solution(PROBLEMS[cur]), names = ShogiUI.kifu(moves, 0, load(PROBLEMS[cur])).map(k => k.text);
+  missed(); open(cur, fest); state = 'show';
+  const moves = solution(prob()), names = ShogiUI.kifu(moves, 0, load(prob())).map(k => k.text);
   note = '答え：' + names.join(' '); render();
   moves.forEach((m, i) => later(() => { move(m); ShogiUI.play('move'); render(); }, 900 * (i + 1)));
 }
@@ -123,17 +128,24 @@ function render() {
   $('info').textContent = `解けた ${same.filter(done).length}/${same.length}`;
   ShogiUI.label($('board'), g, 1);
   $('hint').disabled = state !== 'play';
-  for (const n of KINDS) $('t' + n).setAttribute('aria-pressed', kind === n);
+  for (const n of KINDS) $('t' + n).setAttribute('aria-pressed', fest < 0 && kind === n);
   const day = today(), pick = daily(day), run = streak(days, day);
-  $('tday').setAttribute('aria-pressed', cur === pick);
+  $('tday').setAttribute('aria-pressed', fest < 0 && cur === pick); renderFest();
   $('daily').textContent = `今日の1問（${PROBLEMS[pick][0]}手詰め）：${days.includes(day) ? '解けました ○' : 'まだです'}` + (run ? `　${run}日つづけて` : '');
   $('nums').replaceChildren(...same.map((i, k) => {
     const b = document.createElement('button');
-    b.textContent = (k + 1) + (done(i) ? ' ○' : ''); b.className = (done(i) ? 'ok' : '') + (i === cur ? ' now' : '') + (i === pick ? ' day' : '');
+    b.textContent = (k + 1) + (done(i) ? ' ○' : ''); b.className = (done(i) ? 'ok' : '') + (fest < 0 && i === cur ? ' now' : '') + (i === pick ? ' day' : '');
     b.setAttribute('aria-label', `${k + 1}問目${done(i) ? '（解けた）' : ''}`);
     b.onclick = () => open(i);
     return b;
   }));
+}
+// お正月の問題の欄。1月1日から1日1問ずつ開く
+function renderFest() {
+  const f = festival(today()), log = ShogiBadge.load().fest; $('fest').hidden = !f; if (!f) return;
+  $('ftitle').textContent = `${f.year}年 お正月の詰将棋`;
+  $('ftext').textContent = f.open ? `かがみもちのように、盤の形が左右対称の問題です。1月${FEST.length}日まで1日に1問ずつふえ、15日まで解けます。` : '1月1日から、毎日1問ずつ開きます。盤の形が左右対称の、お正月だけの問題です。';
+  $('fnums').replaceChildren(...FEST.map((p, i) => { const b = ShogiUI.make('button', i === fest ? 'now' : '', `${i + 1}日`), done = log.includes(festKey(i)); b.append(ShogiUI.make('small', '', i >= f.open ? 'まだ' : done ? '○' : `${p[0]}手`)); if (done) b.classList.add('ok'); b.setAttribute('aria-label', `1月${i + 1}日の問題${i >= f.open ? '（まだ開きません）' : done ? '（解けた）' : ''}`); b.disabled = i >= f.open; b.onclick = () => open(cur, i); return b; }));
 }
 function tap(sq) {
   if (state !== 'play') return;
@@ -148,10 +160,10 @@ function tap(sq) {
 }
 // 次の問題: 手数の短い順に、同じ手数の中を順番に進む
 const ORDER = PROBLEMS.map((p, i) => i).sort((a, b) => PROBLEMS[a][0] - PROBLEMS[b][0] || a - b);
-$('next').onclick = () => open(ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length]);
+$('next').onclick = () => open(fest >= 0 ? cur : ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length]);
 $('hint').onclick = showHint;
 $('record').onclick = () => ShogiUI.sheet('記録とバッジ', ShogiUI.make('p', 'note', `詰将棋は${PROBLEMS.length}問のうち${PROBLEMS.filter(p => solved.includes(p[1])).length}問、解けました。`), ...ShogiBadge.panel());
-$('retry').onclick = () => open(cur);
+$('retry').onclick = () => open(cur, fest);
 $('answer').onclick = showAnswer;
 $('tday').onclick = () => open(daily(today()));
 for (const n of KINDS) $('t' + n).onclick = () => { // まだ解いていない最初の問題へ

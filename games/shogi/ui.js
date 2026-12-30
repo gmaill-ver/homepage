@@ -277,11 +277,38 @@ function addNotes(list, { gid, moves, marks, handicap, me, t }) {
 const markNote = (list, id, right, t) => list.map(x => x.id === id ? { ...x, ok: right ? x.ok + 1 : 0, at: t } : x);
 // 次に出す問題: 覚えていないもののうち、しばらく解いていないものから
 const nextNote = (list, not = '') => { const a = list.filter(x => x.ok < DONE), b = a.filter(x => x.id !== not); return (b.length ? b : a).sort((x, y) => x.at - y.at || y.t - x.t)[0] || null; };
+// 復習の間隔: 正解するたびに、次に出す日をのばす。日付が変われば出せる(時刻は見ない)
+const GAPS = [0, 1, 3, 14, 30]; // 続けて正解した回数 → 次まで何日あけるか。5回つづけて正解したら、もう出さない
+const dayOf = t => { const d = new Date(t); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+// あと何日で復習の日か。0=今日できる / Infinity=もう出さない
+const wait = (x, now) => !x.at || !x.ok ? 0 : x.ok >= GAPS.length ? Infinity : Math.max(0, dayOf(x.at) + GAPS[x.ok] - dayOf(now));
+const dueNotes = (list, now) => list.filter(x => wait(x, now) === 0);
+// 次に出す問題: 今日の分のうち、覚えていないもの・しばらく解いていないものから
+const nextDue = (list, now, not = '') => { const a = dueNotes(list, now), b = a.filter(x => x.id !== not); return (b.length ? b : a).sort((x, y) => (x.ok >= DONE) - (y.ok >= DONE) || x.at - y.at || y.t - x.t)[0] || null; };
+// 悪手の種類。印の付いた手の説明(reason の文)から分ける。[番号, 名前, 言葉, 練習のすすめ, 行き先]
+const HABITS = [
+  ['mate', '詰みの見のがし', /からの詰みがありました/, '詰将棋で、詰みの形にたくさんふれるのがおすすめです。', 'tsume.html', '詰将棋へ'],
+  ['mated', '自分の玉の詰み', /詰まされそう|詰んでしまい/, '「戦法と手筋」の終盤の受けを見ておくと、あぶない形に気づけます。', 'joseki.html', '戦法と手筋へ'],
+  ['fork', '両取り', /取りになります|同時にねらわれ/, '「戦法と手筋」の中盤の手筋で、両取りの形を覚えるのがおすすめです。', 'joseki.html', '戦法と手筋へ'],
+  ['hang', '駒を損する手', /取られてしまいます|先に動かすところ/, '指す前に「その駒は取られないか」を見ましょう。対局の「盤と補助」で、危ない駒に印を付けられます。', './', '対局へ'],
+  ['promo', '飛車や角の成りこみ', /成りこまれます/, '相手の飛車と角の通り道を、ときどき見ましょう。', 'joseki.html', '戦法と手筋へ'],
+  ['miss', '駒を取る手の見のがし', /取る手がありました|作る手がありました/, '相手が指したら、まず「取れる駒はないか」を見ましょう。', './', '対局へ'],
+  ['other', '形勢をそこねた手', /./, 'おすすめの手を、盤で1手ずつ見てみましょう。', 'kifu.html', '棋譜の再生へ']
+];
+const habitOf = why => (HABITS.find(h => h[2].test(why || '')) || HABITS[HABITS.length - 1])[0];
+// 1局の、自分の悪手の種類と数 { hang: 2, ... }
+const countHabits = (marks, me) => { const k = {}; for (const m of marks) if (m && m.side === me) { const h = habitOf(m.why); k[h] = (k[h] || 0) + 1; } return k; };
+// 最近10局とその前の10局で、1局あたり何回あったか(多い順)。種類を数え始める前の対局は入れない
+function habits(scores) {
+  const a = scores.filter(x => x.k && typeof x.k === 'object'), near = a.slice(-10), old = a.slice(-20, -10);
+  const mean = (l, id) => l.length ? l.reduce((s, x) => s + (x.k[id] > 0 ? x.k[id] : 0), 0) / l.length : null;
+  return { n: near.length, rows: HABITS.map(([id, name, , tip, href, go]) => ({ id, name, tip, href, go, now: mean(near, id), old: mean(old, id) })).filter(x => x.now || x.old).sort((x, y) => y.now - x.now) };
+}
 // 振り返りの点を1局ずつ残す。同じ対局を調べ直した時は置きかえる
 const PMAX = 100;
-function addScore(list, id, t, d) {
+function addScore(list, id, t, d, k) { // k: 悪手の種類と数
   const p = ['序盤', '中盤', '終盤'].map(n => { const x = d.phases.find(y => y.name === n); return x ? x.score : null; });
-  return p.every(x => x === null) ? list : [...list.filter(x => x.id !== id), { id, t, p }].sort((a, b) => a.t - b.t).slice(-PMAX);
+  return p.every(x => x === null) ? list : [...list.filter(x => x.id !== id), { id, t, p, ...(k ? { k } : {}) }].sort((a, b) => a.t - b.t).slice(-PMAX);
 }
 function readScores(text) {
   let a = null;
@@ -356,7 +383,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -495,15 +522,16 @@ const LKEY = 'shogi-look';
 const CHOICES = {
   board: ['盤の色', [['wood', '木（標準）'], ['cream', 'クリーム'], ['sky', '空色'], ['sakura', 'さくら色']]],
   piece: ['駒の見た目', [['plain', 'ふつう'], ['bold', 'はっきりした太字'], ['move', '動ける向きの印つき'], ['big', '大きい文字']]],
+  text: ['文字の大きさ', [['mid', 'ふつう'], ['large', '大きい']]],
   vol: ['音の大きさ', [['low', '小さい'], ['mid', 'ふつう'], ['high', '大きい']]]
 };
-const opt = { board: 'wood', piece: 'plain', vol: 'mid', danger: false, take: false, voice: false };
+const opt = { board: 'wood', piece: 'plain', text: 'mid', vol: 'mid', danger: false, take: false, voice: false };
 try {
   const o = JSON.parse(localStorage.getItem(LKEY)) || {};
   for (const k in CHOICES) if (CHOICES[k][1].some(c => c[0] === o[k])) opt[k] = o[k];
   opt.danger = o.danger === true; opt.take = o.take === true; opt.voice = o.voice === true;
 } catch (e) {}
-const wear = () => { document.documentElement.dataset.board = opt.board; document.documentElement.dataset.piece = opt.piece; };
+const wear = () => { document.documentElement.dataset.board = opt.board; document.documentElement.dataset.piece = opt.piece; document.documentElement.dataset.text = opt.text; };
 wear();
 // 「動ける向きの印つき」の時だけ、駒のふちに印を足す(丸=1マス、棒=どこまでも)
 function dress(el, t) {
@@ -558,8 +586,22 @@ const loadNotes = () => readNotes(read(NKEY)), saveNotes = a => write(NKEY, a), 
 // 振り返りが終わった時: 自分の悪手を復習ノートへ、時期ごとの点を記録へ。足した問題の数を返す
 function learnFrom({ gid, moves, rates, marks, handicap, me }) {
   const old = loadNotes(), t = Date.now(), all = addNotes(old, { gid, moves, marks, handicap, me, t }), n = all.filter(x => !old.some(y => y.id === x.id)).length;
-  saveNotes(all); write(PKEY, addScore(loadScores(), gid, (loadRecord().find(x => x.id === gid) || { t }).t, digest(moves, rates, marks, handicap, me)));
+  saveNotes(all); write(PKEY, addScore(loadScores(), gid, (loadRecord().find(x => x.id === gid) || { t }).t, digest(moves, rates, marks, handicap, me), countHabits(marks, me)));
   return n;
+}
+// 悪手の種類の表(戦績と復習ノートで使う)
+function habitPanel() {
+  const h = habits(loadScores()), top = h.rows[0];
+  if (!h.n || !top) return [];
+  const box = make('div', 'habits'), max = Math.max(...h.rows.map(x => Math.max(x.now || 0, x.old || 0)));
+  h.rows.forEach(x => {
+    const row = make('div'), bar = make('i'), was = x.old === null ? '' : x.now < x.old - .05 ? '（へりました）' : x.now > x.old + .05 ? '（ふえました）' : '（同じくらい）';
+    bar.style.width = Math.max(2, (x.now || 0) / max * 100) + '%'; bar.setAttribute('aria-hidden', 'true');
+    row.append(make('span', '', x.name), make('b', '', `1局に${(x.now || 0).toFixed(1)}回${was}`), bar); box.append(row);
+  });
+  const out = [make('b', 'sub', `悪手の種類（最近${h.n}局）`), box];
+  if (top.now) { const a = make('a', 'btn tip', top.go); a.href = top.href; out.push(make('p', 'aim', `いちばん多いのは「${top.name}」です。${top.tip}`), a); }
+  return out;
 }
 const loadRecord = () => { let t = null; try { t = localStorage.getItem(RKEY); } catch (e) {} return readRecord(t); };
 function addRecord(x) { try { localStorage.setItem(RKEY, JSON.stringify(putRecord(loadRecord(), x))); } catch (e) {} }
@@ -581,6 +623,7 @@ function showRecord(extra = []) {
     line('th', ['振り返りの点', `最近${g.n}局`, 'その前']); g.rows.forEach(x => line('td', [x.name, x.now === null ? '—' : x.now + '点', x.old === null ? '—' : x.old + '点'])); more.push(t);
     if (g.weak) more.push(make('p', 'note', `いまは${g.weak}の点が低めです。` + { 序盤: '「戦法と手筋」の囲いと戦法を、自分で指してみるのがおすすめです。', 中盤: '「戦法と手筋」の中盤の手筋と、「復習ノート」がおすすめです。', 終盤: '「詰将棋」と、終盤の手筋がおすすめです。' }[g.weak]));
   }
+  more.push(...habitPanel());
   const recent = make('div', 'recent');
   list.slice(-10).reverse().forEach(x => recent.append(make('div', '', `${day(x.t)}　${x.r > 0 ? '勝ち' : x.r < 0 ? '負け' : '引き分け'}　強さ${x.lv}・${HANDICAPS[x.h].name}　${x.n}手（${x.why}）${x.st ? '　' + x.st : ''}${x.ca ? '・' + x.ca : ''}`)));
   sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), ...ways, table('駒落ち', s.rows), table('相手の強さ', s.levels), ...(s.styles.length ? [table('自分の戦い方', s.styles)] : []), ...more,
@@ -732,5 +775,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

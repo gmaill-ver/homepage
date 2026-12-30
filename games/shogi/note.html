@@ -9,6 +9,7 @@
 </head>
 <body>
 <nav><a href="./">← 将棋</a><h1>復習ノート</h1><span id="info"></span></nav>
+<div id="plan" role="status"></div>
 <div id="tell" role="status"></div>
 <div class="stand" id="st-top"></div>
 <div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
@@ -16,7 +17,8 @@
 <div id="msg" role="status"></div>
 <div class="row"><button id="hint">ヒント</button><button id="answer">答え</button><button id="retry">やり直す</button><button class="go" id="next">次の問題</button></div>
 <div class="row"><button id="pv" hidden>そのあとの読みを盤で見る</button><button id="drop">この問題を消す</button></div>
-<div class="panel"><b>問題の一覧</b><div id="list" class="cards"></div><p class="note">対局を「振り返る」と、形勢を大きく落とした自分の手が、1局につき3つまでここに入ります。3回つづけて正解すると「覚えた」になります。コンピュータが短く読んだ目安なので、ほかにもいい手があるかもしれません。この端末の中だけに保存しています。</p></div>
+<div class="panel" id="trend" hidden></div>
+<div class="panel"><b>問題の一覧</b><div class="row"><select id="kind" aria-label="一覧に出す問題の種類"></select></div><div id="list" class="cards"></div><p class="note">対局を「振り返る」と、形勢を大きく落とした自分の手が、1局につき3つまでここに入ります。正解すると、次は1日後、3日後、14日後、30日後と、間をあけてもう一度出ます。3回つづけて正解で「覚えた」、5回で卒業です。コンピュータが短く読んだ目安なので、ほかにもいい手があるかもしれません。この端末の中だけに保存しています。</p></div>
 <div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 
@@ -29,12 +31,15 @@
 const $ = id => document.getElementById(id);
 const { Game, HANDICAPS } = Shogi;
 let x = null, g, sel, pend, last, tip, state, note, clean, job = 0, worker = null; // x: 見ている問題 / state: play=考え中 wait=調べ中 ok=正解 ng=ちがう show=答え / clean: ヒントも答えも見ていない
+let only = ''; // 一覧で選んでいる種類
+const pick = not => { const l = ShogiUI.loadNotes(), a = only ? l.filter(y => ShogiUI.habitOf(y.why) === only) : l; return ShogiUI.nextDue(a, Date.now(), not); };
+const when = y => { const d = ShogiUI.wait(y, Date.now()); return d === 0 ? '今日の復習' : d === Infinity ? '卒業' : d === 1 ? 'つぎは明日' : `つぎは${d}日後`; };
 const base = () => { const h = new Game(x.h); x.moves.forEach(m => h.play(m)); return h; };
 const nameOf = m => ShogiUI.moveName(base(), m, x.moves.length ? x.moves[x.moves.length - 1] >> 7 & 127 : -1);
 function open(q) {
   job++; stop(); x = q; sel = pend = tip = null; state = 'play'; note = ''; clean = true; $('promo').hidden = true; $('flash').classList.remove('go');
   // 保存がこわれていて指せない局面なら、その問題は消す
-  if (x && (ShogiUI.legalMoves(x.moves, x.h).length !== x.moves.length || !base().legal().includes(x.best))) { ShogiUI.saveNotes(ShogiUI.loadNotes().filter(y => y.id !== x.id)); return open(ShogiUI.nextNote(ShogiUI.loadNotes())); }
+  if (x && (ShogiUI.legalMoves(x.moves, x.h).length !== x.moves.length || !base().legal().includes(x.best))) { ShogiUI.saveNotes(ShogiUI.loadNotes().filter(y => y.id !== x.id)); return open(pick()); }
   g = x ? base() : new Game(); last = x && x.moves.length ? x.moves[x.moves.length - 1] : null; render();
 }
 function stop() { if (worker) worker.terminate(); worker = null; }
@@ -43,24 +48,30 @@ let face = null;
 function render() {
   const list = ShogiUI.loadNotes(), view = x ? x.me : 1, done = list.filter(y => y.ok >= ShogiUI.DONE).length;
   face = ShogiUI.draw({ g, view, last, sel, pend, list: targets(), tip, handicap: x ? x.h : 0, names: view > 0 ? ['あなた', '相手'] : ['相手', 'あなた'], turn: x && state === 'play' ? g.side : 0, onSq: tap, onHand: f => { if (x && state === 'play') { sel = sel === f ? null : f; pend = tip = null; render(); } } });
+  const due = ShogiUI.dueNotes(list, Date.now()).length, soon = Math.min(...list.map(y => ShogiUI.wait(y, Date.now())).filter(d => d > 0));
+  $('plan').hidden = !list.length; $('plan').textContent = due ? `今日の復習：あと${due}問` : '今日の復習は終わりました。' + (soon < Infinity ? `つぎは${soon === 1 ? '明日' : soon + '日後'}です` : '');
   $('info').textContent = `覚えた ${done}/${list.length}`;
-  $('tell').textContent = !x ? (list.length ? '全部覚えました。一覧から選ぶと、もう一度解けます。' : 'まだ問題がありません。コンピュータとの対局が終わったら「この対局を振り返る」を押すと、直したい手がここに入ります。')
+  $('tell').textContent = !x ? (list.length ? '一覧から選ぶと、いつでも解けます。' : 'まだ問題がありません。コンピュータとの対局が終わったら「この対局を振り返る」を押すと、直したい手がここに入ります。')
     : state === 'ok' || state === 'show' ? `おすすめは ${nameOf(x.best)}。対局では ${nameOf(x.bad)} と指しました。${x.why ? x.why + '。' : ''}` : `${x.moves.length + 1}手目、あなたの番です。対局では、ここで形勢を大きく落としました。もっといい手をさがしましょう。`;
   $('msg').className = state === 'ok' ? 'fin' : state === 'ng' ? 'warn' : '';
   $('msg').textContent = !x ? '' : pend !== null ? '同じマスをもう一度押すと指します' : note || 'どう指しますか？';
   $('hint').disabled = $('answer').disabled = !x || state !== 'play' && state !== 'ng'; $('retry').disabled = !x || state === 'play' || state === 'wait'; $('drop').disabled = !x;
   $('next').disabled = !list.length; $('pv').hidden = !(x && x.pv.length > 1 && (state === 'ok' || state === 'show'));
-  $('list').replaceChildren(...(list.length ? list.map(y => {
+  const shown = only ? list.filter(y => ShogiUI.habitOf(y.why) === only) : list;
+  $('list').replaceChildren(...(shown.length ? shown.map(y => {
     const d = new Date(y.t), b = ShogiUI.make('button', x && y.id === x.id ? 'now' : '', `${d.getMonth() + 1}/${d.getDate()} の対局　${y.moves.length + 1}手目`);
-    b.append(ShogiUI.make('small', '', `${HANDICAPS[y.h].name}・` + (y.ok >= ShogiUI.DONE ? '覚えた ○' : `正解 ${y.ok}/${ShogiUI.DONE}`)));
+    b.append(ShogiUI.make('small', '', `${HANDICAPS[y.h].name}・` + (y.ok >= ShogiUI.DONE ? '覚えた ○' : `正解 ${y.ok}/${ShogiUI.DONE}`)), ShogiUI.make('small', when(y) === '今日の復習' ? 'due' : '', when(y)));
     b.onclick = () => { open(y); scrollTo({ top: 0 }); }; return b;
   }) : ['まだありません']));
 }
 function result(right, text) {
   state = right ? 'ok' : 'ng'; note = text;
   // ヒントや答えを見たあと、まちがえたあとの正解は、回数に数えない
-  if (clean || !right) ShogiUI.saveNotes(ShogiUI.markNote(ShogiUI.loadNotes(), x.id, right, Date.now()));
-  if (right) { ShogiUI.play('win'); ShogiBadge.note(clean ? { fix: x.id } : {}); } else ShogiUI.play('lose');
+  // 復習の日より前に解き直した正解も、数えない(間をあけて思い出すと、よく身につくため)
+  const early = ShogiUI.wait(ShogiUI.loadNotes().find(y => y.id === x.id) || x, Date.now()) > 0;
+  if (clean && !early || !right) ShogiUI.saveNotes(ShogiUI.markNote(ShogiUI.loadNotes(), x.id, right, Date.now()));
+  if (right) { const y = ShogiUI.loadNotes().find(z => z.id === x.id); if (y && y.ok) note += `（${when(y)}）`; }
+  if (right) { ShogiUI.play('win'); const y = ShogiUI.loadNotes().find(z => z.id === x.id); ShogiBadge.note({ ...(clean ? { fix: x.id } : {}), ...(clean && !early && y && ShogiUI.wait(y, Date.now()) === Infinity ? { grad: x.id } : {}) }); } else ShogiUI.play('lose');
   clean = false; render();
 }
 // おすすめと同じなら正解。ちがう手は、指したあとを少し読んで、形勢が落ちていなければ正解にする
@@ -95,17 +106,23 @@ const again = () => { const c = clean; open(x); clean = c; };
 $('hint').onclick = () => { again(); clean = false; const f = x.best & 127; tip = f | f << 7; if (f > 80) tip = f | 127 << 7; note = f > 80 ? 'ヒント：持ち駒を使います' : 'ヒント：光っている駒を動かします'; render(); };
 $('answer').onclick = () => { again(); clean = false; state = 'show'; tip = x.best; note = '答え：' + nameOf(x.best); render(); };
 $('retry').onclick = again;
-$('next').onclick = () => { const l = ShogiUI.loadNotes(); open(ShogiUI.nextNote(l, x ? x.id : '') || (x ? null : l[0])); };
+$('next').onclick = () => { // 今日の分が終わったら、選んでいる種類の一覧を順番に
+  const l = ShogiUI.loadNotes().filter(y => !only || ShogiUI.habitOf(y.why) === only), n = pick(x ? x.id : ''), i = x ? l.findIndex(y => y.id === x.id) : -1;
+  open(n && !(x && n.id === x.id) ? n : l[(i + 1) % l.length] || null);
+};
 $('pv').onclick = () => {
   const id = ++job; g = base(); tip = null; last = null; let k = 0; render();
   const names = ShogiUI.kifu(x.pv, x.h, base()), go = () => { if (id !== job || k >= x.pv.length) return; const m = x.pv[k]; if (!g.legal().includes(m)) return; g.play(m); last = m; note = names.slice(0, ++k).map(n => n.text).join(' '); ShogiUI.play('move'); render(); setTimeout(go, 1000); };
   setTimeout(go, 500);
 };
-$('drop').onclick = () => { ShogiUI.saveNotes(ShogiUI.loadNotes().filter(y => y.id !== x.id)); open(ShogiUI.nextNote(ShogiUI.loadNotes())); };
+$('drop').onclick = () => { ShogiUI.saveNotes(ShogiUI.loadNotes().filter(y => y.id !== x.id)); open(pick()); };
 ShogiUI.lookButton($('look'), () => render(), false);
 ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
 ShogiUI.soundButton($('sound'));
-open(ShogiUI.nextNote(ShogiUI.loadNotes()));
+$('kind').add(new Option('全部の種類', '')); ShogiUI.HABITS.forEach(([id, name]) => $('kind').add(new Option(name, id)));
+$('kind').onchange = () => { only = $('kind').value; open(pick()); };
+{ const t = ShogiUI.habitPanel(); $('trend').hidden = !t.length; $('trend').append(...t); }
+open(pick());
 </script>
 </body>
 </html>
