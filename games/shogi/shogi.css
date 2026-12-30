@@ -16,14 +16,14 @@ button.go{background:#f0c674;border-color:#d5a548;color:#2c2410}
 .bwrap{position:relative;display:grid;grid-template-columns:var(--w) 14px;font-size:10px;color:#5a675f}
 #files{display:grid;grid-template-columns:repeat(9,var(--c));padding:0 2px;line-height:14px;text-align:center;grid-column:1}
 #ranks{display:grid;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center;grid-column:2}
-#board{grid-column:1;display:grid;grid-template-columns:repeat(9,var(--c));grid-auto-rows:calc(var(--c)*1.08);background:#ecca8a;border:2px solid #8a6a38;border-radius:3px}
-.sq{border:.5px solid #9a7b48;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
-.sq.last{background:#f5dfae}.sq.sel{background:#fff0a8}.sq.hint{background:#bfe0c4}
+#board{grid-column:1;display:grid;grid-template-columns:repeat(9,var(--c));grid-auto-rows:calc(var(--c)*1.08);background:var(--bd,#ecca8a);border:2px solid var(--edge,#8a6a38);border-radius:3px}
+.sq{border:.5px solid var(--line,#9a7b48);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.sq.last{background:var(--last,#f5dfae)}.sq.sel{background:#fff0a8}.sq.hint{background:#bfe0c4}
 .sq.atk{box-shadow:inset 0 0 0 3px #d9694c}
 .sq.chk{background:#f0a08a}
 .sq.can::after{content:"";position:absolute;width:30%;height:26%;border-radius:50%;background:rgba(40,120,70,.6)}
 .sq.can.cap::after{width:92%;height:92%;border-radius:4px;background:none;border:3px solid #2f8a52}
-.pc{width:88%;height:92%;background:#fdf0cc;clip-path:polygon(50% 0,86% 18%,100% 100%,0 100%,14% 18%);display:flex;align-items:center;justify-content:center;color:#1d140a;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:calc(var(--c)*.58);padding-top:8%;line-height:1}
+.pc{width:88%;height:92%;background:#fdf0cc;clip-path:polygon(50% 0,86% 18%,100% 100%,0 100%,14% 18%);display:flex;align-items:center;justify-content:center;position:relative;color:#1d140a;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:calc(var(--c)*.58);padding-top:8%;line-height:1}
 .pc.pro{color:#b02818}
 .pc.gote{transform:rotate(180deg)}
 
@@ -55,7 +55,7 @@ button.go{background:#f0c674;border-color:#d5a548;color:#2c2410}
 
 /* 押しまちがい防止・相手の駒の動き */
 .sq.pend{background:#cfe6d2;box-shadow:inset 0 0 0 3px #2f8a52}
-.sq.peek{background:#d6e4f0}
+.sq.peek{background:#d6e4f0;box-shadow:inset 0 0 0 3px #6f9cc4}
 .sq.far::before{content:"";position:absolute;inset:8%;border:3px solid #6f9cc4;border-radius:4px;z-index:1}
 .stand .h::before{content:"";position:absolute;inset:-4px 0} /* 持ち駒の押せる範囲を上下に広げる */
 a.btn{flex:1;min-width:72px;min-height:46px;display:flex;align-items:center;justify-content:center;background:#fffdf7;border:1px solid #c3baa4;border-radius:8px;color:#2c332e;font-size:14px;text-decoration:none}
@@ -102,3 +102,48 @@ button[hidden]{display:none}
 #nums .ok{background:#dff0dc;border-color:#8fbf98}
 #nums .now{outline:3px solid #d5a548;outline-offset:-1px}
 .tabs button[aria-pressed=true]{background:#f8e6b4;border-color:#d5a548;font-weight:700}
+.tabs button{min-width:0;padding:10px 2px;font-size:13px;white-space:nowrap}
+#nums .day{border:2px solid #6f9cc4}
+#daily{width:min(100%,520px);margin-top:8px;text-align:center;font-size:13px;line-height:1.6;color:#4b564f}
+
+/* 盤の色と駒の見た目 */
+:root[data-board=cream]{--bd:#f7eed6;--edge:#a08a5c;--line:#b9a77d;--last:#f3d99a}
+:root[data-board=sky]{--bd:#dceaf2;--edge:#6b8ba0;--line:#94aebf;--last:#f7e6b0}
+:root[data-board=sakura]{--bd:#f7e2e2;--edge:#a77b7b;--line:#c9a3a3;--last:#f8e6b0}
+:root[data-piece=bold] .pc{background:#fffaf0;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-weight:800;color:#111}
+:root[data-piece=bold] .pc.pro{color:#b02818}
+:root[data-piece=move] .pc{background:#fff6dc}
+:root[data-piece=move] #board .pc,:root[data-piece=move] .stand .pc{font-size:calc(var(--c)*.46)}
+.dir{position:absolute;width:13%;height:12%;margin:-6% 0 0 -6.5%;border-radius:50%;background:#2f8a52}
+.dir.far{width:9%;height:19%;margin:-9% 0 0 -4.5%;border-radius:2px;background:#2f6f9f}
+.d0{left:25%;top:27%}.d1{left:50%;top:13%}.d2{left:75%;top:27%}.d3{left:15%;top:60%}.d4{left:85%;top:60%}.d5{left:14%;top:90%}.d6{left:50%;top:92%}.d7{left:86%;top:90%}
+.far.d0,.far.d7{transform:rotate(-45deg)}.far.d2,.far.d5{transform:rotate(45deg)}.far.d3,.far.d4{transform:rotate(90deg)}
+.k0{left:39%;top:14%}.k1{left:61%;top:14%}
+
+/* 補助: 危ない駒(左上のオレンジ)・取れる駒(右上の緑) */
+.mark{position:absolute;top:0;width:36%;height:33%;z-index:2;pointer-events:none}
+.mark.danger{left:0;background:#e07b1f;clip-path:polygon(0 0,100% 0,0 100%)}
+.mark.take{right:0;background:#8cc79c;clip-path:polygon(0 0,100% 0,100% 100%)}
+.mark.take.free{background:#1f7a40}
+.sq.can.bad::after{background:rgba(224,123,31,.85)}.sq.can.cap.bad::after{background:none;border-color:#e07b1f}
+label.opt{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+.sheet .scroll>button{width:100%}
+.sheet button[aria-pressed=true]{background:#dff0dc;border-color:#8fbf98;font-weight:700}
+
+/* 持ち時間 */
+.stand .who time.low{width:max-content;line-height:20px;padding:0 6px;border-radius:6px;background:#fbe3d6;color:#a03018;font-weight:700;font-size:15px}
+
+/* 棋譜の再生 */
+textarea{width:100%;min-height:110px;padding:8px;font:13px/1.5 ui-monospace,Menlo,monospace;color:#2c332e;background:#fff;border:1px solid #c3baa4;border-radius:8px;user-select:text;-webkit-user-select:text;font-size:16px}
+.panel{width:min(100%,520px);margin-top:10px;background:#fffdf7;border:1px solid #d8cfb8;border-radius:8px;padding:8px}
+.panel[hidden]{display:none}
+.panel>b{display:block;font-size:14px;margin-bottom:6px}
+#games{display:grid;gap:6px}
+#games button{text-align:left;padding:7px 10px;line-height:1.5}
+#games button.now{background:#f8e6b4;border-color:#d5a548}
+#games small{display:block;font-size:12px;color:#5a675f}
+
+/* お願い(待った・引き分け) */
+#offer{width:min(100%,520px);background:#fff6dc;border:1px solid #d5a548;border-radius:8px;padding:8px 10px;text-align:center;font-size:15px}
+#offer[hidden]{display:none}
+#offer .row{width:100%}

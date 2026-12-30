@@ -14,11 +14,13 @@
 <div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
 <div class="stand" id="st-bot"></div>
 <div id="msg" role="status">接続しています…</div>
+<div id="offer" role="alertdialog" aria-label="相手からのお願い" hidden><span id="otext"></span><div class="row"><button class="go" id="oyes">はい</button><button id="ono">いいえ</button></div></div>
 <div class="row" id="seats" hidden><button class="go" id="sit1">先手で座る</button><button class="go" id="sit2">後手で座る</button></div>
 <div class="row" id="end" hidden><button class="go" id="again"></button></div>
-<div class="row"><button id="undo">待った</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
+<div class="row"><button id="undo">待った</button><button id="draw">引き分け</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
 <div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="sound"></button></div>
 <div class="row"><button id="tap2"></button><button id="share">観戦リンクをコピー</button><button id="flip" hidden>盤の向き</button></div>
+<div class="row"><button id="look">盤と駒</button><a class="btn" href="kifu.html">棋譜の再生</a></div>
 <div id="kifu" hidden><div id="klist"></div><div class="row"><button id="kcopy">棋譜をコピー</button></div></div>
 <div class="over" id="setup" hidden><div class="box">
   今の対局は消えて、2人とも新しい盤になります
@@ -65,7 +67,9 @@ let me = null, data = null, game = null, sel = null, busy = false;
 
 const mySide = () => WATCH || !data || !me ? 0 : data.sente && data.sente.uid === me.uid ? 1 : data.gote && data.gote.uid === me.uid ? -1 : 0;
 const view = () => mySide() || (flip ? -1 : 1);
-const result = () => data.resigned ? { winner: -data.resigned, reason: '投了' } : game.result();
+// 引き分け: drawBy は頼んでいる側、drawn は合意した時の手数+1。手数が変われば無効になるので、前の版の画面が混ざっても盤は壊れない
+const agreed = d => !!d.drawn && d.drawn === d.moves.length + 1;
+const result = () => data.resigned ? { winner: -data.resigned, reason: '投了' } : game.result() || (agreed(data) ? { winner: 0, reason: ShogiUI.AGREED } : null);
 
 function fail(e) {
   console.error(e);
@@ -94,7 +98,7 @@ let shown = '';
 function apply(d, old) {
   if (!old && !synced) { synced = true; shown = ''; }
   if (!old && !busy) try { localStorage.setItem(KEEP, JSON.stringify(d)); } catch (e) {}
-  const text = JSON.stringify([d.no, d.handicap, d.moves, d.sente && d.sente.uid, d.gote && d.gote.uid, d.resigned, d.undoBy]);
+  const text = JSON.stringify([d.no, d.handicap, d.moves, d.sente && d.sente.uid, d.gote && d.gote.uid, d.resigned, d.undoBy, d.drawBy || 0, d.drawn || 0]);
   if (text === shown) { if (data && d.rev > data.rev) data = d; return; }
   // 遅れて届いた古い内容で、指したばかりの手を消さない
   if (data && d.rev < data.rev) return;
@@ -105,6 +109,8 @@ function apply(d, old) {
   render();
   if (moved && game.side === mySide() && navigator.vibrate) navigator.vibrate(150);
   const res = result();
+  // 座っていた人の端末には、棋譜の再生ページで見られるように残す
+  if (same && res && !ended && mySide() && d.moves.length) ShogiUI.keepGame({ id: d.no, t: Date.now(), h: d.handicap, moves: d.moves, names: [nameOf(1), nameOf(-1)], r: res, me: mySide(), cfg: null });
   if (same && res && !ended) { ShogiUI.play(res.winner && res.winner === -mySide() ? 'lose' : 'win'); ShogiUI.flash(res.reason === '詰み' ? '詰み' : '終局'); }
   else if (moved && game.inCheck()) { ShogiUI.play('check'); ShogiUI.flash('王手'); }
   else if (moved) ShogiUI.play('move');
@@ -180,8 +186,8 @@ function send(m) {
   sel = null;
   if (busy || !side) return;
   const old = data;
-  apply({ ...data, moves: [...data.moves, m], undoBy: 0 }); // 返事を待たずに駒を動かす
-  change(cur => cur.no === no && cur.moves.length === n && !cur.resigned && side ? { ...cur, moves: [...cur.moves, m], undoBy: 0 } : null).then(ok => {
+  apply({ ...data, moves: [...data.moves, m], undoBy: 0, drawBy: 0, drawn: 0 }); // 返事を待たずに駒を動かす
+  change(cur => cur.no === no && cur.moves.length === n && !cur.resigned && !agreed(cur) && side ? { ...cur, moves: [...cur.moves, m], undoBy: 0, drawBy: 0, drawn: 0 } : null).then(ok => {
     changedAt = Date.now(); again();
     if (!ok) { shown = ''; data = null; apply(old); $('msg').textContent = '送れませんでした。もう一度指してください'; }
   });
@@ -190,7 +196,7 @@ function piece(p) {
   const d = document.createElement('div'), t = Math.abs(p);
   d.className = 'pc' + (t > 8 ? ' pro' : '') + ((p > 0 ? 1 : -1) !== view() ? ' gote' : '');
   d.textContent = t === 8 ? ((data.handicap ? p < 0 : p > 0) ? '王' : '玉') : NAME[t];
-  return d;
+  return ShogiUI.dress(d, t);
 }
 const myTurn = () => data && synced && mySide() === game.side && !result() && data.sente && data.gote;
 const targets = () => sel === null || !myTurn() ? [] : game.legal().filter(m => (m & 127) === sel);
@@ -236,13 +242,18 @@ function render() {
   $('sit1').disabled = !!data.sente; $('sit2').disabled = !!data.gote;
   $('msg').textContent = !synced ? '接続しています…（前回の盤面）' : res ? (res.winner === 0 ? '引き分け' : nameOf(res.winner) + 'の勝ち') + '（' + res.reason + '）'
     : !data.sente || !data.gote ? (mine ? '相手が座るのを待っています' : WATCH ? '観戦中：対局が始まるのを待っています' : '席を選んでください')
-    : data.undoBy && data.undoBy !== mine ? '相手が「待った」を頼んでいます（待ったを押すと戻ります）'
-    : data.undoBy ? '「待った」の返事を待っています'
+    : data.undoBy && mine && data.undoBy !== mine ? '相手からお願いが届いています'
+    : data.undoBy && mine ? '「待った」の返事を待っています'
+    : data.drawBy && mine && !res ? (data.drawBy === mine ? '引き分けの返事を待っています' : '相手からお願いが届いています')
     : !mine ? `観戦中：${nameOf(game.side)}の番です` + (check >= 0 ? '（王手）' : '')
     : pend !== null ? '同じマスをもう一度押すと指します'
     : game.side === mine ? (check >= 0 ? '王手をされています。玉を守ってください' : 'あなたの番です')
     : check >= 0 ? `王手をかけました。${nameOf(game.side)}の番です` : `${nameOf(game.side)}の番です。待っています…`;
   $('msg').className = !synced ? '' : res ? 'fin' : mine && game.side === mine && check >= 0 ? 'warn' : '';
+  const want = asked();
+  $('offer').hidden = !want;
+  if (want) $('otext').textContent = want === 'undo' ? `${nameOf(-mine)}が「待った」を頼んでいます。戻しますか？` : `${nameOf(-mine)}が引き分けを提案しています。受けますか？`;
+  $('draw').disabled = !synced || !mine || !!res || !data.sente || !data.gote || !data.moves.length || !!data.drawBy;
   // 再戦は、座っている2人のどちらかが押せる
   $('end').hidden = !synced || !res || !mine || !data.sente || !data.gote;
   $('again').textContent = data.handicap ? 'もう一局（同じ席・同じ駒落ち）' : 'もう一局（先手と後手を入れ替え）';
@@ -270,19 +281,39 @@ const sit = key => () => change(cur => cur[key] ? null : { ...cur, [key]: { uid:
 $('sit1').onclick = sit('sente');
 $('sit2').onclick = sit('gote');
 // 待った: 頼んで、相手も待ったを押したら、頼んだ人の直前の手まで戻す
+function takeBack(cur) {
+  const moves = cur.moves.slice(), dir = cur.handicap ? -1 : 1;
+  while (moves.length) { const i = moves.length - 1; moves.pop(); if (dir * (i % 2 ? -1 : 1) === cur.undoBy) break; }
+  return { ...cur, moves, undoBy: 0, resigned: 0, drawBy: 0, drawn: 0 };
+}
+const asked = () => { // 相手から届いている、返事をしていないお願い
+  const mine = mySide();
+  return !synced || !mine ? '' : data.undoBy === -mine ? 'undo' : data.drawBy === -mine && !result() ? 'draw' : '';
+};
+// 見ていた盤のままの時だけ書き換える(返事を押す間に相手が指した時は何もしない)
+const still = fn => { const { no } = data, n = data.moves.length; return change(cur => cur.no === no && cur.moves.length === n && !cur.resigned && !agreed(cur) ? fn(cur) : null); };
+$('draw').onclick = () => { asking_for = 'draw'; $('ask').textContent = '相手に引き分けを提案しますか？'; $('confirm').hidden = false; };
+$('oyes').onclick = () => {
+  const want = asked(), side = mySide();
+  if (want === 'undo') change(cur => cur.undoBy === -side ? takeBack(cur) : null);
+  if (want === 'draw') still(cur => cur.drawBy === -side ? { ...cur, drawBy: 0, undoBy: 0, drawn: cur.moves.length + 1 } : null);
+};
+$('ono').onclick = () => {
+  const want = asked(), side = mySide(), key = want === 'undo' ? 'undoBy' : 'drawBy';
+  if (want) change(cur => cur[key] === -side ? { ...cur, [key]: 0 } : null);
+};
 $('undo').onclick = () => {
   const side = mySide();
   change(cur => {
     if (!cur.undoBy) return { ...cur, undoBy: side };
     if (cur.undoBy === side) return null;
-    const moves = cur.moves.slice(), dir = cur.handicap ? -1 : 1;
-    while (moves.length) { const i = moves.length - 1; moves.pop(); if (dir * (i % 2 ? -1 : 1) === cur.undoBy) break; }
-    return { ...cur, moves, undoBy: 0, resigned: 0 };
+    return takeBack(cur);
   });
 };
-$('resign').onclick = () => { $('ask').textContent = '投了しますか？'; $('confirm').hidden = false; };
+let asking_for = ''; // 確認の窓で聞いていること
+$('resign').onclick = () => { asking_for = 'resign'; $('ask').textContent = '投了しますか？'; $('confirm').hidden = false; };
 $('rn').onclick = () => { $('confirm').hidden = true; };
-$('ry').onclick = () => { const side = mySide(); $('confirm').hidden = true; change(cur => ({ ...cur, resigned: side })); };
+$('ry').onclick = () => { const side = mySide(); $('confirm').hidden = true; if (!side || result()) return; if (asking_for === 'draw') still(cur => cur.drawBy ? null : { ...cur, drawBy: side }); else change(cur => agreed(cur) || cur.resigned ? null : { ...cur, resigned: side }); };
 // 再戦: 終わった対局のままの時だけ新しい盤にする(2人が同時に押しても入れ替わるのは1回だけ)
 $('again').onclick = () => {
   const { no, resigned } = data, n = data.moves.length;
@@ -302,6 +333,7 @@ $('kbtn').onclick = () => {
 $('kcopy').onclick = () => { if (data) ShogiUI.copyButton($('kcopy'), ShogiUI.kifText(data.moves, data.handicap, [nameOf(1), nameOf(-1)], result())); };
 ShogiUI.soundButton($('sound'));
 $('guide').onclick = ShogiUI.guide;
+ShogiUI.lookButton($('look'), () => { if (data) render(); }, false);
 ShogiUI.tapButton($('tap2'), () => { pend = null; if (data) render(); });
 $('share').onclick = () => ShogiUI.copyButton($('share'), location.origin + location.pathname + '?watch=1', '観戦リンクをコピー');
 $('flip').onclick = () => { flip = !flip; if (data) render(); };

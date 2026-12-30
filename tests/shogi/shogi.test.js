@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path'), vm = require('node:vm');
 const dir = path.join(__dirname, '../../games/shogi/');
 const { Game, think, levelParams, HANDICAPS } = require(dir + 'engine.js');
-const { kifu, kifText, checkers, clock, judge, readRecord, putRecord, summary, GUIDE, shape } = require(dir + 'ui.js');
+const { kifu, kifText, checkers, clock, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, AGREED } = require(dir + 'ui.js');
 const Tsume = require(dir + 'tsume.js');
 
 const at = (file, rank) => (rank - 1) * 9 + 9 - file;            // at(7,6) = ７六
@@ -130,7 +130,7 @@ test('Worker: ヒントは params、対局は level で動く', () => {
 test('詰将棋: 全問が決まった手数で詰み、最初の正解は1つだけ、それより短くは詰まない', () => {
   const { PROBLEMS, load, mates, solution, reply } = Tsume;
   assert.equal(new Set(PROBLEMS.map(p => p[1] + p[2])).size, PROBLEMS.length);
-  assert.ok(PROBLEMS.filter(p => p[0] === 1).length >= 10 && PROBLEMS.filter(p => p[0] === 3).length >= 10);
+  assert.ok(PROBLEMS.filter(p => p[0] === 1).length >= 10 && PROBLEMS.filter(p => p[0] === 3).length >= 10 && PROBLEMS.filter(p => p[0] === 5).length >= 12);
   for (const p of PROBLEMS) {
     const g = load(p), before = snap(g), name = p[1];
     // 駒の数は、攻方の玉を除いて39枚
@@ -139,7 +139,7 @@ test('詰将棋: 全問が決まった手数で詰み、最初の正解は1つ�
     assert.ok(g.hand[1].every(x => x >= 0), name);
     assert.ok(!g.attacked(g.king[1], 1), name + ' 最初から王手');
     assert.equal(mates(g, p[0]).length, 1, name);
-    if (p[0] === 3) assert.equal(mates(g, 1).length, 0, name);
+    if (p[0] > 1) assert.equal(mates(g, p[0] - 2).length, 0, name);
     assert.equal(snap(g), before, name);
     // 答えの手順を実際に指すと、ちょうどその手数で詰む
     const line = solution(p); assert.equal(line.length, p[0], name);
@@ -151,7 +151,7 @@ test('詰将棋: 全問が決まった手数で詰み、最初の正解は1つ�
     for (const m of h.legal()) {
       if (m === good || !Tsume.givesCheck(h, m)) continue;
       h.make(m); const r = reply(h, p[0] - 2);
-      assert.ok(r.move && r.escapes, name); h.make(r.move); if (p[0] === 3) assert.equal(mates(h, 1).length, 0, name); h.unmake(); h.unmake();
+      assert.ok(r.move && r.escapes, name); h.make(r.move); if (p[0] > 1) assert.equal(mates(h, p[0] - 2).length, 0, name); h.unmake(); h.unmake();
     }
   }
 });
@@ -201,9 +201,96 @@ test('駒の動きの図が、実際に指せる手と一致する', () => {
   assert.equal(GUIDE.length, 14);
 });
 
+test('詰将棋: 5手詰めは、玉方が粘った時の3手目・5手目の正解も1つだけ', () => {
+  const { PROBLEMS, load, mates, solution } = Tsume;
+  for (const p of PROBLEMS.filter(x => x[0] === 5)) {
+    const g = load(p), line = solution(p);
+    line.forEach((m, i) => { if (i % 2 === 0) assert.deepEqual(mates(g, 5 - i), [m], p[1]); else assert.ok((m & 127) < 81, p[1] + ' 合駒の手順'); g.make(m); });
+  }
+});
+
+test('今日の1問: 同じ日は同じ問題、ひとまわりで全部出る。続けた日数と古い保存', () => {
+  const { PROBLEMS, daily, today, streak, readTsume } = Tsume, n = PROBLEMS.filter(p => p[0] > 1).length, seen = new Set();
+  for (let i = 0; i < n; i++) seen.add(daily(today(new Date(2026, 11, 30 + i))));
+  assert.equal(seen.size, n); assert.ok([...seen].every(i => PROBLEMS[i][0] > 1));
+  assert.equal(today(new Date(2027, 0, 5)), '2027-01-05');
+  assert.equal(streak([], '2027-01-01'), 0);
+  assert.equal(streak(['2026-12-30', '2026-12-31'], '2027-01-01'), 2);
+  assert.equal(streak(['2026-12-29', '2026-12-31', '2027-01-01'], '2027-01-01'), 2);
+  for (const t of [null, '', '{', '[]', 'null', '5', '{"solved":3}']) assert.deepEqual(readTsume(t), { solved: [], days: [], cur: 0 });
+  assert.deepEqual(readTsume(JSON.stringify({ solved: [PROBLEMS[3][1]], cur: PROBLEMS[3][1] })), { solved: [PROBLEMS[3][1]], days: [], cur: 3 }); // バッチ3の保存
+});
+
+// 無作為の対局(駒落ち8種)
+const randomGame = (handicap, len) => { const g = new Game(handicap), moves = []; while (moves.length < len && !g.result()) { const l = g.legal(), m = l[rnd(l.length)]; g.play(m); moves.push(m); } return { g, moves }; };
+
+test('棋譜の読み込み: コピーした文章を読むと、手・駒落ち・名前・結果が元に戻る', () => {
+  for (let k = 0; k < 40; k++) {
+    const h = k % 8, { g, moves } = randomGame(h, 20 + rnd(180));
+    const res = g.result() || [null, { winner: -g.side, reason: '投了' }, { winner: g.side, reason: '投了' }, { winner: -g.side, reason: '時間切れ' }, { winner: 0, reason: AGREED }][k % 5];
+    const text = kifText(moves, h, ['あなた', 'コンピュータ（強さ40）'], res), r = parseKif(k % 2 ? text.replace(/\n/g, '\r\n') : text);
+    assert.deepEqual(r, { moves, handicap: h, names: ['あなた', 'コンピュータ（強さ40）'], res, error: '' });
+    assert.equal(kifText(r.moves, r.handicap, r.names, r.res), text);
+  }
+});
+
+test('棋譜の読み込み: ほかのアプリの書き方、読めない棋譜、反則の手', () => {
+  const r = parseKif('# KIF\n開始日時：2026/12/30 10:00:00\n手合割：平手　　\n先手：A\n後手：B\n手数----指手---------消費時間--\n*コメント\n   1 ７六歩(77)   ( 0:01/00:00:01)\n   2 ３四歩(33)   ( 0:02/00:00:02)+\n   3 ２二角成(88) ( 0:01/00:00:02)\n   4 同　銀(31)   ( 0:01/00:00:03)\n   5 ５五角打     ( 0:01/00:00:03)\n   6 中断\n\n変化：2手\n   2 ８四歩(83)\n');
+  assert.equal(r.error, ''); assert.equal(r.moves.length, 5); assert.equal(r.res, null); assert.deepEqual(r.names, ['A', 'B']);
+  assert.deepEqual(r.moves, [mv(at(7, 7), at(7, 6)), mv(at(3, 3), at(3, 4)), mv(at(8, 8), at(2, 2), true), mv(at(3, 1), at(2, 2)), drop(6, at(5, 5))]);
+  for (const t of ['', 'こんにちは', '1 あいう', null, undefined, '手合割：その他\n1 ７六歩(77)', '|v香v桂|一\n1 ７六歩(77)']) { const x = parseKif(t); assert.equal(x.moves.length, 0); assert.ok(x.error, t); }
+  const plain = parseKif('1 ７六歩(77)\n2 ３四歩(33)\n3 ５五角(88)\n4 ３三角(22)\n');
+  assert.equal(plain.moves.length, 4); assert.equal(plain.res, null); // 見出しや終わりの行が無くても読める
+  const foul = parseKif('1 ７六歩(77)\n2 ３五歩(33)\n'); assert.equal(foul.moves.length, 1); assert.match(foul.error, /^2手目/);
+});
+
+test('途中の保存: 無い・古い・こわれた保存でも始められ、正しい保存は元のまま戻る', () => {
+  const base = { v: 2, level: 40, me: 1, handicap: 0, who: 'cpu', limit: 0, part: false };
+  for (const t of [null, '', '{', 'null', '5', '[]', '{}', '{"cfg":null,"moves":7}', '{"moves":[1,2]}']) { const s = readSave(t); assert.deepEqual(s.cfg, base, t); assert.deepEqual(s.moves, []); assert.deepEqual(s.time, [0, 0]); }
+  const { moves } = randomGame(5, 60);
+  // バッチ4までの保存(持ち時間の項目なし)
+  const old = readSave(JSON.stringify({ cfg: { v: 2, level: 73, me: 1, handicap: 5, who: 'me' }, moves, resigned: -1, time: [1000, 2000], gid: 9 }));
+  assert.deepEqual(old, { cfg: { ...base, level: 73, handicap: 5, who: 'me' }, moves, resigned: -1, why: '', time: [1000, 2000], used: 0, turn: 0, gid: 9 });
+  assert.deepEqual(readSave(JSON.stringify(old)), old);
+  assert.equal(readSave('{"cfg":{"level":1,"me":1,"handicap":0},"moves":[]}').cfg.level, 50); // いちばん古い4段階の保存
+  // 途中に指せない手があれば、その前まで
+  const cut = readSave(JSON.stringify({ ...old, moves: [...moves.slice(0, 10), 0, ...moves.slice(10)] })); assert.deepEqual(cut.moves, moves.slice(0, 10)); assert.equal(cut.resigned, 0);
+  assert.deepEqual(readGames('こわれた'), []); assert.deepEqual(readGames('[null,{"moves":[]},{"h":99}]'), []);
+  let l = []; for (let i = 0; i < 25; i++) l = putGame(l, { id: i, h: 0, moves: [1], names: ['', ''], r: null });
+  l = putGame(l, { ...l[3], t: 5 }); assert.equal(l.length, 20); assert.equal(l[0].t, 5); assert.equal(readGames(JSON.stringify(l)).length, 20);
+});
+
+test('持ち時間: 使い切ると秒読みになり、秒読みも切れると負け', () => {
+  const l = { main: 60000, byo: 30000 };
+  assert.deepEqual(remain(l, 0, 0), { left: 60000, byo: false, out: false });
+  assert.deepEqual(remain(l, 50000, 9000), { left: 1000, byo: false, out: false });
+  assert.deepEqual(remain(l, 50000, 15000), { left: 25000, byo: true, out: false });
+  assert.deepEqual(remain(l, 60000, 0), { left: 30000, byo: true, out: false }); // 次の手では秒読みが元に戻る
+  assert.deepEqual(remain(l, 60000, 30000), { left: 0, byo: true, out: true });
+  assert.equal(remain({ main: 1000, byo: 0 }, 0, 1000).out, true); assert.equal(remain({ main: 0, byo: 10000 }, 0, 9999).out, false);
+  assert.equal(LIMITS[0].main, undefined); assert.ok(LIMITS.slice(1).every(x => x.main + x.byo > 0));
+});
+
+test('補助: 取られると損な駒・取れる駒・危ない行き先が分かり、局面は変えない', () => {
+  const K = [[at(5, 9), 8], [at(5, 1), -8]];
+  const g = setup([...K, [at(2, 5), 7], [at(2, 1), -2], [at(8, 5), 4]]), before = snap(g);
+  assert.deepEqual(risky(g, 1), [at(2, 5)]); // 飛車が香に当たっている
+  assert.deepEqual([...new Set(captures(g, 1).map(m => m >> 7 & 127))], [at(2, 1)]);
+  assert.equal(snap(g), before);
+  // 同じ価値の駒の交換は損ではない。守りが無ければ損
+  const pair = [...K, [at(5, 5), 4], [at(5, 4), -4]];
+  assert.deepEqual(risky(setup([...pair, [at(5, 6), 1]]), 1), []); assert.deepEqual(risky(setup(pair), 1), [at(5, 5)]);
+  // 歩の前に銀を出ると損
+  const s = setup([...K, [at(3, 6), 4], [at(3, 4), -1]]), ms = s.legal().filter(m => (m & 127) === at(3, 6)), b2 = snap(s);
+  assert.ok(unsafe(s, ms).includes(mv(at(3, 6), at(3, 5)))); assert.ok(!unsafe(s, ms).includes(mv(at(3, 6), at(2, 5)))); assert.equal(snap(s), b2);
+  // 角どうしの交換は危ない手に数えない
+  const x = setup([...K, [at(6, 6), 6], [at(2, 2), -6], [at(3, 1), -4]]); assert.ok(!unsafe(x, x.legal()).includes(mv(at(6, 6), at(2, 2), true)));
+  for (let k = 0; k < 10; k++) { const { g: r } = randomGame(k % 8, 80), b = snap(r); risky(r, 1); risky(r, -1); unsafe(r, r.legal()); assert.equal(snap(r), b); }
+});
+
 test('HTML内のスクリプトの構文と、参照している id の有無', () => {
-  for (const f of ['index.html', 'online.html', 'tsume.html']) {
-    const html = readFileSync(dir + f, 'utf8'), ui = readFileSync(dir + 'ui.js', 'utf8');
+  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html']) {
+    const html = readFileSync(dir + f, 'utf8'), ui = f === 'kifu.html' ? '' : readFileSync(dir + 'ui.js', 'utf8'); // 再生ページは「王手」の文字と成りの窓を使わない
     const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
     js.forEach(s => new vm.Script(s, { filename: f }));
     const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));

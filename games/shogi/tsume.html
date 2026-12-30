@@ -9,13 +9,15 @@
 </head>
 <body>
 <nav><a href="./">← 将棋</a><h1>詰将棋</h1><span id="info"></span></nav>
-<div class="row tabs"><button id="t1">1手詰め</button><button id="t3">3手詰め</button></div>
+<div class="row tabs"><button id="t1">1手詰め</button><button id="t3">3手詰め</button><button id="t5">5手詰め</button><button id="tday">今日の1問</button></div>
+<div id="daily"></div>
 <div class="bwrap" style="margin-top:6px"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
 <div class="stand turn" id="st-bot"></div>
 <div id="msg" role="status"></div>
 <div class="row"><button class="go" id="next">次の問題</button><button id="retry">やり直す</button><button id="answer">答えを見る</button></div>
 <div id="nums"></div>
-<div class="row"><button id="guide">駒の動き</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
+<div class="row"><button id="guide">駒の動き</button><button id="tap2" class="wide"></button></div>
+<div class="row"><button id="look">盤と駒</button><button id="sound"></button></div>
 <p class="note" style="width:min(100%,520px)">王手をつづけて、相手の玉を詰ませます。盤に無い残りの駒は全部相手が持っていて、打って守ることもあります。</p>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 
@@ -24,12 +26,12 @@
 <script src="tsume.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const { PROBLEMS, load, reply, solution, givesCheck } = Tsume;
+const { PROBLEMS, load, reply, solution, givesCheck, daily, today, streak, readTsume } = Tsume;
 const KEY = 'shogi-tsume';
 // 保存は「解けた問題の盤の文字」。問題を足したり並べ替えたりしても、ずれない
-let solved = [], cur = 0;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.solved)) { solved = s.solved; const i = PROBLEMS.findIndex(p => p[1] === s.cur); if (i >= 0) cur = i; } } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ solved, cur: PROBLEMS[cur][1] })); } catch (e) {} };
+let solved, days, cur; // days: 今日の1問を解いた日
+{ let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} ({ solved, days, cur } = readTsume(t)); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ solved, days: days.slice(-400), cur: PROBLEMS[cur][1] })); } catch (e) {} };
 let g, left, sel, pend, last, state, note, job = 0; // left: 残りの手数 / state: play=考え中 wait=相手の番 ok=正解 ng=失敗 show=答え
 
 function open(i) {
@@ -47,6 +49,7 @@ function play(m) {
   if (!r.move) {
     state = 'ok'; note = '正解です。詰みました';
     if (!solved.includes(PROBLEMS[cur][1])) solved.push(PROBLEMS[cur][1]);
+    if (cur === daily(today()) && !days.includes(today())) { days.push(today()); note = `正解です。今日の1問 ${streak(days, today())}日つづけて`; }
     save(); ShogiUI.play('win'); ShogiUI.flash('詰み'); render(); return;
   }
   ShogiUI.play(take ? 'take' : 'check');
@@ -68,7 +71,7 @@ function piece(p) {
   const d = document.createElement('div'), t = Math.abs(p);
   d.className = 'pc' + (t > 8 ? ' pro' : '') + (p < 0 ? ' gote' : '');
   d.textContent = ShogiUI.FACE[t];
-  return d;
+  return ShogiUI.dress(d, t);
 }
 const targets = () => sel === null || state !== 'play' ? [] : g.legal().filter(m => (m & 127) === sel);
 function render() {
@@ -101,10 +104,13 @@ function render() {
   $('msg').className = state === 'ng' ? 'warn' : state === 'ok' ? 'fin' : '';
   const kind = PROBLEMS[cur][0], same = PROBLEMS.map((p, i) => i).filter(i => PROBLEMS[i][0] === kind), done = i => solved.includes(PROBLEMS[i][1]);
   $('info').textContent = `解けた ${same.filter(done).length}/${same.length}`;
-  $('t1').setAttribute('aria-pressed', kind === 1); $('t3').setAttribute('aria-pressed', kind === 3);
+  for (const n of [1, 3, 5]) $('t' + n).setAttribute('aria-pressed', kind === n);
+  const day = today(), pick = daily(day), run = streak(days, day);
+  $('tday').setAttribute('aria-pressed', cur === pick);
+  $('daily').textContent = `今日の1問（${PROBLEMS[pick][0]}手詰め）：${days.includes(day) ? '解けました ○' : 'まだです'}` + (run ? `　${run}日つづけて` : '');
   $('nums').replaceChildren(...same.map((i, k) => {
     const b = document.createElement('button');
-    b.textContent = (k + 1) + (done(i) ? ' ○' : ''); b.className = (done(i) ? 'ok' : '') + (i === cur ? ' now' : '');
+    b.textContent = (k + 1) + (done(i) ? ' ○' : ''); b.className = (done(i) ? 'ok' : '') + (i === cur ? ' now' : '') + (i === pick ? ' day' : '');
     b.setAttribute('aria-label', `${k + 1}問目${done(i) ? '（解けた）' : ''}`);
     b.onclick = () => open(i);
     return b;
@@ -124,11 +130,13 @@ function tap(sq) {
 $('next').onclick = () => open((cur + 1) % PROBLEMS.length);
 $('retry').onclick = () => open(cur);
 $('answer').onclick = showAnswer;
-for (const n of [1, 3]) $('t' + n).onclick = () => { // まだ解いていない最初の問題へ
+$('tday').onclick = () => open(daily(today()));
+for (const n of [1, 3, 5]) $('t' + n).onclick = () => { // まだ解いていない最初の問題へ
   const same = PROBLEMS.map((p, i) => i).filter(i => PROBLEMS[i][0] === n);
   open(same.find(i => !solved.includes(PROBLEMS[i][1])) ?? same[0]);
 };
 $('guide').onclick = ShogiUI.guide;
+ShogiUI.lookButton($('look'), () => { if (g) render(); }, false);
 ShogiUI.tapButton($('tap2'), () => { pend = null; if (g) render(); });
 ShogiUI.soundButton($('sound'));
 ShogiUI.coords(false);
