@@ -1,7 +1,7 @@
 // 我が家ダンジョン: 画面を描く(ルールは engine.js、ここは見るだけで状態を変えない)
 (function () {
 'use strict';
-const { MON, ITEM, TRAP, QUEST } = window.DungeonData, { W, H, D } = window.Dungeon;
+const { MON, ITEM, TRAP, QUEST, EVENT } = window.DungeonData, { W, H, D } = window.Dungeon;
 const MOVE = 90, SHOT = 130, BUMP = 130, NUM = 750, DIE = 320, FX = 480, BLAST = 420, SHAKE = 260, STEP = 400, FLASH = 260;
 const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
 // 階の帯ごとの色: f=床(地・影・光) h=通路(地・影・光) c=壁の上面(地・点) a=壁の前面(地・影・光) rim=ふち
@@ -13,7 +13,7 @@ const THEME = [
 ];
 const DARK = '#0b0d10', FAKE = ['🌿', '📜', '🍙', '🪄', '🏹'];
 const FEAT = { shop: '🐻', forge: '⚒️', spring: '⛲', chest: '🎁' };
-const featIcon = f => f.k === 'npc' ? (QUEST[f.q] || QUEST[0]).e : FEAT[f.k] || '🎁', itemIcon = i => i.medal ? '🏅' : i.gold ? '🪙' : i.grave ? '🪦' : ITEM[i.id].e;
+const featIcon = f => f.k === 'npc' ? (QUEST[f.q] || QUEST[0]).e : EVENT[f.k] ? EVENT[f.k].e : FEAT[f.k] || '🎁', itemIcon = i => i.medal ? '🏅' : i.gold ? '🪙' : i.grave ? '🪦' : ITEM[i.id].e;
 const BIG = new Set(Object.values(MON).filter(m => m.boss).map(m => m.e));
 // 小さな印のドット絵
 const INK = { k: '#1a1420', w: '#fffaf0', r: '#e0402e', b: '#3f86e0', c: '#a9d4ff', o: '#ff9a3c', y: '#ffe08a', g: '#c9c2cc', p: '#7c5aa8', P: '#b48ae0' };
@@ -344,7 +344,7 @@ class View {
   bigMap() {
     const k = Math.min((this.w - 32) / W, (this.h - 70) / H, 16), w = W * k, h = H * k, x = (this.w - w) / 2, y = (this.h - h) / 2 + 8, c = this.c;
     c.fillStyle = 'rgba(8,11,15,.86)'; c.fillRect(0, 0, this.w, this.h); this.plot(x, y, k);
-    const l = [['#fff', 'じぶん'], ['#1f7bff', 'かいだん'], ['#ffd34d', '道具'], ['#f0442f', 'てき'], ['#c79bff', 'お店など'], ['#ff9f43', '宝箱'], ['#4fe0cf', '旅人']], sw = Math.min(76, (this.w - 16) / 5);
+    const l = [['#fff', 'じぶん'], ['#1f7bff', 'かいだん'], ['#ffd34d', '道具'], ['#f0442f', 'てき'], ['#c79bff', '店・部屋'], ['#ff9f43', '宝箱'], ['#4fe0cf', '旅人']], sw = Math.min(76, (this.w - 16) / 5);
     c.font = '12px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
     l.forEach(([col, t], i) => { const lx = this.w / 2 + (i % 5 - 2.5) * sw + 6, ly = Math.max(14, y - 36) + Math.floor(i / 5) * 18; this.disc(lx, ly, 4, 4, col); c.fillStyle = '#eee8da'; c.fillText(t, lx + 8, ly + 1); });
   }

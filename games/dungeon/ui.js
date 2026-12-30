@@ -1,7 +1,7 @@
 // 我が家ダンジョン: 画面と操作
 (function () {
 'use strict';
-const { MON, ITEM, ABN, CLS, SPELL, QUEST, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, goalOf = () => null } = DungeonData, { Game, D, BAG } = Dungeon;
+const { MON, ITEM, ABN, CLS, SPELL, QUEST, EVENT, palOf, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, goalOf = () => null } = DungeonData, { Game, D, BAG } = Dungeon;
 const Net = DungeonNet, Snd = DungeonSound;
 const $ = id => document.getElementById(id);
 const h = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
@@ -113,14 +113,29 @@ function start(g) {
   game = g; aim = null; Snd.unlock();
   leaveVillage(); $('title').hidden = true; $('play').hidden = false; window.scrollTo(0, 0);
   view.avatar = run.av; view.map = false; view.aim = false; $('aim').hidden = true; view.resize(); view.setGame(g);
-  g.ev = []; save(); hud(); music();
+  $('banner').hidden = true; noteMet(new Set()); g.ev = []; save(); hud(); music();
 }
 function toTitle() { stopAuto(); if (game && game.s.over) settleFallen(slot(game.s.mode)); // 結果を見る前に出ても記録する
   game = null; run = null; $('play').hidden = true; $('title').hidden = false; close(); title(); Snd.bgm('title'); }
 const zone = f => f > 15 ? 3 : f > 10 ? 2 : f > 5 ? 1 : 0, ZONE = ['床下', '台所の裏', '屋根裏', 'うらの我が家'];
-const music = () => Snd.bgm(game.s.mons.some(m => MON[m.id].boss && !m.ally) ? 'boss' : ['area1', 'area2', 'area3', 'ura'][zone(game.s.floor)]);
+const music = () => Snd.bgm(game.s.mons.some(m => MON[m.id].boss && !m.ally) ? game.s.mons.some(m => m.mad && !m.ally) ? 'boss2' : 'boss' : ['area1', 'area2', 'area3', 'ura'][zone(game.s.floor)]);
 // 階についたときに、場所の名前を少しだけ出す(操作はとめない)
-function card() { const c = $('card'), f = game.s.floor; c.replaceChildren(h('small', {}, ZONE[zone(f)]), h('b', {}, f + '階')); c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; clearTimeout(card.t); card.t = setTimeout(() => { c.hidden = true; }, 1100); }
+function card() { const c = $('card'), f = game.s.floor; c.replaceChildren(h('small', {}, ZONE[zone(f)]), h('b', {}, f + '階'), ...(f % 5 ? [] : [h('small', {}, '階の主が まちかまえている…')])); c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; clearTimeout(card.t); card.t = setTimeout(() => { c.hidden = true; }, 1100); }
+// 大きなできごとを帯で知らせる(操作はとめない)
+function banner(e) { const b = $('banner'); b.className = e.c || ''; b.replaceChildren(h('b', {}, e.t), ...(e.s ? [h('small', {}, e.s)] : [])); b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 1900); }
+function bossHud() {
+  const s = game.s, m = s.mons.find(m => MON[m.id].boss && !m.ally), b = $('boss'); b.hidden = !m; if (!m) return;
+  b.className = m.mad ? 'mad' : ''; $('bossName').textContent = m.n; $('bossBar').style.width = Math.max(0, m.hp / m.mhp * 100) + '%'; $('bossNote').textContent = s.danger ? '赤い床から出よう！' : m.mad ? '本気' : '';
+  if (s.danger) $('banner').hidden = true; // よける場所をかくさない
+}
+// はじめて会った階を、この端末に覚えておく(図鑑の「はじめて会った階」)
+const whoami = () => Net.me ? Net.me.uid : 'guest';
+function firstMet(id) { const o = store.get('dg.first', {}) || {}; const v = (o[whoami()] || {})[id] || (o.guest || {})[id]; return Number.isInteger(v) ? v : 0; }
+function noteMet(old) {
+  const l = Object.keys(game.s.met).filter(id => !old.has(id) && !Net.meta.met[id]); if (!l.length) return;
+  const o = store.get('dg.first', {}), all = o && typeof o === 'object' && !Array.isArray(o) ? o : {}, me = all[whoami()] || (all[whoami()] = {});
+  for (const id of l) if (!me[id]) me[id] = game.s.floor; store.set('dg.first', all);
+}
 const BOSS = {
   b1: ['ぶわっはっは！ よくぞ ここまで来たな。', 'そうじ機から逃げて10年…。ためにためた ほこりの力、見せてやる！'],
   b2: ['グルル…。とびらを開けっぱなしにしたのは だれだ。', '賞味期限の切れたうらみ、冷たい息で 思い知れ！'],
@@ -135,7 +150,8 @@ function hud() {
   $('hFloor').textContent = s.floor + '階'; $('hLv').textContent = 'Lv' + p.lv; $('hGold').textContent = p.gold + '円';
   $('mpBox').hidden = !s.rpg; $('mpBar').style.width = (p.mmp ? p.mp / p.mmp * 100 : 0) + '%'; $('mpText').textContent = `MP ${p.mp || 0} / ${p.mmp || 0}`; $('aLog').textContent = s.rpg ? 'じゅもん' : 'きろく'; $('aLog').disabled = !!s.rpg && !game.spells().length;
   document.querySelector('.hp').classList.toggle('low', p.hp <= p.mhp * .25);
-  if (p.guard > 0) st.push('守りアップ'); if (p.cheer > 0) st.push('応援中'); if (p.poison) st.push('毒'); if (p.conf) st.push('混乱'); if (p.fast) st.push('すばやい'); if (p.slow) st.push('のろのろ'); if (p.str < p.mstr) st.push('ちから低下');
+  bossHud();
+  if (p.bless) st.push('おまもり'); if (p.guard > 0) st.push('守りアップ'); if (p.cheer > 0) st.push('応援中'); if (p.poison) st.push('毒'); if (p.conf) st.push('混乱'); if (p.fast) st.push('すばやい'); if (p.slow) st.push('のろのろ'); if (p.str < p.mstr) st.push('ちから低下');
   $('hState').textContent = st.join('・');
   $('hpBar').style.width = Math.max(0, p.hp / p.mhp * 100) + '%'; $('hpText').textContent = `HP ${p.hp} / ${p.mhp}`;
   $('foodBar').style.width = p.food + '%'; $('foodText').textContent = `おなか ${p.food}`; document.querySelector('.food').classList.toggle('low', p.food <= 20);
@@ -150,25 +166,27 @@ const ammo = () => game.s.p.bag.filter(i => ITEM[i.id].t === 'ammo').sort((a, b)
 // すべての行動はここを通る
 function act(a) {
   if (!game || game.s.over) return false;
-  const floor = game.s.floor, used = game.act(a), ev = game.ev; game.ev = [];
+  const floor = game.s.floor, old = new Set(Object.keys(game.s.met)), used = game.act(a), ev = game.ev; game.ev = [];
   const moved = game.s.floor !== floor; if (moved) { view.setGame(game); music(); card(); }
   view.push(ev); view.refresh();
-  const heard = new Set();
+  const heard = new Set(); noteMet(old);
   let dlg = null; const learn = [];
   for (const e of ev) {
     if (e.k === 'snd' && !heard.has(e.n)) { heard.add(e.n); Snd.play(e.n); }
     if (e.k === 'grave' && e.g.id) Net.takeGrave(e.g.id);
     if (e.k === 'dlg') dlg = e;
+    if (e.k === 'banner') banner(e);
     if (e.k === 'learn') learn.push(`${SPELL[e.id].n}の じゅもんを おぼえた！　${SPELL[e.id].d}（MP${SPELL[e.id].mp}）`);
   }
   if (heard.has('ouch') && navigator.vibrate) navigator.vibrate(20);
   hud(); save();
   if (game.s.over) { stopAuto(); release(); Snd.play(game.s.over.alive ? 'win' : 'over'); Snd.bgm(null); setTimeout(ending, 700); return used; }
-  const after = () => { if (dlg && game && !game.s.over) ({ shop, forge, clear: cleared, npc: quest })[dlg.w](dlg.f); };
+  const after = () => { if (dlg && game && !game.s.over) ({ shop, forge, clear: cleared, npc: quest, event })[dlg.w](dlg.f); };
   if (learn.length) { release(); talk(run.av, `レベル${game.s.p.lv}！`, learn, after); }
   else if (moved && game.s.floor % 5 === 0 && game.s.rpg) { release(); bossTalk(after); }
   else if (dlg) { release(); after(); }
-  if (heard.has('win')) music();
+  if (heard.has('win') || heard.has('roar')) music();
+  if (heard.has('roar') && navigator.vibrate) navigator.vibrate([60, 40, 90]);
   return used;
 }
 
@@ -252,7 +270,7 @@ function say(t) { game.msg(t); game.ev = []; hud(); }
 $('aAuto').onclick = () => {
   if (auto) return stopAuto(); if (!game || aim) return;
   if (game.foes().some(m => !m.sleep)) return say('敵が近くにいる！ たんけんは あとで。');
-  walk(() => game.explore(), () => say(game.s.stairs && !game.foes().length ? 'この階は だいたい見てまわった。' : 'これ以上 進める場所がない。'));
+  walk(() => game.explore(), () => say(game.s.stairs && !game.foes().length ? (e => e ? `この階は だいたい見た。「${EVENT[e.k].n}」が まだあるよ。` : 'この階は だいたい見てまわった。')(game.s.feats.find(f => EVENT[f.k] && !f.used && !f.st && game.s.seen[f.y * Dungeon.W + f.x])) : 'これ以上 進める場所がない。'));
   if (auto) $('aAuto').className = 'go';
 };
 function goStairs() { act({ t: 'stairs' }); }
@@ -277,6 +295,21 @@ function quest(n) {
   if (f.st === 1) return talk(q.e, q.n, ['ほんとうに やっつけてくれたんだね！'], go);
   talk(q.e, q.n, [`${q.a} ${f.need}匹、たおしてくれないかな？`], null, [btn('引きうける', go, 'go'), bye]);
 }
+function event(n) { // イベント部屋
+  const f = game.s.feats[n], v = EVENT[f.k], v0 = game.fee(f), poor = game.s.p.gold < v0, no = btn('やめておく', close), go = o => () => { close(); act({ t: 'event', f: n, o }); };
+  const pay = (text, o) => { const b = btn(`${text}（${v0}円）`, go(o), 'go'); b.disabled = poor; return b; };
+  const money = `いまのお金は ${game.s.p.gold}円。${poor ? 'お金が たりないようだ。' : ''}`;
+  if (f.k === 'seer') return talk(v.e, v.n, [v.a, money], null, [pay('この階を 見とおす', 'map'), pay('持ちものの正体を きく', 'bag'), no]);
+  if (f.k === 'well') return talk(v.e, v.n, [v.a, `${money}あと${3 - (f.n || 0)}回 投げられる。`], null, [pay('お金を 投げる'), no]);
+  if (f.k === 'bell') return talk(v.e, v.n, [v.a], null, [btn('鐘を 鳴らす', go(), 'go'), no]);
+  const it = game.s.p.bag.find(i => ITEM[i.id].t === 'food');
+  talk(v.e, v.n, [v.a], null, it ? [btn(`${game.nameOf(it)}を おそなえする`, go(), 'go'), no] : [btn('いまは 食べものがない', close)]);
+}
+function pals() { // 仲間のようす
+  const l = game.s.mons.filter(m => m.ally);
+  open([h('h2', {}, `仲間のようす　${l.length}匹`), l.length ? h('div', { className: 'list' }, ...l.map(m => { const k = game.s.ext && palOf(m.id); return row(MON[m.id].e, `${m.n}　Lv${m.lv}`, k ? `特技「${k.n}」：${k.d}` : 'まっすぐ たたかう', `HP ${Math.ceil(m.hp)} / ${m.mhp}`); })) : h('p', {}, 'いまは仲間がいない。弱らせた敵に なかまクッキーを投げてみよう。'),
+    h('p', { className: 'dim' }, '仲間は 敵を3匹たおすごとに強くなります。'), btns(btn('とじる', close, 'go'))]);
+}
 $('aBag').onclick = () => bag();
 $('aShoot').onclick = () => { const a = game && ammo(); if (a) startAim({ t: 'throw', u: a.u }); };
 function startAim(a) { stopAuto(); close(); view.map = false; aim = a; view.aim = true; $('aim').hidden = false; view.refresh(); }
@@ -294,10 +327,16 @@ function info(it) {
   return d.d || TYPE[d.t];
 }
 const sorted = () => game.s.p.bag.slice().sort((a, b) => worn(b) - worn(a) || ORDER.indexOf(ITEM[a.id].t) - ORDER.indexOf(ITEM[b.id].t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.u - b.u));
+// 体力が半分より少ないとき、もちものの一番上に回復の近道を出す
+function quick() {
+  const p = game.s.p; if (p.hp > p.mhp / 2) return null;
+  const it = ['heal', 'heal2', 'pudd'].map(id => p.bag.find(i => i.id === id)).find(i => i && game.isKnown(i.id)); if (!it) return null;
+  const b = btns(btn(`いそいで回復（${game.nameOf(it)}）`, () => { close(); act({ t: 'use', u: it.u }); }, 'go')); b.style.margin = '6px 0 8px'; return b;
+}
 function bag() {
   if (!game || game.s.over || aim) return;
   open([h('h2', {}, `もちもの ${game.s.p.bag.length} / ${BAG}`), h('p', { className: 'dim' }, `攻撃 ${Math.round(game.atk())}　守備 ${Math.round(game.def())}　ちから ${game.s.p.str}`),
-    h('div', { className: 'list' }, ...sorted().map(i => row(ITEM[i.id].e, game.nameOf(i), info(i), worn(i) ? '装備中' : '', () => itemMenu(i)))), btns(btn('とじる', close))]);
+    quick(), h('div', { className: 'list' }, ...sorted().map(i => row(ITEM[i.id].e, game.nameOf(i), info(i), worn(i) ? '装備中' : '', () => itemMenu(i)))), btns(btn('とじる', close))]);
 }
 function itemMenu(it) {
   const d = ITEM[it.id], t = d.t, b = [], go = a => () => { close(); act(a); };
@@ -347,7 +386,7 @@ function ending() {
 }
 $('menu').onclick = () => {
   if (!game || aim) return;
-  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), ...soundBtns(() => $('menu').onclick()), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.s.cleared ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
+  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), ...soundBtns(() => $('menu').onclick()), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.s.cleared ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
 };
 
 // ---- ランキング・図鑑・遊び方 ----
@@ -376,8 +415,17 @@ function dex(tab) {
   }
   const ids = mon ? Object.keys(MON) : Object.keys(ITEM), src = mon ? 'met' : 'got', has = id => (m[src][id] || 0) || s[src][id];
   const kills = id => Math.max(0, (m.met[id] || 0) - 1) + Math.max(0, (s.met[id] || 0) - 1);
-  open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs,
-    h('div', { className: 'list' }, ...ids.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) return row('❔', '？？？', ''); const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : ''); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}`)); return r; })), btns(btn('とじる', close))]);
+  const page = id => { // くわしいページ。たおした数がふえると、わかることもふえる
+    const d = MON[id], n = kills(id), k = palOf(id), f = firstMet(id), v = [], add = (a, b) => v.push(h('dt', {}, a), h('dd', {}, b));
+    add('たおした数', n + '匹'); add('いる場所', whereOf(id)); if (f) add('はじめて', `${f}階で会った`);
+    const q = (x, l) => l[l.findIndex(a => x < a[0])][1];
+    if (id !== 'dog') { add('強さ', n >= 1 ? `体力 ${q(d.hp, [[20, '少ない'], [50, 'ふつう'], [100, '多い'], [1e9, 'とても多い']])}・攻撃 ${q(d.at, [[9, '弱い'], [20, 'ふつう'], [32, '強い'], [1e9, 'とても強い']])}・守り ${q(d.df, [[3, 'やわらかい'], [9, 'ふつう'], [1e9, 'かたい']])}` : '1匹たおすと わかる'); add('はやさ', d.sp > 1 ? '1ターンに2回うごく' : d.sp < 1 ? '2ターンに1回うごく' : 'ふつう'); }
+    if (!d.boss) add('仲間になると', d.ab === 'flee' ? '仲間には ならない' : id !== 'dog' && n < 3 ? `あと${3 - n}匹たおすと わかる` : k ? `特技「${k.n}」：${k.d}` : 'まっすぐ たたかってくれる');
+    open([h('div', { className: 'big' }, face(d.e), h('h2', {}, d.n)), h('p', {}, d.d), h('dl', { className: 'facts' }, ...v), btns(btn('図鑑にもどる', () => dex(), 'go'), btn('とじる', close))], () => dex());
+  };
+  const spot = ZONE.map((z, i) => { const l = ids.filter(id => mon && (MON[id].boss ? +id.slice(1) - 1 === i : MON[id].lo && zone(MON[id].lo) === i)); return `${z} ${l.filter(has).length}/${l.length}`; }).join('・');
+  open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs, mon ? h('p', { className: 'dim' }, `${spot}　名前をタップすると くわしく見られます。`) : null,
+    h('div', { className: 'list' }, ...ids.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) return row('❔', '？？？', ''); const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '', mon ? () => page(id) : undefined); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}`)); return r; })), btns(btn('とじる', close))]);
 }
 function help() {
   const p = t => h('p', {}, t), t = x => h('h3', {}, x);
@@ -386,13 +434,14 @@ function help() {
     t('困ったら'), p('囲まれたら通路に下がって1匹ずつ。まんなかの●は足ぶみで、体力が少しずつ回復します。あやしい草や杖は、ピンチの前に試しておくと安心です。'),
     t('じゅもん'), p('レベルが上がると覚えます。覚えるじゅもんは職業ごとにちがいます。MPは歩いていると少しずつ戻ります。'),
     t('宝箱と旅人'), p('宝箱は、体当たりであけます。頭に「！」が出ている旅人は、たのみごとを聞くとお礼をくれます。ダンジョンで見つけた「我が家のメダル」は、ためると冒険に持っていけるおくりものが増えます。'),
-    t('なかま'), p('弱らせた敵に、なかまクッキーを投げると仲間になることがあります。'),
+    t('ふしぎな部屋'), p('2階から先では、うらない師・ねがいの井戸・ためしの鐘・おじぞうさまに出会うことがあります。体当たりで話しかけて、どうするか選びましょう。'),
+    t('なかま'), p('弱らせた敵に、なかまクッキーを投げると仲間になることがあります。仲間は、敵だったときの特技で助けてくれます。メニューの「仲間のようす」で見られます。'),
     t('ボス'), p('5階ごとにボスがいます。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。'),
     t('たおれたら'), p('レベルも道具もなくなり、最初からです。図鑑と新しい職業は残ります。とちゅうでやめても、続きから遊べます。'), btns(btn('とじる', close, 'go'))]);
 }
 // ---- 冒険の村 ----
 let village = null;
-const TIPS = ['ほこり大王は 力をためると床が赤くなるの。赤くない床へ 逃げるのよ。', 'あやしい草は、元気なうちに飲んで たしかめておくと安心よ。', '囲まれたら 通路に下がりなさい。1匹ずつなら こわくないわ。', '店の人は、いらない装備も 買いとってくれるわよ。', '弱らせてから なかまクッキーを投げると、仲間になりやすいの。', 'かじやでは、のこしたい装備を さきに選ぶのよ。', 'おなかがすいたら 早めにおにぎりを食べなさいね。', 'じゅもんのMPは、歩いていると 少しずつ戻るのよ。'];
+const TIPS = ['ほこり大王は 力をためると床が赤くなるの。赤くない床へ 逃げるのよ。', 'あやしい草は、元気なうちに飲んで たしかめておくと安心よ。', '囲まれたら 通路に下がりなさい。1匹ずつなら こわくないわ。', '店の人は、いらない装備も 買いとってくれるわよ。', '弱らせてから なかまクッキーを投げると、仲間になりやすいの。', 'かじやでは、のこしたい装備を さきに選ぶのよ。', 'おなかがすいたら 早めにおにぎりを食べなさいね。', 'じゅもんのMPは、歩いていると 少しずつ戻るのよ。', 'おじぞうさまに 食べものをおそなえすると、ピンチのとき まもってくれるわ。', 'ためしの鐘は、元気なときだけ 鳴らしなさいね。ほうびは いいものよ。'];
 // 家族ランキングにいる人が、村にも立っている
 function folk() {
   const seen = new Set([Net.me && Net.me.uid]), fam = [...Net.ranking('normal'), ...Net.ranking('easy'), ...Net.ranking('daily', today())].filter(r => r.uid && !seen.has(r.uid) && seen.add(r.uid)).slice(0, 4);

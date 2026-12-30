@@ -35,6 +35,10 @@ const MON = {
   tanuki: { n:'ばけばけダヌキ', e:'🦝', lo:12, hi:18, hp:66, at:24, df:5, ex:85, ab:'trick', rpg:1, d:'持ちものを1つ べつの物に化かしてしまう。たおすと必ず道具を落とす。' },
   shadow: { n:'よふかしの影', e:'👤', lo:16, hi:99, hp:85, at:33, df:7, ex:150, ab:'lurk', rpg:1, d:'床の影にもぐって、いきなり背後に出てくる。かべを背にすると安心。' },
   mirror: { n:'あべこべかがみ', e:'🪞', lo:16, hi:99, hp:95, at:31, df:12, ex:160, ab:'mirror', rpg:1, d:'まっすぐ飛ぶじゅもんと杖を はねかえす。たたくか、矢をうとう。' },
+  // ext:1 は 2026-12-31 からの冒険(s.ext)だけに出る。e は絵文字のかわりの名前(絵は sprites2.js)
+  crab:   { n:'せんたくばさみガニ', e:'カニ', lo:4, hi:9, hp:26, at:9, df:4, ex:18, ab:'pinch', ext:1, d:'はさまれると、しばらく動きがおそくなる。からは かたいが、じゅもんに弱い。' },
+  moth:   { n:'でんきガ', e:'ガ', lo:8, hi:14, hp:40, at:15, df:3, ex:40, ab:'mpeat', ext:1, d:'あかりのかわりに MPをすいとる。じゅもんは 早めに使ってしまおう。' },
+  pig:    { n:'へそくりブタ', e:'ちょきんばこ', lo:3, hi:99, hp:30, at:5, df:3, ex:25, ab:'flee', coin:1, rare:1, ext:1, d:'へそくりを かかえて逃げまわる。たおすと お金をたくさん落とす。' },
   b1:     { n:'ほこり大王', e:'🌪️', lo:0, hi:0, hp:125, at:13, df:2, ex:110, boss:1, pat:'ring', sum:'dust', d:'5階の主。力をためたら、赤い床から出よう。' },
   b2:     { n:'れいぞうこドラゴン', e:'🐲', lo:0, hi:0, hp:210, at:19, df:6, ex:350, boss:1, dr:1, pat:'cross', sum:'frog', d:'10階の主。たて・よこ・ななめに冷気をはく。' },
   b3:     { n:'屋根裏の大魔王', e:'😈', lo:0, hi:0, hp:360, at:27, df:10, ex:900, boss:1, pat:'stripe', sum:'bomb', d:'15階の主。たおせば我が家に平和がもどる。' },
@@ -100,6 +104,10 @@ const ITEM = {
   arrow: { t:'ammo', n:'木の矢', e:'🏹', v:7, w:9, lo:1, p:10, d:'まっすぐ遠くまで飛ぶ' },
   arrow2:{ t:'ammo', n:'鉄の矢', e:'🏹', v:14, w:5, lo:6, p:25, d:'まっすぐ遠くまで飛ぶ。強い' },
   stone: { t:'ammo', n:'小石', e:'🪨', v:5, w:5, lo:1, p:5, d:'まっすぐ飛ぶ' },
+  // ext:1 は 2026-12-31 からの冒険だけに出る
+  mpup:  { t:'herb', n:'まりょくの草', e:'🌿', w:5, lo:2, p:400, ext:1, d:'MPが全回復。満タンなら最大MP +2' },
+  bond:  { t:'scroll', n:'なかよしの巻物', e:'📜', w:4, lo:3, p:500, ext:1, d:'仲間みんなが元気になって強くなる。仲間がいなければ なかまクッキーが出る' },
+  pull:  { t:'wand', n:'ひきよせの杖', e:'🪄', w:4, lo:2, p:500, ext:1, d:'はなれた敵を目の前まで引きよせる' },
   cookie:{ t:'cookie', n:'なかまクッキー', e:'🍪', w:6, lo:2, p:600, d:'敵に投げると仲間になることがある。弱らせるほど成功しやすい' },
 };
 const ABN = { fan:'前3方向を攻撃', stun:'ときどき気絶させる', crit:'会心が出やすい', dragon:'ドラゴンに2倍', drain:'与えたダメージで回復',
@@ -133,6 +141,31 @@ const QUEST = [
   { t:'food', e:'👴', n:'はらぺこじいさん', a:'もう3日も何も食べとらん…。食べものを1つ、わけてくれんか。', b:'うまい！ 生きかえったわい。お礼にこれをやろう。' },
   { t:'kill', e:'👧', n:'さがしもの中の子', a:'おとしものを取りにいきたいの。この階のモンスターを', b:'ありがとう！ たからもの、わけてあげるね。' },
 ];
+// イベント部屋。1つの階に多くても1つ。e は絵の名前
+const EXT_FROM = '2026-12-31'; // この日の「今日のダンジョン」から新しい並びになる(前の日の地形は変えない)
+const EVENT = {
+  seer: { n:'うらない師', e:'うらない師', a:'いらっしゃい…。水晶玉に 何をたずねるかね？' },
+  well: { n:'ねがいの井戸', e:'井戸', a:'お金を投げると、いいことが あるかもしれない。' },
+  bell: { n:'ためしの鐘', e:'鐘', a:'「鳴らす者に 試練と ほうびを」と書いてある。鳴らすと 敵が集まってくる！' },
+  jizo: { n:'おじぞうさま', e:'おじぞうさま', a:'食べものを おそなえすると、たおれそうなとき 一度だけ まもってくれるという。' },
+};
+// 仲間の特技。敵のときの特技(ab)で決まる。ポチだけは dog。cd=つぎに使えるまでのターン
+const PAL = {
+  heal:   { n:'てあて', cd:14, d:'体力が減った主人公を 回復してくれる' },
+  shoot:  { n:'水でっぽう', cd:5, d:'はなれた敵を まっすぐ撃つ' },
+  fire:   { n:'ほのおのいき', cd:8, d:'はなれた敵に 炎をはく' },
+  toss:   { n:'石なげ', cd:5, d:'はなれた敵に 石を投げる' },
+  sleep:  { n:'こもり歌', cd:15, d:'近くの敵を 眠らせる' },
+  magic:  { n:'まよいの魔法', cd:12, d:'はなれた敵を 混乱させる' },
+  pack:   { n:'とおぼえ', cd:25, d:'仲間みんなの攻撃を しばらく強くする' },
+  cheer:  { n:'おうえんダイコ', cd:25, d:'仲間みんなの攻撃を しばらく強くする' },
+  poison: { n:'しびれ胞子', cd:8, d:'となりの敵の攻撃を 弱くする' },
+  pinch:  { n:'はさみうち', cd:8, d:'となりの敵の動きを おそくする' },
+  mpeat:  { n:'おすそわけ', cd:20, d:'減ったMPを 少しわけてくれる' },
+  steal:  { n:'こっそり', cd:20, d:'となりの敵から お金をとってくる' },
+  dog:    { n:'くんくん', cd:4, d:'近くに かくれたワナを 見つける' },
+};
+const palOf = id => PAL[id === 'dog' ? 'dog' : MON[id].ab] || null;
 // メダルを集めた合計で、冒険に持っていけるおくりものが増える(今日のダンジョンには持ちこめない)
 const GIFT = [[3,'heal'],[8,'cookie'],[15,'haste'],[25,'heal2'],[40,'rpow'],[60,'revive']];
 const TRAP = {
@@ -212,6 +245,6 @@ const TEAM = [
   { k:'medals', e:'🏅', n:'みんなで メダルをあつめる', u:'枚', steps:[10, 50, 150] },
   { k:'runs',   e:'🍙', n:'みんなで 冒険に出かける', u:'回', steps:[10, 50, 200] },
 ];
-root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, GIFT, GOAL, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
+root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, EXT_FROM, PAL, palOf, GIFT, GOAL, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
 if (typeof module !== 'undefined') module.exports = root.DungeonData;
 })(typeof window !== 'undefined' ? window : globalThis);
