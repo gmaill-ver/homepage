@@ -83,7 +83,7 @@ class Game {
     }
     return false;
   }
-  inCheck(side = this.side) { return this.attacked(this.king[side > 0 ? 0 : 1], -side); }
+  inCheck(side = this.side) { const k = this.king[side > 0 ? 0 : 1]; return k >= 0 && this.attacked(k, -side); } // 詰将棋の攻方は玉なし(-1)
 
   // 手は整数: 移動元(0-80、打つ手は81+駒) | 移動先<<7 | 成り<<14
   pseudo(capturesOnly) {
@@ -245,7 +245,8 @@ function evaluate(g) {
   return v * g.side + 15;
 }
 
-function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0 } = {}) {
+function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0 } = {}) {
+  if (shallow && maxDepth > 1 && Math.random() < shallow) maxDepth--; // ときどき1手浅く読む(強さの段差をなめらかにする)
   if (random && Math.random() < random) {
     const all = g.legal();
     if (all.length) return { move: all[Math.random() * all.length | 0], depth: 0, score: 0 };
@@ -354,7 +355,7 @@ function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0 } = {}) {
       g.make(m);
       let v;
       if (seen.has(g.key())) v = g.inCheck() ? -MATE / 2 : 0; // 連続王手の千日手は避ける
-      else if (noise) v = -search(depth - 1, -Infinity, Infinity, 1, true);
+      else if (noise) v = -search(depth - 1, -Infinity, noise - alpha, 1, true); // 揺れを足しても選ばれない手は正確に読まない
       else if (!iterBest) v = -search(depth - 1, -Infinity, -alpha, 1, true);
       else {
         v = -search(depth - 1, -alpha - 1, -alpha, 1, true);
@@ -378,22 +379,39 @@ function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0 } = {}) {
   return { move: best, depth: reached, score };
 }
 
-// 強さ 1〜100 を思考の設定にする。低いほど浅く読み、評価に揺れを足し、ときどきでたらめに指す
+// 強さ 1〜100 を思考の設定にする。低いほど浅く読み、評価に揺れを足し、ときどきでたらめに指す。
+// 数字は自動対局で勝率を測って決めた(10上の強さが7〜9割台で勝つ。80より上は考える時間で差を付ける)。間の強さは前後の行から比例で求める
+const LEVELS = [ // 強さ, 読む深さ, 評価の揺れ, でたらめの割合, 1手浅く読む割合
+  [1, 1, 1300, .65, 0], [10, 1, 800, .3, 0], [20, 1, 450, .1, 0], [30, 2, 300, .02, .5],
+  [40, 2, 120, 0, 0], [50, 3, 90, 0, .45], [60, 3, 10, 0, 0], [70, 4, 0, 0, 0], [80, 5, 0, 0, 0]
+];
 function levelParams(n) {
-  const mix = (a, b, x) => Math.round(a + (b - a) * x);
-  if (n <= 20) return { ms: 1500, maxDepth: 1, noise: mix(900, 220, (n - 1) / 19), random: Math.max(0, (16 - n) / 30) };
-  if (n <= 40) return { ms: 1500, maxDepth: 2, noise: mix(260, 70, (n - 21) / 19), random: 0 };
-  if (n <= 60) return { ms: 1500, maxDepth: 3, noise: mix(80, 10, (n - 41) / 19), random: 0 };
-  return { ms: Math.round(300 * Math.pow(40, (n - 61) / 39)), maxDepth: 32, noise: 0, random: 0 }; // 0.3秒〜12秒
+  if (n > 80) return { ms: Math.round(300 * Math.pow(40, (n - 81) / 19)), maxDepth: 32, noise: 0, random: 0, shallow: 0 }; // 0.3秒〜12秒
+  const i = Math.max(1, LEVELS.findIndex(l => n <= l[0])), a = LEVELS[i - 1], b = LEVELS[i], x = (n - a[0]) / (b[0] - a[0]);
+  const mix = k => a[k] + (b[k] - a[k]) * x;
+  // 前の行のほうが浅い時は「浅く読む割合」を1から減らしていく
+  const shallow = a[1] < b[1] ? 1 + (b[4] - 1) * x : mix(4);
+  return { ms: n > 60 ? 2000 : 1500, maxDepth: b[1], noise: Math.round(mix(2)), random: mix(3), shallow };
 }
-const api = { Game, think, evaluate, levelParams, HANDICAPS };
+// 振り返り用: 先手から見た形勢(点)。短い時間だけ読むので目安
+function rate(g, ms = 70) {
+  const res = g.result();
+  if (res) return { v: res.winner * MATE, best: 0 };
+  const r = think(g, { ms, maxDepth: 5 });
+  return { v: r.score * g.side, best: r.move };
+}
+const api = { STEP, SLIDE, rate, Game, think, evaluate, levelParams, HANDICAPS };
 if (typeof module !== 'undefined') module.exports = api;
 else root.Shogi = api;
 
 // Web Worker として動くとき: 指し手の列を受け取り、次の手を返す
 if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof module === 'undefined') {
   self.onmessage = e => {
-    const { id, moves, level, handicap, params } = e.data, g = new Game(handicap); // params はヒント用(強さの設定とは別)
+    const { id, moves, level, handicap, params, review } = e.data, g = new Game(handicap); // params はヒント用(強さの設定とは別)
+    if (review) { // 振り返り: 開始の局面から1手ずつ形勢を返す
+      for (let i = 0; i <= moves.length; i++) { if (i) g.play(moves[i - 1]); self.postMessage({ id, i, ...rate(g) }); }
+      return;
+    }
     moves.forEach(m => g.play(m));
     self.postMessage({ id, ...think(g, params || levelParams(level)) });
   };

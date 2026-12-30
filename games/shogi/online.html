@@ -9,6 +9,7 @@
 </head>
 <body>
 <nav><a href="../">← ゲーム</a><h1>将棋（家族）</h1><span id="info"></span></nav>
+<div id="net" role="status" hidden></div>
 <div class="stand" id="st-top"></div>
 <div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
 <div class="stand" id="st-bot"></div>
@@ -16,7 +17,8 @@
 <div class="row" id="seats" hidden><button class="go" id="sit1">先手で座る</button><button class="go" id="sit2">後手で座る</button></div>
 <div class="row" id="end" hidden><button class="go" id="again"></button></div>
 <div class="row"><button id="undo">待った</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
-<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="sound"></button></div>
+<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="sound"></button></div>
+<div class="row"><button id="tap2"></button><button id="share">観戦リンクをコピー</button><button id="flip" hidden>盤の向き</button></div>
 <div id="kifu" hidden><div id="klist"></div><div class="row"><button id="kcopy">棋譜をコピー</button></div></div>
 <div class="over" id="setup" hidden><div class="box">
   今の対局は消えて、2人とも新しい盤になります
@@ -56,10 +58,13 @@ const fresh = handicap => ({ handicap, moves: [], sente: null, gote: null, resig
 const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('時間切れ')), ms))]);
 const KEEP = 'shogiOnline.last';
 let synced = false; // サーバーの内容を一度でも受け取ったか
+// ?watch=1 は観戦専用: 席や操作のボタンを出さず、座っている人が開いても指せない
+const WATCH = new URLSearchParams(location.search).get('watch') === '1';
+let flip = false, pend = null, okAt = 0; // 観戦の盤の向き / 2度押しで待っているマス / 最後にサーバーと話せた時刻
 let me = null, data = null, game = null, sel = null, busy = false;
 
-const mySide = () => !data || !me ? 0 : data.sente && data.sente.uid === me.uid ? 1 : data.gote && data.gote.uid === me.uid ? -1 : 0;
-const view = () => mySide() || 1;
+const mySide = () => WATCH || !data || !me ? 0 : data.sente && data.sente.uid === me.uid ? 1 : data.gote && data.gote.uid === me.uid ? -1 : 0;
+const view = () => mySide() || (flip ? -1 : 1);
 const result = () => data.resigned ? { winner: -data.resigned, reason: '投了' } : game.result();
 
 function fail(e) {
@@ -95,7 +100,7 @@ function apply(d, old) {
   if (data && d.rev < data.rev) return;
   shown = text;
   const same = data && data.no === d.no, moved = same && d.moves.length > data.moves.length, ended = same && !!result();
-  data = d; game = new Game(d.handicap); d.moves.forEach(m => game.play(m)); sel = null;
+  data = d; game = new Game(d.handicap); d.moves.forEach(m => game.play(m)); sel = pend = null;
   $('promo').hidden = true;
   render();
   if (moved && game.side === mySide() && navigator.vibrate) navigator.vibrate(150);
@@ -131,14 +136,25 @@ async function check() {
   try {
     const d = await limit(ask(), 7000), before = shown;
     if (misses > 2) shown = '';
-    misses = 0;
+    misses = 0; okAt = Date.now(); showNet();
     if (!d && !data) change(cur => cur); // まだ対局が1つも無い
     if (d && !busy) { apply(d); if (before && shown !== before) { live = false; changedAt = Date.now(); } }
-  } catch (e) { if (++misses > 2 || e.code) fail(e); }
+  } catch (e) { misses++; showNet(); if (misses > 2 || e.code) fail(e); }
   asking = false;
   again();
 }
 document.addEventListener('visibilitychange', check);
+// 通信が切れている時だけ、盤の上に帯を出す
+function showNet() {
+  const off = navigator.onLine === false, bad = off || misses > 1, sec = Math.round((Date.now() - okAt) / 1000);
+  $('net').hidden = !bad;
+  const ago = okAt ? `（盤は${sec < 60 ? sec + '秒' : Math.floor(sec / 60) + '分'}前のもの）` : '';
+  const text = !bad ? '' : (off ? 'インターネットにつながっていません' : '通信が切れています。つなぎ直しています…') + ago;
+  if ($('net').textContent !== text) $('net').textContent = text;
+}
+setInterval(() => { if (!document.hidden && me) showNet(); }, 5000);
+addEventListener('offline', showNet);
+addEventListener('online', () => { showNet(); check(); });
 
 let authed = false;
 setTimeout(() => { if (!authed) $('msg').innerHTML = 'つながりません。<a href="">ここを押して開き直す</a>'; }, 9000);
@@ -153,6 +169,7 @@ firebase.auth().onAuthStateChanged(user => {
     if (!snap.exists) { change(cur => cur); return; }
     if (busy) return; // 送っている途中の古い内容で、動かした駒を戻さない
     const before = shown;
+    if (!snap.metadata.fromCache) { okAt = Date.now(); misses = 0; showNet(); }
     apply(snap.data());
     if (before && shown !== before) { live = true; changedAt = Date.now(); } // お知らせのほうが先に届いた
   }, fail);
@@ -193,6 +210,7 @@ function render() {
     if (check === sq) d.classList.add('chk');
     if (attackers.includes(sq)) d.classList.add('atk');
     if (list.some(m => (m >> 7 & 127) === sq)) { d.classList.add('can'); if (p) d.classList.add('cap'); }
+    if (pend === sq) d.classList.add('pend');
     if (p) d.appendChild(piece(p));
     d.onclick = () => tap(sq);
     board.appendChild(d);
@@ -202,26 +220,28 @@ function render() {
     const el = $(id); el.replaceChildren();
     el.classList.toggle('turn', !res && !!data.sente && !!data.gote && game.side === side);
     const w = document.createElement('span'); w.className = 'who'; w.textContent = nameOf(side); el.appendChild(w);
+    if (el.classList.contains('turn')) { const b = document.createElement('em'); b.textContent = side === mine ? 'あなたの番' : '考え中'; w.appendChild(b); }
     for (let t = 7; t >= 1; t--) {
       const n = game.hand[side > 0 ? 0 : 1][t];
       if (!n) continue;
       const h = document.createElement('div'); h.className = 'h' + (sel === 81 + t && side === game.side ? ' sel' : '');
       h.appendChild(piece(t * side));
       if (n > 1) { const b = document.createElement('b'); b.textContent = n; h.appendChild(b); }
-      h.onclick = () => { if (side === mine && myTurn()) { sel = sel === 81 + t ? null : 81 + t; render(); } };
+      h.onclick = () => { if (side === mine && myTurn()) { sel = sel === 81 + t ? null : 81 + t; pend = null; render(); } };
       el.appendChild(h);
     }
   }
   $('info').textContent = `${HANDICAPS[data.handicap].name}・${data.moves.length}手`;
-  $('seats').hidden = !!mine || (!!data.sente && !!data.gote);
+  $('seats').hidden = WATCH || !!mine || (!!data.sente && !!data.gote);
   $('sit1').disabled = !!data.sente; $('sit2').disabled = !!data.gote;
   $('msg').textContent = !synced ? '接続しています…（前回の盤面）' : res ? (res.winner === 0 ? '引き分け' : nameOf(res.winner) + 'の勝ち') + '（' + res.reason + '）'
-    : !data.sente || !data.gote ? (mine ? '相手が座るのを待っています' : '席を選んでください')
+    : !data.sente || !data.gote ? (mine ? '相手が座るのを待っています' : WATCH ? '観戦中：対局が始まるのを待っています' : '席を選んでください')
     : data.undoBy && data.undoBy !== mine ? '相手が「待った」を頼んでいます（待ったを押すと戻ります）'
     : data.undoBy ? '「待った」の返事を待っています'
-    : !mine ? (check >= 0 ? '観戦中（王手）' : '観戦中')
+    : !mine ? `観戦中：${nameOf(game.side)}の番です` + (check >= 0 ? '（王手）' : '')
+    : pend !== null ? '同じマスをもう一度押すと指します'
     : game.side === mine ? (check >= 0 ? '王手をされています。玉を守ってください' : 'あなたの番です')
-    : check >= 0 ? '王手をかけました。相手の番です' : '相手の番です';
+    : check >= 0 ? `王手をかけました。${nameOf(game.side)}の番です` : `${nameOf(game.side)}の番です。待っています…`;
   $('msg').className = !synced ? '' : res ? 'fin' : mine && game.side === mine && check >= 0 ? 'warn' : '';
   // 再戦は、座っている2人のどちらかが押せる
   $('end').hidden = !synced || !res || !mine || !data.sente || !data.gote;
@@ -230,10 +250,16 @@ function render() {
   if (!synced) $('seats').hidden = true;
   $('undo').disabled = !synced || !mine || !data.moves.length || data.undoBy === mine;
   $('resign').disabled = !synced || !mine || !!res;
+  $('new').disabled = WATCH || !synced;
+  $('flip').hidden = !!mine; $('tap2').hidden = WATCH;
+  // 別のタブを見ていても、自分の番だと分かるようにする
+  document.title = myTurn() ? '● あなたの番 - 将棋' : '将棋（オンライン）';
 }
 function tap(sq) {
   if (!myTurn()) return;
   const cand = targets().filter(m => (m >> 7 & 127) === sq);
+  if (cand.length && ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
+  pend = null;
   if (cand.length === 2) {
     const p = game.board[sel];
     ShogiUI.askPromotion(piece(p), piece(p + 8 * game.side), up => send(cand.find(m => !!(m >> 14) === up)));
@@ -275,6 +301,10 @@ $('kbtn').onclick = () => {
 };
 $('kcopy').onclick = () => { if (data) ShogiUI.copyButton($('kcopy'), ShogiUI.kifText(data.moves, data.handicap, [nameOf(1), nameOf(-1)], result())); };
 ShogiUI.soundButton($('sound'));
+$('guide').onclick = ShogiUI.guide;
+ShogiUI.tapButton($('tap2'), () => { pend = null; if (data) render(); });
+$('share').onclick = () => ShogiUI.copyButton($('share'), location.origin + location.pathname + '?watch=1', '観戦リンクをコピー');
+$('flip').onclick = () => { flip = !flip; if (data) render(); };
 HANDICAPS.forEach((h, i) => $('handicap').add(new Option(h.name + (i ? '（後手の駒を落とす）' : ''), i)));
 $('new').onclick = () => { if (data && synced) $('setup').hidden = false; };
 $('close').onclick = () => { $('setup').hidden = true; };

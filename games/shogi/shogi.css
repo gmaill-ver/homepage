@@ -52,3 +52,53 @@ button.go{background:#f0c674;border-color:#d5a548;color:#2c2410}
 .mv small{display:inline-block;width:2.4em;color:#6d776f}
 .mv.at{background:#f8e6b4}
 #kifu .row{width:100%}
+
+/* 押しまちがい防止・相手の駒の動き */
+.sq.pend{background:#cfe6d2;box-shadow:inset 0 0 0 3px #2f8a52}
+.sq.peek{background:#d6e4f0}
+.sq.far::before{content:"";position:absolute;inset:8%;border:3px solid #6f9cc4;border-radius:4px;z-index:1}
+.stand .h::before{content:"";position:absolute;inset:-4px 0} /* 持ち駒の押せる範囲を上下に広げる */
+a.btn{flex:1;min-width:72px;min-height:46px;display:flex;align-items:center;justify-content:center;background:#fffdf7;border:1px solid #c3baa4;border-radius:8px;color:#2c332e;font-size:14px;text-decoration:none}
+button.wide{flex:2}
+button[hidden]{display:none}
+#lvnote{font-size:13px;color:#5a675f}
+
+/* オンライン */
+#net{width:min(100%,520px);background:#fbe3d6;color:#8f2f1b;border:1px solid #e3a58d;border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.4;text-align:center}
+#net[hidden]{display:none}
+.stand .who em{display:block;width:max-content;font-style:normal;font-weight:700;font-size:11px;line-height:16px;padding:0 6px;border-radius:8px;background:#f0c674;color:#2c2410}
+
+/* 窓(駒の動き・戦績) */
+.sheet{max-height:86dvh}
+.sheet .scroll{overflow-y:auto;min-height:0;text-align:left;-webkit-overflow-scrolling:touch}
+.sheet button{flex:none}
+.note{font-size:13px;line-height:1.6;color:#5a675f;margin:4px 0}
+.gd{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #e6dcc4}
+.gd b,.gd span{display:block}.gd b{font-size:15px}.gd span{font-size:13px;line-height:1.5;color:#4b564f}
+.gg{flex:none;display:grid;grid-template-columns:repeat(5,17px);grid-auto-rows:17px;background:#ecca8a;border:1px solid #8a6a38}
+.gg i{border:.5px solid #b8965c;display:flex;align-items:center;justify-content:center;font-style:normal}
+.gg .me{background:#fdf0cc;font:700 13px/1 "Hiragino Mincho ProN","Yu Mincho",serif;color:#1d140a}.gg .me.pro{color:#b02818}
+.gg .m1::after{content:"";width:9px;height:9px;border-radius:50%;background:#2f8a52}
+.gg .m2{background:#dff0dc}.gg .m2::after{content:"";width:9px;height:9px;border-radius:50%;border:2px solid #2f8a52}
+.total{font-size:22px;font-weight:700;text-align:center;margin:4px 0 8px}
+.rec{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.rec th,.rec td{padding:6px 4px;border-bottom:1px solid #e6dcc4;text-align:right}.rec th{font-size:12px;color:#5a675f}
+.rec th:first-child,.rec td:first-child{text-align:left}
+.sub{font-size:14px}.recent{font-size:13px;line-height:1.9}
+
+/* 振り返り */
+#review{margin-bottom:8px}#review[hidden]{display:none}
+.gcap{display:flex;justify-content:space-between;font-size:12px;line-height:1.7;color:#5a675f}
+#graph svg{display:block;width:100%;height:auto;background:#fbf6ea;border:1px solid #e6dcc4;border-radius:6px;cursor:pointer}
+.ga{fill:#8a6a38;opacity:.14}.gm{stroke:#b9ae95;stroke-width:1}.gc{stroke:#d5a548;stroke-width:2}
+.gl{fill:none;stroke:#6b5230;stroke-width:2;stroke-linejoin:round}
+.gx{fill:#c4472c;stroke:#fbf6ea;stroke-width:2}.gq{fill:#fbf6ea;stroke:#c4472c;stroke-width:2}
+#rnote{font-size:13px;line-height:1.6;min-height:1.6em;color:#4b3a18}
+.mk{margin-left:4px;color:#b03a22}
+
+/* 詰将棋 */
+#nums{width:min(100%,520px);display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+#nums button{min-width:0;min-height:44px;padding:4px 0}
+#nums .ok{background:#dff0dc;border-color:#8fbf98}
+#nums .now{outline:3px solid #d5a548;outline-offset:-1px}
+.tabs button[aria-pressed=true]{background:#f8e6b4;border-color:#d5a548;font-weight:700}

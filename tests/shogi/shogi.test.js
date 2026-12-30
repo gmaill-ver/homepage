@@ -5,7 +5,8 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path'), vm = require('node:vm');
 const dir = path.join(__dirname, '../../games/shogi/');
 const { Game, think, levelParams, HANDICAPS } = require(dir + 'engine.js');
-const { kifu, kifText, checkers, clock } = require(dir + 'ui.js');
+const { kifu, kifText, checkers, clock, judge, readRecord, putRecord, summary, GUIDE, shape } = require(dir + 'ui.js');
+const Tsume = require(dir + 'tsume.js');
 
 const at = (file, rank) => (rank - 1) * 9 + 9 - file;            // at(7,6) = ７六
 const mv = (f, t, up) => f | t << 7 | (up ? 1 << 14 : 0);
@@ -126,8 +127,82 @@ test('Worker: ヒントは params、対局は level で動く', () => {
   assert.ok(new Game(3).legal().includes(sent[1].move));
 });
 
+test('詰将棋: 全問が決まった手数で詰み、最初の正解は1つだけ、それより短くは詰まない', () => {
+  const { PROBLEMS, load, mates, solution, reply } = Tsume;
+  assert.equal(new Set(PROBLEMS.map(p => p[1] + p[2])).size, PROBLEMS.length);
+  assert.ok(PROBLEMS.filter(p => p[0] === 1).length >= 10 && PROBLEMS.filter(p => p[0] === 3).length >= 10);
+  for (const p of PROBLEMS) {
+    const g = load(p), before = snap(g), name = p[1];
+    // 駒の数は、攻方の玉を除いて39枚
+    let n = 0; for (const x of g.board) if (x) n++; for (const h of g.hand) for (const x of h) n += x;
+    assert.equal(n, 39, name);
+    assert.ok(g.hand[1].every(x => x >= 0), name);
+    assert.ok(!g.attacked(g.king[1], 1), name + ' 最初から王手');
+    assert.equal(mates(g, p[0]).length, 1, name);
+    if (p[0] === 3) assert.equal(mates(g, 1).length, 0, name);
+    assert.equal(snap(g), before, name);
+    // 答えの手順を実際に指すと、ちょうどその手数で詰む
+    const line = solution(p); assert.equal(line.length, p[0], name);
+    line.forEach(m => { assert.ok(g.legal().includes(m), name); g.play(m); });
+    assert.deepEqual(g.result(), { winner: 1, reason: '詰み' }, name);
+    assert.equal(kifu(line, 0, load(p)).length, p[0]);
+    // 正解でない王手には、玉方が必ず詰まない手で応じる
+    const h = load(p), good = mates(h, p[0])[0];
+    for (const m of h.legal()) {
+      if (m === good || !Tsume.givesCheck(h, m)) continue;
+      h.make(m); const r = reply(h, p[0] - 2);
+      assert.ok(r.move && r.escapes, name); h.make(r.move); if (p[0] === 3) assert.equal(mates(h, 1).length, 0, name); h.unmake(); h.unmake();
+    }
+  }
+});
+
+test('強さの設定: 1〜100 で途切れず、上ほど揺れとでたらめが減る', () => {
+  let prev = null;
+  for (let n = 1; n <= 100; n++) {
+    const p = levelParams(n);
+    assert.ok(p.ms >= 300 && p.maxDepth >= 1 && p.noise >= 0 && p.random >= 0 && p.random < 1 && p.shallow >= 0 && p.shallow <= 1, n);
+    if (prev) assert.ok(p.random <= prev.random && p.maxDepth >= prev.maxDepth && p.noise <= prev.noise, n);
+    prev = p;
+  }
+});
+
+test('振り返り: 大きく形勢を落とした手だけに印が付く', () => {
+  const moves = [11, 22, 33], r = (v, best) => ({ v, best });
+  assert.deepEqual(judge(moves, [r(0, 1), r(-1500, 22), r(-1500, 1), r(-1550, 0)]).map(m => m && m.mark), ['×', null, null]);
+  assert.deepEqual(judge(moves, [r(0, 1), r(0, 1), r(450, 1), r(440, 0)]).map(m => m && [m.mark, m.side]), [null, ['？', -1], null]);
+  assert.deepEqual(judge([11], [r(0, 1), r(1500, 0)], 3)[0].mark, '×'); // 駒落ちは後手(上手)から
+  assert.deepEqual(judge(moves, []), [null, null, null]);
+  // Worker は開始の局面から最後まで形勢を返し、詰みは勝った側に振り切れる
+  const sent = [], self = { postMessage: d => sent.push(d) };
+  vm.runInNewContext(readFileSync(dir + 'engine.js', 'utf8'), { self });
+  self.onmessage({ data: { review: true, moves: [mv(at(7, 7), at(7, 6)), mv(at(3, 3), at(3, 4))], handicap: 0 } });
+  assert.deepEqual(sent.map(d => d.i), [0, 1, 2]);
+  assert.ok(sent.every(d => Math.abs(d.v) < 1000 && d.best));
+});
+
+test('戦績: 保存が無い・壊れていても空で始まり、同じ対局は1件だけ', () => {
+  for (const t of [null, '', 'こわれた', '{}', '[null,1,{"r":5}]']) assert.deepEqual(readRecord(t), []);
+  assert.deepEqual(summary([]), { all: { win: 0, lose: 0, draw: 0 }, rows: [], levels: [] });
+  const x = (id, r, h = 0, lv = 40, who = 'cpu') => ({ id, r, h, lv, who, t: 1, n: 50, why: '詰み' });
+  let l = []; for (const e of [x(1, -1), x(1, 1), x(2, 0), x(3, 1, 5, 10), x(4, -1, 5, 90, 'me')]) l = putRecord(l, e);
+  assert.equal(l.length, 4);
+  const s = summary(readRecord(JSON.stringify(l)));
+  assert.deepEqual(s.all, { win: 2, lose: 1, draw: 1 });
+  assert.deepEqual(s.rows.map(r => [r.name, r.win, r.lose, r.draw]), [['平手', 1, 0, 1], ['二枚落ち（相手が落とす）', 1, 0, 0], ['二枚落ち（自分が落とす）', 0, 1, 0]]);
+  assert.deepEqual(s.levels.map(r => r.name), ['強さ1〜20', '強さ21〜40', '強さ81〜100']);
+  for (let i = 0; i < 1100; i++) l = putRecord(l, x(100 + i, 1)); assert.equal(l.length, 1000);
+});
+
+test('駒の動きの図が、実際に指せる手と一致する', () => {
+  for (const [t] of GUIDE) {
+    const g = setup([[at(5, 5), t], ...(t === 8 ? [] : [[at(9, 9), 8]]), [at(1, 9), -8]]), to = new Set(g.legal().filter(m => (m & 127) === at(5, 5)).map(m => m >> 7 & 127));
+    shape(t).forEach((v, i) => { const sq = at(5, 5) + ((i / 5 | 0) - 2) * 9 + i % 5 - 2; if (i !== 12) assert.equal(to.has(sq), v > 0, t + ':' + i); });
+  }
+  assert.equal(GUIDE.length, 14);
+});
+
 test('HTML内のスクリプトの構文と、参照している id の有無', () => {
-  for (const f of ['index.html', 'online.html']) {
+  for (const f of ['index.html', 'online.html', 'tsume.html']) {
     const html = readFileSync(dir + f, 'utf8'), ui = readFileSync(dir + 'ui.js', 'utf8');
     const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
     js.forEach(s => new vm.Script(s, { filename: f }));
