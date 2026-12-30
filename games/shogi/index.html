@@ -5,29 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>将棋</title>
 <link rel="stylesheet" href="../common/game.css">
-<style>
-#board{--c:min(10.6vw,56px,7.2dvh);display:grid;grid-template-columns:repeat(9,var(--c));grid-auto-rows:calc(var(--c)*1.08);background:#dcb36a;border:2px solid #6b4a1f;border-radius:3px}
-.sq{border:.5px solid #6b4a1f;display:flex;align-items:center;justify-content:center;position:relative}
-.sq.last{background:#e9c987}.sq.sel{background:#f6e3a0}.sq.chk{background:#e38a72}
-.sq.can::after{content:"";position:absolute;width:28%;height:22%;border-radius:50%;background:rgba(30,90,50,.6)}
-.sq.can.cap::after{width:92%;height:92%;border-radius:4px;background:none;border:2px solid #1e5a32}
-.pc{width:86%;height:90%;background:#f6dfae;clip-path:polygon(50% 0,86% 18%,100% 100%,0 100%,14% 18%);display:flex;align-items:center;justify-content:center;color:#1d140a;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:calc(var(--c)*.56);padding-top:8%;line-height:1}
-.pc.pro{color:#a81f12}
-.pc.gote{transform:rotate(180deg)}
-.stand{--c:min(10.6vw,56px,7.2dvh);width:calc(var(--c)*9 + 4px);min-height:calc(var(--c)*.95);display:flex;align-items:center;gap:2px;font-size:12px;color:#a9b8ae;padding:2px 0}
-.stand .who{width:4.6em}
-.stand .h{width:var(--c);height:calc(var(--c)*.95);display:flex;align-items:center;justify-content:center;position:relative;border-radius:4px}
-.stand .h.sel{background:#f6e3a0}
-.stand .h b{position:absolute;right:0;bottom:0;font-size:12px;color:#fff;background:#000a;border-radius:8px;padding:0 4px}
-</style>
+<link rel="stylesheet" href="shogi.css">
 </head>
 <body>
-<nav><a href="../">← ゲーム</a><h1>将棋</h1><span id="info" style="font-size:12px;color:#a9b8ae"></span></nav>
+<nav><a href="../">← ゲーム</a><h1>将棋</h1><span id="info"></span></nav>
 <div class="stand" id="st-top"></div>
-<div id="board"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
 <div class="stand" id="st-bot"></div>
 <div id="msg" role="status"></div>
-<div class="row"><button id="undo">待った</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
+<div class="row" id="end" hidden><button class="go" id="again">もう一局（同じ設定）</button></div>
+<div class="row"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
+<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="sound"></button></div>
+<div id="kifu" hidden>
+  <div id="klist"></div>
+  <div class="row"><button id="k0">最初</button><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">今の局面</button></div>
+  <div class="row"><button id="kcopy">棋譜をコピー</button></div>
+</div>
 
 <div class="over" id="setup" hidden><div class="box">
   <label><span>強さ</span><b id="lv" style="width:2.4em"></b><input type="range" id="level" min="1" max="100" style="flex:1;min-width:0"></label>
@@ -37,30 +30,35 @@
   <label id="who-row"><span>落とす側</span><select id="who"><option value="cpu">コンピュータの駒を落とす</option><option value="me">自分の駒を落とす</option></select></label>
   <button class="go" id="start">対局開始</button><button id="close">閉じる</button>
 </div></div>
-<div class="over" id="promo" hidden><div class="box">成りますか？<button class="go" id="yes">成る</button><button id="no">成らない</button></div></div>
+<div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 <div class="over" id="confirm" hidden><div class="box">投了しますか？<button class="go" id="ry">投了する</button><button id="rn">続ける</button></div></div>
 
 <script src="engine.js"></script>
+<script src="ui.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const NAME = ['','歩','香','桂','銀','金','角','飛','玉','と','杏','圭','全','','馬','龍'];
 const { Game, HANDICAPS } = Shogi;
 const KEY = 'shogi-v1';
-let cfg = { level: 40, me: 1, handicap: 0, who: 'cpu' }, moves = [], resigned = 0;
+let cfg = { level: 40, me: 1, handicap: 0, who: 'cpu' }, moves = [], resigned = 0, time = [0, 0]; // time: 使った時間[先手,後手]ミリ秒
 let game, sel = null, last = null, thinking = false, job = 0, worker = null, asked = 0;
+let over = null, viewAt = null, hint = null, hinting = false; // 対局の結果 / 棋譜で見ている手数 / ヒントの手 / ヒントを計算中
 const WAIT = 1000; // 自分が指してから相手が指すまでの最短の時間(ミリ秒)
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { cfg = s.cfg; moves = s.moves; resigned = s.resigned || 0; } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { cfg = s.cfg; moves = s.moves; resigned = s.resigned || 0; if (Array.isArray(s.time)) time = s.time; } } catch (e) {}
 if (!cfg.v) { cfg.level = [10, 50, 80, 100][cfg.level] || cfg.level; cfg.v = 2; } // 以前の4段階の保存を1〜100へ
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cfg, moves, resigned })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cfg, moves, resigned, time })); } catch (e) {} };
 // 駒落ちでは上手(後手の位置)が落とす側なので、自分の手番はそれで決まる
 const mySide = () => cfg.handicap ? (cfg.who === 'cpu' ? 1 : -1) : cfg.me;
 const result = () => resigned ? { winner: -resigned, reason: '投了' } : game.result();
+// 計算中の思考やヒント、棋譜の表示をやめて、今の対局に戻す
+function settle() { job++; thinking = false; hinting = false; hint = null; sel = null; viewAt = null; }
 
 function newWorker() {
   if (worker) worker.terminate();
   worker = new Worker('engine.js');
   worker.onmessage = e => {
     if (e.data.id !== job) return;
+    if (hinting) { hinting = false; hint = e.data.move || null; render(); return; }
     setTimeout(() => {
       if (e.data.id !== job) return; // 待っている間に「待った」などがあれば捨てる
       thinking = false;
@@ -69,15 +67,27 @@ function newWorker() {
   };
 }
 function restore() {
-  job++; newWorker(); thinking = false; sel = null;
+  settle(); newWorker();
   game = new Game(cfg.handicap);
   moves.forEach(m => game.play(m));
   last = moves.length ? moves[moves.length - 1] : null;
   render(); cpu();
 }
-function apply(m) { game.play(m); moves.push(m); last = m; sel = null; save(); render(); cpu(); }
+function apply(m) {
+  const take = game.board[m >> 7 & 127] !== 0;
+  settle();
+  game.play(m); moves.push(m); last = m; save(); render();
+  if (over) finish();
+  else if (game.inCheck()) { ShogiUI.play('check'); ShogiUI.flash('王手'); }
+  else ShogiUI.play(take ? 'take' : 'move');
+  cpu();
+}
+function finish() {
+  ShogiUI.play(over.winner === mySide() ? 'win' : 'lose');
+  ShogiUI.flash(over.reason === '詰み' ? '詰み' : '終局');
+}
 function cpu() {
-  if (result() || game.side === mySide()) return;
+  if (over || game.side === mySide()) return;
   thinking = true; const id = ++job; asked = Date.now(); render();
   setTimeout(() => { if (id === job) worker.postMessage({ id, moves, level: cfg.level, handicap: cfg.handicap }); }, 50);
 }
@@ -90,52 +100,98 @@ function piece(p) {
   return d;
 }
 function targets() {
-  if (sel === null || result() || thinking) return []; // 左上の隅は0番なので !sel にしない
+  if (sel === null || viewAt !== null || over || thinking) return []; // 左上の隅は0番なので !sel にしない
   return game.legal().filter(m => (m & 127) === sel);
 }
 function render() {
-  const me = mySide(), list = targets(), res = result(), board = $('board');
-  const check = game.inCheck() ? game.king[game.side > 0 ? 0 : 1] : -1;
+  over = result();
+  const me = mySide(), live = viewAt === null, list = targets(), res = over, board = $('board');
+  // 棋譜で前の手を選んでいる間は、その時の盤を見せる
+  let g = game, lastMove = last;
+  if (!live) {
+    g = new Game(cfg.handicap); moves.slice(0, viewAt).forEach(m => g.play(m));
+    lastMove = viewAt ? moves[viewAt - 1] : null;
+  }
+  const check = g.inCheck() ? g.king[g.side > 0 ? 0 : 1] : -1, attackers = ShogiUI.checkers(g), tip = live ? hint : null;
   board.replaceChildren();
   for (let i = 0; i < 81; i++) {
-    const sq = me > 0 ? i : 80 - i, p = game.board[sq], d = document.createElement('div');
+    const sq = me > 0 ? i : 80 - i, p = g.board[sq], d = document.createElement('div');
+    const on = m => m !== null && ((m >> 7 & 127) === sq || (m & 127) === sq);
     d.className = 'sq';
-    if (last !== null && ((last >> 7 & 127) === sq || (last & 127) === sq)) d.classList.add('last');
-    if (sel === sq) d.classList.add('sel');
+    if (on(lastMove)) d.classList.add('last');
+    if (on(tip)) d.classList.add('hint');
+    if (live && sel === sq) d.classList.add('sel');
     if (check === sq) d.classList.add('chk');
+    if (attackers.includes(sq)) d.classList.add('atk');
     if (list.some(m => (m >> 7 & 127) === sq)) { d.classList.add('can'); if (p) d.classList.add('cap'); }
     if (p) d.appendChild(piece(p));
     d.onclick = () => tap(sq);
     board.appendChild(d);
   }
+  ShogiUI.coords(me < 0);
   for (const [id, side, label] of [['st-top', -me, '相手'], ['st-bot', me, 'あなた']]) {
     const el = $(id); el.replaceChildren();
-    const w = document.createElement('span'); w.className = 'who'; w.textContent = label; el.appendChild(w);
+    el.classList.toggle('turn', live && !res && game.side === side);
+    const w = document.createElement('span'), c = document.createElement('time');
+    w.className = 'who'; c.id = id + '-t'; w.append(label, c); el.appendChild(w);
     for (let t = 7; t >= 1; t--) {
-      const n = game.hand[side > 0 ? 0 : 1][t];
+      const n = g.hand[side > 0 ? 0 : 1][t];
       if (!n) continue;
-      const h = document.createElement('div'); h.className = 'h' + (sel === 81 + t && side === game.side ? ' sel' : '');
+      const active = live && side === g.side, h = document.createElement('div');
+      h.className = 'h' + (active && sel === 81 + t ? ' sel' : '') + (active && tip !== null && (tip & 127) === 81 + t ? ' hint' : '');
       h.appendChild(piece(t * side));
       if (n > 1) { const b = document.createElement('b'); b.textContent = n; h.appendChild(b); }
-      h.onclick = () => { if (side === me && game.side === me && !thinking && !res) { sel = sel === 81 + t ? null : 81 + t; render(); } };
+      h.onclick = () => { if (active && side === me && !thinking && !res) { sel = sel === 81 + t ? null : 81 + t; render(); } };
       el.appendChild(h);
     }
   }
+  showTime();
   $('info').textContent = `強さ${cfg.level}・${HANDICAPS[cfg.handicap].name}・${moves.length}手`;
-  $('msg').textContent = res ? (res.winner === 0 ? '引き分け' : res.winner === me ? 'あなたの勝ち' : 'あなたの負け') + '（' + res.reason + '）'
-    : thinking ? '考えています…' : (game.inCheck() ? '王手です' : 'あなたの番です');
+  const checked = live && !res && check >= 0;
+  $('msg').className = !live ? '' : res ? 'fin' : checked && !thinking ? 'warn' : '';
+  $('msg').textContent = !live ? `${viewAt}手目の局面です（「今の局面」で戻ります）`
+    : res ? (res.winner === 0 ? '引き分け' : res.winner === me ? 'あなたの勝ち' : 'あなたの負け') + '（' + res.reason + '）'
+    : thinking ? (checked ? '王手をかけました。相手が考えています…' : '考えています…')
+    : hinting ? 'ヒントを考えています…'
+    : tip !== null ? 'ヒント：' + ShogiUI.kifu([...moves, tip], cfg.handicap).pop().text
+    : checked ? '王手をされています。玉を守ってください' : 'あなたの番です';
   $('undo').disabled = !moves.some((m, i) => moverAt(i) === me);
   $('resign').disabled = !!res;
+  $('hint').disabled = !!res || thinking || hinting || !live;
+  $('end').hidden = !res;
+  renderKifu();
 }
+function renderKifu() {
+  if ($('kifu').hidden) return;
+  const at = viewAt === null ? moves.length : viewAt;
+  ShogiUI.kifuList($('klist'), moves, cfg.handicap, at, look);
+  $('k0').disabled = $('kp').disabled = at === 0;
+  $('kn').disabled = $('ke').disabled = viewAt === null;
+  $('kcopy').disabled = !moves.length;
+}
+// n 手目の局面を見る(最後の手なら今の対局に戻る)
+function look(n) { viewAt = n >= moves.length ? null : Math.max(0, n); sel = null; render(); }
+function showTime() {
+  const me = mySide();
+  for (const [id, side] of [['st-top-t', -me], ['st-bot-t', me]]) $(id).textContent = ShogiUI.clock(time[side > 0 ? 0 : 1]);
+}
+let tickAt = Date.now();
+setInterval(() => {
+  const now = Date.now(), d = Math.min(now - tickAt, 2000); // 画面を閉じていた間は数えない
+  tickAt = now;
+  if (document.hidden || over || !$('setup').hidden) return;
+  time[game.side > 0 ? 0 : 1] += d; showTime();
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
 // i 手目を指した側
 const moverAt = i => (cfg.handicap ? -1 : 1) * (i % 2 ? -1 : 1);
 function tap(sq) {
-  if (thinking || result() || game.side !== mySide()) return;
+  if (viewAt !== null || thinking || over || game.side !== mySide()) return;
   const cand = targets().filter(m => (m >> 7 & 127) === sq);
   if (cand.length === 2) {
-    $('promo').hidden = false;
-    $('yes').onclick = () => { $('promo').hidden = true; apply(cand.find(m => m >> 14)); };
-    $('no').onclick = () => { $('promo').hidden = true; apply(cand.find(m => !(m >> 14))); };
+    const p = game.board[sel];
+    ShogiUI.askPromotion(piece(p), piece(p + 8 * game.side), up => apply(cand.find(m => !!(m >> 14) === up)));
   } else if (cand.length === 1) apply(cand[0]);
   else { sel = game.board[sq] * game.side > 0 && sel !== sq ? sq : null; render(); }
 }
@@ -146,7 +202,31 @@ $('undo').onclick = () => {
 };
 $('resign').onclick = () => { $('confirm').hidden = false; };
 $('rn').onclick = () => { $('confirm').hidden = true; };
-$('ry').onclick = () => { $('confirm').hidden = true; resigned = mySide(); job++; thinking = false; sel = null; save(); render(); };
+$('ry').onclick = () => {
+  $('confirm').hidden = true;
+  if (over) return; // 確認している間に相手の手で終わった
+  settle(); resigned = mySide(); save(); render(); finish();
+};
+// ヒント: 相手と同じ思考を短い時間だけ使う
+$('hint').onclick = () => {
+  if (viewAt !== null || thinking || hinting || over || game.side !== mySide()) return;
+  settle(); hinting = true; render();
+  worker.postMessage({ id: job, moves, handicap: cfg.handicap, params: { ms: 700 } });
+};
+$('kbtn').onclick = () => {
+  const open = $('kifu').hidden;
+  $('kifu').hidden = !open; $('kbtn').textContent = open ? '棋譜を閉じる' : '棋譜を見る'; $('kbtn').setAttribute('aria-expanded', open);
+  viewAt = null; render();
+};
+$('k0').onclick = () => look(0);
+$('kp').onclick = () => look((viewAt === null ? moves.length : viewAt) - 1);
+$('kn').onclick = () => { if (viewAt !== null) look(viewAt + 1); };
+$('ke').onclick = () => look(moves.length);
+$('kcopy').onclick = () => {
+  const cpuName = `コンピュータ（強さ${cfg.level}）`;
+  ShogiUI.copyButton($('kcopy'), ShogiUI.kifText(moves, cfg.handicap, mySide() > 0 ? ['あなた', cpuName] : [cpuName, 'あなた'], over));
+};
+ShogiUI.soundButton($('sound'));
 
 const showLevel = () => { $('lv').textContent = $('level').value; };
 $('level').oninput = showLevel;
@@ -159,11 +239,13 @@ function openSetup() {
   for (const k of ['level', 'me', 'handicap', 'who']) $(k).value = cfg[k];
   sync(); showLevel(); $('setup').hidden = false;
 }
+function begin() { moves = []; resigned = 0; time = [0, 0]; save(); restore(); }
 $('new').onclick = openSetup;
+$('again').onclick = begin;
 $('close').onclick = () => { $('setup').hidden = true; };
 $('start').onclick = () => {
   cfg = { v: 2, level: +$('level').value, me: +$('me').value, handicap: +$('handicap').value, who: $('who').value };
-  moves = []; resigned = 0; save(); $('setup').hidden = true; restore();
+  $('setup').hidden = true; begin();
 };
 restore();
 if (!moves.length) openSetup();

@@ -1,0 +1,54 @@
+/* 将棋(コンピュータ・オンライン)共通。../common/game.css の後に読み込み、明るい配色に上書きする */
+:root{--c:min(10.1vw,56px,7dvh);--w:calc(var(--c)*9 + 4px)}
+body{background:#f4f0e6;color:#2c332e}
+nav a,#info{color:#5a675f}
+#info{font-size:12px}
+button,select{background:#fffdf7;border-color:#c3baa4;color:#2c332e;min-height:46px}
+button:active{background:#efe6d0}
+button.go{background:#f0c674;border-color:#d5a548;color:#2c2410}
+#msg{color:#6a4a12;font-weight:700}
+#msg.warn{color:#b03a22}
+#msg.fin{font-size:19px;line-height:34px}
+#msg a{color:#8a5a08}
+.over{background:rgba(60,55,45,.45)}
+.box{background:#fffdf7}
+
+.bwrap{position:relative;display:grid;grid-template-columns:var(--w) 14px;font-size:10px;color:#5a675f}
+#files{display:grid;grid-template-columns:repeat(9,var(--c));padding:0 2px;line-height:14px;text-align:center;grid-column:1}
+#ranks{display:grid;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center;grid-column:2}
+#board{grid-column:1;display:grid;grid-template-columns:repeat(9,var(--c));grid-auto-rows:calc(var(--c)*1.08);background:#ecca8a;border:2px solid #8a6a38;border-radius:3px}
+.sq{border:.5px solid #9a7b48;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.sq.last{background:#f5dfae}.sq.sel{background:#fff0a8}.sq.hint{background:#bfe0c4}
+.sq.atk{box-shadow:inset 0 0 0 3px #d9694c}
+.sq.chk{background:#f0a08a}
+.sq.can::after{content:"";position:absolute;width:30%;height:26%;border-radius:50%;background:rgba(40,120,70,.6)}
+.sq.can.cap::after{width:92%;height:92%;border-radius:4px;background:none;border:3px solid #2f8a52}
+.pc{width:88%;height:92%;background:#fdf0cc;clip-path:polygon(50% 0,86% 18%,100% 100%,0 100%,14% 18%);display:flex;align-items:center;justify-content:center;color:#1d140a;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:calc(var(--c)*.58);padding-top:8%;line-height:1}
+.pc.pro{color:#b02818}
+.pc.gote{transform:rotate(180deg)}
+
+.stand{width:calc(var(--w) + 14px);min-height:calc(var(--c) + 6px);display:flex;align-items:center;gap:1px;background:#e6dac0;border-radius:8px;padding:2px 4px;margin:3px 0}
+.stand.turn{box-shadow:inset 0 0 0 2px #d5a548}
+.stand .who{flex:1;min-width:0;font-size:12px;line-height:1.35;color:#2c332e;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.stand .who time{display:block;font-size:13px;font-variant-numeric:tabular-nums;color:#5a4a2a}
+.stand .h{flex:none;width:calc(var(--c)*.98);height:var(--c);display:flex;align-items:center;justify-content:center;position:relative;border-radius:6px;cursor:pointer}
+.stand .h.sel{background:#fff0a8;box-shadow:0 0 0 2px #d5a548}
+.stand .h.hint{background:#bfe0c4}
+.stand .h b{position:absolute;right:0;bottom:0;min-width:17px;font-size:13px;line-height:17px;text-align:center;color:#2c332e;background:#fff;border:1px solid #9a7b48;border-radius:9px;padding:0 3px}
+
+#flash{position:absolute;inset:14px 14px 0 0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;font:700 calc(var(--c)*1.5)/1 "Hiragino Mincho ProN","Yu Mincho",serif;color:#b03a22;letter-spacing:.1em;text-shadow:0 0 6px #fff,0 0 6px #fff,0 0 12px #fff,0 0 12px #fff;z-index:5}
+#flash.go{animation:flash 1.2s ease-out}
+@keyframes flash{0%{opacity:0;transform:scale(1.3)}15%,65%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){@keyframes flash{0%,80%{opacity:1}100%{opacity:0}}}
+
+.pick{display:flex;gap:10px}
+.pick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;font-size:16px}
+.pick .pc{width:58px;height:64px;font-size:36px}
+
+#kifu{width:min(100%,520px);margin-top:8px;background:#fffdf7;border:1px solid #d8cfb8;border-radius:8px;padding:8px}
+#kifu[hidden]{display:none}
+#klist{max-height:190px;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;font-size:15px}
+.mv{display:block;min-width:0;min-height:36px;line-height:20px;padding:7px 6px;text-align:left;font-size:15px;border:0;background:none;border-radius:5px;white-space:nowrap}
+.mv small{display:inline-block;width:2.4em;color:#6d776f}
+.mv.at{background:#f8e6b4}
+#kifu .row{width:100%}

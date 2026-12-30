@@ -393,9 +393,9 @@ else root.Shogi = api;
 // Web Worker として動くとき: 指し手の列を受け取り、次の手を返す
 if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof module === 'undefined') {
   self.onmessage = e => {
-    const { id, moves, level, handicap } = e.data, g = new Game(handicap);
+    const { id, moves, level, handicap, params } = e.data, g = new Game(handicap); // params はヒント用(強さの設定とは別)
     moves.forEach(m => g.play(m));
-    self.postMessage({ id, ...think(g, levelParams(level)) });
+    self.postMessage({ id, ...think(g, params || levelParams(level)) });
   };
 }
 })(this);
