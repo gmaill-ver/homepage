@@ -18,6 +18,7 @@
 <div class="row" id="jump" hidden><button id="jp">◀ 前の？×</button><button id="jn">次の？× ▶</button></div>
 <div class="row"><button id="auto">自動で進める</button><label class="pace"><span>速さ</span><select id="speed"><option value="2400">ゆっくり</option><option value="1200">ふつう</option><option value="500">はやい</option></select></label></div>
 <div class="row"><button id="flip">盤の向き</button><button id="pin" aria-pressed="false">残しておく</button><button id="look">盤と駒</button></div>
+<div class="row"><input type="text" id="memo" maxlength="60" placeholder="この対局のメモ（60字まで）" aria-label="この対局のメモ"><button id="mkeep">メモを残す</button></div>
 <div class="row"><button class="go" id="from">この局面からコンピュータと指す</button></div>
 <div id="kifu">
   <div id="review" hidden><div class="gcap"><span id="gtop"></span><span id="rstat"></span></div><div id="graph"></div><div class="gcap" id="gbot"></div><div id="rnote"></div><button id="deep">もっとくわしく調べ直す</button></div>
@@ -42,12 +43,12 @@
 <script>
 const $ = id => document.getElementById(id);
 const { Game, HANDICAPS } = Shogi;
-let cur = null, at = 0, view = 1, timer = 0, rates = [], marks = [], worker = null, line = null; // cur: 見ている対局 / at: 何手目か / view: 手前に見せる側 / line: 盤で見ているおすすめの手順
+let cur = null, at = 0, view = 1, timer = 0, rates = [], marks = [], worker = null, line = null, learned = 0; // cur: 見ている対局 / at: 何手目か / view: 手前に見せる側 / line: 盤で見ているおすすめの手順
 
 function stopReview() { if (worker) worker.terminate(); worker = null; rates = []; marks = []; }
 function stopAuto() { clearInterval(timer); timer = 0; $('auto').textContent = '自動で進める'; }
 function open(x, ply) {
-  stopReview(); stopAuto(); line = null;
+  stopReview(); stopAuto(); line = null; $('memo').value = x.memo || ''; $('mkeep').textContent = 'メモを残す';
   cur = { ...x, moves: ShogiUI.legalMoves(x.moves, x.h) }; view = x.me === -1 ? -1 : 1; at = Math.min(ply ?? 0, cur.moves.length);
   render();
 }
@@ -103,6 +104,7 @@ function render() {
   $('jp').onclick = () => { stopAuto(); look(flags.filter(i => i < at).pop()); }; $('jn').onclick = () => { stopAuto(); look(flags.find(i => i > at)); };
   const saved = cur && ShogiUI.loadGames().find(x => x.id === cur.id);
   $('pin').disabled = !saved; $('pin').textContent = saved && saved.pin ? '残しています' : '残しておく'; $('pin').setAttribute('aria-pressed', !!(saved && saved.pin));
+  $('memo').disabled = $('mkeep').disabled = !saved;
   $('auto').disabled = $('kcopy').disabled = !n;
   $('rev').disabled = !n || !!rates.length || !!worker;
   $('from').disabled = !cur || !!line || !!g.result();
@@ -112,7 +114,7 @@ function renderReview() {
   $('review').hidden = !rates.length && !worker;
   if ($('review').hidden) return;
   $('gtop').textContent = `▲ ${sideName(view)}が有利`; $('gbot').textContent = `▼ ${sideName(-view)}が有利`;
-  $('rstat').textContent = worker ? `計算中 ${rates.length}/${cur.moves.length + 1}` : '×＝悪手　？＝疑問手';
+  $('rstat').textContent = worker ? `計算中 ${rates.length}/${cur.moves.length + 1}` : (learned ? `復習ノートへ${learned}問　` : '') + '×悪手　？疑問手';
   ShogiUI.graph($('graph'), rates, cur.moves.length, view, at, marks, look, sideName(view));
   if (worker) $('rnote').textContent = '';
   else ShogiUI.details($('rnote'), { moves: cur.moves, rates, marks, handicap: cur.h, me: view, at, who: sideName(view), onPick: look, onLine });
@@ -128,6 +130,7 @@ function renderGames() {
     if (x.pin) { const p = document.createElement('i'); p.className = 'pinned'; p.textContent = '残'; p.setAttribute('aria-label', '残した対局'); b.append(p); }
     s.textContent = `${d.getMonth() + 1}/${d.getDate()}　${HANDICAPS[x.h].name}・${x.moves.length}手・${res}`;
     b.append(`${x.names[0] || '先手'} 対 ${x.names[1] || '後手'}`, s);
+    if (x.memo) { const n = document.createElement('span'); n.className = 'memo'; n.textContent = x.memo; b.append(n); }
     b.onclick = () => { open(x, x.r ? 0 : x.moves.length); scrollTo({ top: 0 }); };
     return b;
   }));
@@ -145,6 +148,10 @@ $('auto').onclick = () => {
 };
 $('seek').oninput = () => { stopAuto(); look(+$('seek').value); };
 $('speed').onchange = () => { speed = +$('speed').value; const run = !!timer; stopAuto(); if (run) $('auto').onclick(); };
+$('mkeep').onclick = () => {
+  const ok = ShogiUI.setMemo(cur.id, $('memo').value); $('memo').blur(); renderGames();
+  $('mkeep').textContent = ok ? '残しました' : '残せません'; setTimeout(() => { $('mkeep').textContent = 'メモを残す'; }, 1500);
+};
 $('pin').onclick = () => { ShogiUI.togglePin(cur.id); render(); };
 ShogiUI.swipe($('board'), d => { if (cur) { stopAuto(); look(at + d); } });
 $('flip').onclick = () => { view = -view; render(); };
@@ -154,7 +161,7 @@ const review = deep => {
   w.onmessage = e => {
     if (w !== worker) return;
     rates.push({ v: e.data.v, best: e.data.best, pv: e.data.pv });
-    if (rates.length > cur.moves.length) { marks = ShogiUI.judge(cur.moves, rates, cur.h); w.terminate(); worker = null; render(); } else renderReview();
+    if (rates.length > cur.moves.length) { marks = ShogiUI.judge(cur.moves, rates, cur.h); w.terminate(); worker = null; learned = cur.me ? ShogiUI.learnFrom({ gid: cur.id, moves: cur.moves, rates, marks, handicap: cur.h, me: cur.me }) : 0; render(); } else renderReview();
   };
   w.onerror = () => { if (w === worker) { stopReview(); render(); $('msg').textContent = '計算できませんでした'; } };
   w.postMessage({ review: true, deep, moves: cur.moves, handicap: cur.h });

@@ -23,6 +23,9 @@ for (let sq = 0; sq < 81; sq++) {
     return a;
   });
 }
+// 駒ごと・マスごとの行き先(1マスの動き)と、すべる道。毎回計算しないように、先に全部作っておく。[側][駒][マス]
+const HOP = [0, 1].map(s => Array.from({ length: 16 }, (_, t) => Array.from({ length: 81 }, (_, f) => (stepT[s][t] || []).filter(d => RAY[f][d].length).map(d => RAY[f][d][0]))));
+const RUN = [0, 1].map(s => Array.from({ length: 16 }, (_, t) => Array.from({ length: 81 }, (_, f) => (slideT[s][t] || []).map(d => RAY[f][d]).filter(a => a.length))));
 // LINED[玉][マス]: たて・よこ・ななめ・桂馬の位置にあるか(王手になりうるマス)
 const LINED = RAY.map((rays, k) => {
   const a = new Uint8Array(81); rays.forEach(ray => ray.forEach(t => { a[t] = 1; }));
@@ -107,15 +110,15 @@ class Game {
       const p = b[f];
       if (p * side <= 0) continue;
       const type = p * side;
-      for (const d of stepT[s][type]) {
-        const ray = RAY[f][d];
-        if (!ray.length) continue;
-        const q = b[ray[0]] * side;
-        if (q < 0 || (!q && !capturesOnly)) add(f, ray[0], type);
+      const hop = HOP[s][type][f], run = RUN[s][type][f];
+      for (let i = 0; i < hop.length; i++) {
+        const q = b[hop[i]] * side;
+        if (q < 0 || (!q && !capturesOnly)) add(f, hop[i], type);
       }
-      for (const d of slideT[s][type]) {
-        for (const t of RAY[f][d]) {
-          const q = b[t] * side;
+      for (let j = 0; j < run.length; j++) {
+        const ray = run[j];
+        for (let i = 0; i < ray.length; i++) {
+          const t = ray[i], q = b[t] * side;
           if (q > 0) break;
           if (q < 0 || !capturesOnly) add(f, t, type);
           if (q) break;
@@ -360,6 +363,37 @@ function danger(g) {
   return (Math.min(a1 * a1, 900) - Math.min(a0 * a0, 900)) * g.side * .8;
 }
 
+// evaluate と danger の合計を、1回の見まわりで出す(答えは同じ)。駒とマス、駒と玉の近さごとの点を、先に表にしておく
+const SPOT = new Int16Array(31 * 81), NEAR0 = new Int16Array(31 * 9), NEAR1 = new Int16Array(31 * 9), HIT0 = new Uint8Array(31 * 9), HIT1 = new Uint8Array(31 * 9);
+for (let p = -15; p < 16; p++) {
+  if (!p || !VAL[Math.abs(p)] && Math.abs(p) !== 8) continue;
+  const t = Math.abs(p), sign = p > 0 ? 1 : -1, k = p + 15;
+  for (let sq = 0; sq < 81; sq++) {
+    const r = sq / 9 | 0, adv = p > 0 ? 8 - r : r;
+    SPOT[k * 81 + sq] = sign * (VAL[t] + (t === 8 ? (adv <= 1 ? 40 + Math.abs(sq % 9 - 4) * 12 : -adv * 30) : (t === 1 || t === 4 || t === 3 ? adv * 4 : 0) + ((t === 7 || t === 6) && adv >= 6 ? 40 : 0)));
+  }
+  if (t === 8) continue;
+  for (let d = 0; d < 9; d++) {
+    const own = (t === 5 || t === 4 || (t >= 9 && t <= 12)) && d <= 2 ? (d === 1 ? 45 : 25) : 0, opp = d <= 3 ? (4 - d) * 14 : 0;
+    NEAR0[k * 9 + d] = sign * (p > 0 ? own : opp); NEAR1[k * 9 + d] = sign * (p > 0 ? opp : own); // 先手玉・後手玉との近さ
+    if (d <= 2) (p > 0 ? HIT1 : HIT0)[k * 9 + d] = FORCE[t] * (d === 1 ? 3 : 2);
+  }
+}
+function evaluatePlus(g) {
+  const b = g.board, k0 = g.king[0] * 81, k1 = g.king[1] * 81, h0 = g.hand[0], h1 = g.hand[1];
+  let v = 0, a0 = 0, a1 = 0;
+  for (let sq = 0; sq < 81; sq++) {
+    const p = b[sq];
+    if (!p) continue;
+    const k = (p + 15) * 9, i = k + DIST[k0 + sq], j = k + DIST[k1 + sq];
+    v += SPOT[k * 9 + sq] + NEAR0[i] + NEAR1[j]; a0 += HIT0[i]; a1 += HIT1[j];
+  }
+  for (let t = 1; t <= 7; t++) v += HANDVAL[t] * (h0[t] - h1[t]);
+  if (a1) a1 += Math.min(8, h0[3] + 2 * (h0[4] + h0[5] + h0[6]) + 3 * h0[7]);
+  if (a0) a0 += Math.min(8, h1[3] + 2 * (h1[4] + h1[5] + h1[6]) + 3 * h1[7]);
+  return v * g.side + 15 + (Math.min(a1 * a1, 900) - Math.min(a0 * a0, 900)) * g.side * .8;
+}
+
 function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0, plus = false, pv = false } = {}) {
   if (shallow && maxDepth > 1 && Math.random() < shallow) maxDepth--; // ときどき1手浅く読む(強さの段差をなめらかにする)
   if (random && Math.random() < random) {
@@ -369,7 +403,7 @@ function think(g, { ms = 1000, maxDepth = 32, noise = 0, random = 0, shallow = 0
   const tt = new Map(), killers = [], hist = new Int32Array(1 << 15);
   const deadline = Date.now() + ms;
   const seen = new Set(g.keys.slice(0, -1)), seenAt = new Set([...seen].map(k => +k.split(',')[0])); // 文字を作る前に、数字だけで大まかに調べる
-  const again = () => seenAt.has(g.h1) && seen.has(g.key()), score_ = plus ? () => evaluate(g) + danger(g) : () => evaluate(g);
+  const again = () => seenAt.has(g.h1) && seen.has(g.key()), score_ = plus ? () => evaluatePlus(g) : () => evaluate(g);
   // 詰みを先にさがす(王手の連続だけを、決まった局面の数まで)
   const mateMemo = new Map();
   if (plus) { const x = findMate(g, 9, 4000, mateMemo); if (x) return { move: x.move, depth: x.n, score: MATE - x.n, ...(pv ? { pv: matePath(g, x.n) } : {}) }; }
@@ -555,7 +589,7 @@ function rate(g, deep = false) {
   const r = think(g, { ms: deep ? 400 : 80, maxDepth: deep ? 12 : 6, plus: true, pv: true });
   return { v: r.score * g.side, best: r.move, pv: r.pv };
 }
-const api = { matePath, mateMoves, canMate, findMate, STEP, SLIDE, rate, Game, think, evaluate, levelParams, HANDICAPS };
+const api = { matePath, mateMoves, canMate, findMate, STEP, SLIDE, rate, Game, think, evaluate, danger, evaluatePlus, levelParams, HANDICAPS };
 if (typeof module !== 'undefined') module.exports = api;
 else root.Shogi = api;
 

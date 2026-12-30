@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>囲い・戦法・終盤の手筋</title>
+<title>囲い・戦法・手筋</title>
 <link rel="stylesheet" href="../common/game.css">
 <link rel="stylesheet" href="shogi.css">
 </head>
@@ -19,7 +19,7 @@
 <div class="row"><button id="auto">自動で進める</button><button id="drill" aria-pressed="false">自分で指してみる</button></div>
 <div class="row" id="fromrow"><button id="from">この局面からコンピュータと指す</button></div>
 <div class="panel"><b id="title"></b><p class="note" id="about"></p><ul id="points"></ul></div>
-<div class="panel"><b>一覧</b><div id="lessons"></div><p class="note">相手の手は、形を覚えるための一例です。実際の対局では、相手の手に合わせて順番を変えます。終盤の手筋の「必至」は、相手がどう受けても詰むことをコンピュータで確かめてあります。</p></div>
+<div class="panel"><b>一覧</b><div id="lessons"></div><p class="note">相手の手は、形を覚えるための一例です。実際の対局では、相手の手に合わせて順番を変えます。中盤の手筋の駒の得と、終盤の手筋の「必至」は、相手がどう指しても成り立つことをコンピュータで確かめてあります。</p></div>
 <div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
 
 <script src="engine.js"></script>
@@ -30,13 +30,13 @@
 <script>
 const $ = id => document.getElementById(id);
 const { Game } = Shogi, { LESSONS, movesOf, noteAt } = Joseki;
-const KEY = 'shogi-book', KINDS = [['囲い', '囲い（玉を守る形）'], ['戦法', '戦法（攻め方）'], ['手筋', '終盤の手筋（詰み・必至・受け）']];
+const KEY = 'shogi-book', KINDS = [['囲い', '囲い（玉を守る形）'], ['戦法', '戦法（攻め方）'], ['中盤', '中盤の手筋（駒を得する）'], ['手筋', '終盤の手筋（詰み・必至・受け）']];
 let cur = 0, moves = [], at = 0, timer = 0, job = 0;      // cur: 見ている手順 / at: 何手目か
 let drill = false, sel = null, pend = null, say = '', miss = 0, clean = true; // 自分で指す練習 / 同じ手でまちがえた回数 / 最初から自分で指しているか
 const open = i => { stop(); cur = i; moves = movesOf(LESSONS[i]); at = 0; drill = false; reset(); try { localStorage.setItem(KEY, LESSONS[i].id); } catch (e) {} render(); };
 const reset = () => { job++; sel = pend = null; say = ''; miss = 0; };
 function stop() { clearInterval(timer); timer = 0; $('auto').textContent = '自動で進める'; }
-// 終盤の手筋は途中の局面から始まる
+// 中盤・終盤の手筋は途中の局面から始まる
 const base = () => LESSONS[cur].start ? Tsume.load([0, ...LESSONS[cur].start]) : new Game(), names = n => ShogiUI.kifu(moves.slice(0, n), 0, base());
 const position = () => { const g = base(); moves.slice(0, at).forEach(m => g.play(m)); return g; };
 function look(n) {

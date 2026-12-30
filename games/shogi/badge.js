@@ -3,16 +3,17 @@
 'use strict';
 const isNode = typeof module !== 'undefined';
 const { PROBLEMS, today } = isNode ? require('./tsume.js') : root.Tsume, { LESSONS: ALL } = isNode ? require('./joseki.js') : root.Joseki;
-const BOOK = ALL.filter(l => !l.start).map(l => l.id), FINISH = ALL.filter(l => l.start).map(l => l.id); // 囲いと戦法 / 終盤の手筋
+const BOOK = ALL.filter(l => !l.start).map(l => l.id), FINISH = ALL.filter(l => l.kind === '手筋').map(l => l.id), MID = ALL.filter(l => l.kind === '中盤').map(l => l.id); // 囲いと戦法 / 終盤の手筋 / 中盤の手筋
+const STAGES = 6; // 「はじめての練習」の段階の数(learn.js と合っているかはテストで確かめる)
 const KEY = 'shogi-log', GOOD = /^\d{4}-\d\d-\d\d$/;
 const shift = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 
-// 保存: { days: 遊んだ日, clean: 1回で解けた問題, tried: まちがえた・答えを見た問題, joseki: 最後まで見た手順, drill: 自分で指せた手順, castle: 対局で組んだ囲い, seen: 知らせたバッジ }
+// 保存: { days: 遊んだ日, clean: 1回で解けた問題, tried: まちがえた・答えを見た問題, joseki: 最後まで見た手順, drill: 自分で指せた手順, castle: 対局で組んだ囲い, learn: 終えた練習の段階, fix: 復習ノートで正解した問題, seen: 知らせたバッジ }
 function readLog(text) {
   let s = null;
   try { s = JSON.parse(text); } catch (e) {}
   const list = k => [...new Set(s && Array.isArray(s[k]) ? s[k].filter(x => typeof x === 'string') : [])];
-  return { days: list('days').filter(d => GOOD.test(d)).slice(-800), clean: list('clean'), tried: list('tried'), joseki: list('joseki'), drill: list('drill'), castle: list('castle'), seen: s && Array.isArray(s.seen) ? list('seen') : null };
+  return { days: list('days').filter(d => GOOD.test(d)).slice(-800), clean: list('clean'), tried: list('tried'), joseki: list('joseki'), drill: list('drill'), castle: list('castle'), learn: list('learn'), fix: list('fix').slice(-300), seen: s && Array.isArray(s.seen) ? list('seen') : null };
 }
 // 遊んだ日: 記録を始める前の対局と「今日の1問」の日も足す
 const played = (log, record, tsume) => new Set([...log.days, ...tsume.days, ...record.filter(x => x.t > 0).map(x => today(new Date(x.t)))]);
@@ -37,11 +38,15 @@ function badges({ record, tsume, log, day }) {
     ['d3', '三', '3日つづけて', '3日つづけて将棋をする', best, 3], ['d7', '週', '7日つづけて', '7日つづけて将棋をする', best, 7], ['d30', '月', '30日つづけて', '30日つづけて将棋をする', best, 30],
     ['book', '型', '定跡を見た', '囲いと戦法を全部、最後まで見る', log.joseki.filter(x => BOOK.includes(x)).length, BOOK.length], ['drill', '手', '定跡を指せた', '囲いと戦法を3つ、自分で最後まで指す', log.drill.filter(x => BOOK.includes(x)).length, 3],
     ['finish', '終', '終盤の手筋', '終盤の手筋を全部、自分で指す', log.drill.filter(x => FINISH.includes(x)).length, FINISH.length],
+    ['learn', '始', 'はじめての練習', '「はじめての練習」を全部終える', log.learn.length, STAGES], ['mid', '得', '中盤の手筋', '中盤の手筋を全部、自分で指す', log.drill.filter(x => MID.includes(x)).length, MID.length],
+    ['fix1', '直', 'はじめての復習', '復習ノートの問題に1つ正解する', log.fix.length, 1], ['fix10', '復', '復習10問', '復習ノートのちがう問題に10問正解する', log.fix.length, 10],
     ['castle1', '囲', 'はじめての囲い', '対局で囲いを1つ組む', log.castle.length, 1], ['castle5', '城', '囲い5種類', '対局で、ちがう囲いを5種類組む', log.castle.length, 5],
     ['style3', '振', '3つの戦い方', '3種類の戦い方（居飛車・四間飛車など）で勝つ', new Set(wins.map(x => x.st).filter(Boolean)).size, 3]
   ].map(([id, mark, name, how, have, need]) => ({ id, mark, name, how, need, have: Math.min(have, need), got: have >= need }));
 }
-if (isNode) { module.exports = { readLog, played, runs, badges, shift, BOOK, FINISH }; return; }
+// つぎの目標: まだのバッジのうち、いちばん進んでいるもの(同じなら前にあるもの)
+const goal = list => list.filter(b => !b.got).sort((a, b) => b.have / b.need - a.have / a.need)[0] || null;
+if (isNode) { module.exports = { goal, STAGES, MID, readLog, played, runs, badges, shift, BOOK, FINISH }; return; }
 
 /* ---- 画面 ---- */
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -73,7 +78,8 @@ function panel() {
     const d = make('div', b.got ? 'got' : ''), t = make('div'); t.append(make('b', '', b.name), make('span', '', b.got ? b.how : `${b.how}（${b.have}/${b.need}）`));
     d.append(make('i', '', b.mark), t); d.setAttribute('aria-label', `${b.name}、${b.got ? 'もらいました' : 'まだです'}。${b.how}`); d.setAttribute('role', 'group'); grid.append(d);
   });
-  return [make('b', 'sub', `続けた日数：${r.now}日（いちばん長くて${r.best}日）`), cal, make('b', 'sub', `バッジ ${list.filter(b => b.got).length}/${list.length}`), grid];
+  const next = goal(list), aim = next ? [make('p', 'aim', `つぎの目標：${next.how}（${next.have}/${next.need}）`)] : [];
+  return [...aim, make('b', 'sub', `続けた日数：${r.now}日（いちばん長くて${r.best}日）`), cal, make('b', 'sub', `バッジ ${list.filter(b => b.got).length}/${list.length}`), grid];
 }
 // 囲い図鑑: 対局で組んだことのある囲い
 function castles() {
@@ -87,5 +93,5 @@ function castles() {
   });
   root.ShogiUI.sheet(`囲い図鑑 ${log.castle.length}/${CASTLES.length}`, make('p', 'note', 'コンピュータとの対局で、自分の玉をこの形にすると○が付きます。図は自分の側から見た、玉のまわりだけの形です。'), ...rows);
 }
-root.ShogiBadge = { castles, toast, note, miss, panel, load };
+root.ShogiBadge = { STAGES, castles, toast, note, miss, panel, load };
 })(this);

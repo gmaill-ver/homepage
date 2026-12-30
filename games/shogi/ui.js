@@ -130,10 +130,11 @@ function readGames(text) {
 }
 // 印(pin)を付けた対局は、新しい対局が増えても消さない(20局まで)
 function putGame(list, x) {
-  const old = list.find(y => y.id === x.id), all = [old && old.pin && !('pin' in x) ? { ...x, pin: true } : x, ...list.filter(y => y.id !== x.id)];
+  const old = list.find(y => y.id === x.id), all = [{ ...(old && old.pin ? { pin: true } : {}), ...(old && old.memo ? { memo: old.memo } : {}), ...x }, ...list.filter(y => y.id !== x.id)];
   let pins = 0, rest = 0;
   return all.filter(y => y.pin ? ++pins <= GMAX : ++rest <= GMAX);
 }
+const memoGame = (list, id, text) => list.map(y => y.id === id ? { ...y, memo: String(text).trim().slice(0, 60) } : y);
 const pinGame = (list, id) => list.map(y => y.id === id ? { ...y, pin: !y.pin } : y);
 
 /* ---- 持ち時間(人の側だけ。コンピュータには時間切れが無い) ---- */
@@ -256,6 +257,51 @@ function judge(moves, rates, handicap = 0) {
   });
 }
 
+/* ---- 復習ノート: 振り返りで印の付いた自分の手を、問題にして残す(この端末の中だけ) ---- */
+// 1件 { id: 対局の番号-手数, t, h: 駒落ち, moves: その局面までの手, me, best: おすすめ, pv: その先の読み, bad: 自分が指した手, why, drop, ok: 続けて正解した回数, at: 最後に解いた時刻 }
+const NMAX = 40, DONE = 3; // 残す数 / 続けて何回正解したら「覚えた」にするか
+function readNotes(text) {
+  let a = null;
+  try { a = JSON.parse(text); } catch (e) {}
+  return (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && HANDICAPS[x.h] && (x.me === 1 || x.me === -1) && Array.isArray(x.moves) && x.best > 0 && x.bad > 0).map(x => ({ ...x, pv: Array.isArray(x.pv) ? x.pv : [], why: String(x.why || ''), ok: x.ok > 0 ? x.ok : 0, at: x.at > 0 ? x.at : 0, t: x.t > 0 ? x.t : 0 }));
+}
+// 1局から、形勢を大きく落とした自分の手を3つまで足す。前からある問題は、正解の回数を残す
+function addNotes(list, { gid, moves, marks, handicap, me, t }) {
+  const now = marks.map((m, i) => m && m.side === me ? { id: `${gid}-${i}`, t, h: handicap, moves: moves.slice(0, i), me, best: m.best, pv: m.pv, bad: moves[i], why: m.why, drop: m.drop, ok: 0, at: 0 } : null)
+    .filter(Boolean).sort((a, b) => b.drop - a.drop).slice(0, 3).map(x => { const o = list.find(y => y.id === x.id); return o ? { ...x, ok: o.ok, at: o.at, t: o.t } : x; });
+  const all = [...now, ...list.filter(y => !y.id.startsWith(gid + '-') || !now.length)];
+  // いっぱいになったら、覚えた問題、古い問題の順に消す
+  while (all.length > NMAX) { const done = all.map((x, i) => x.ok >= DONE ? i : -1).filter(i => i >= 0); all.splice(done.length ? done.pop() : all.length - 1, 1); }
+  return all;
+}
+const markNote = (list, id, right, t) => list.map(x => x.id === id ? { ...x, ok: right ? x.ok + 1 : 0, at: t } : x);
+// 次に出す問題: 覚えていないもののうち、しばらく解いていないものから
+const nextNote = (list, not = '') => { const a = list.filter(x => x.ok < DONE), b = a.filter(x => x.id !== not); return (b.length ? b : a).sort((x, y) => x.at - y.at || y.t - x.t)[0] || null; };
+// 振り返りの点を1局ずつ残す。同じ対局を調べ直した時は置きかえる
+const PMAX = 100;
+function addScore(list, id, t, d) {
+  const p = ['序盤', '中盤', '終盤'].map(n => { const x = d.phases.find(y => y.name === n); return x ? x.score : null; });
+  return p.every(x => x === null) ? list : [...list.filter(x => x.id !== id), { id, t, p }].sort((a, b) => a.t - b.t).slice(-PMAX);
+}
+function readScores(text) {
+  let a = null;
+  try { a = JSON.parse(text); } catch (e) {}
+  return (Array.isArray(a) ? a : []).filter(x => x && x.t > 0 && Array.isArray(x.p) && x.p.length === 3 && x.p.every(v => v === null || (v >= 0 && v <= 100)));
+}
+// 最近10局と、その前の10局の平均。いちばん低い時期を weak に(3局より少ない時や、差が小さい時は決めない)
+function growth(list) {
+  const mean = (a, i) => { const v = a.map(x => x.p[i]).filter(x => x !== null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null; };
+  const near = list.slice(-10), old = list.slice(-20, -10), rows = ['序盤', '中盤', '終盤'].map((name, i) => ({ name, now: mean(near, i), old: mean(old, i) }));
+  const v = rows.filter(x => x.now !== null).sort((a, b) => a.now - b.now);
+  return { n: near.length, rows, weak: list.length >= 3 && v.length > 1 && v[1].now - v[0].now >= 3 ? v[0].name : '' };
+}
+// 月ごとの成績(新しい順に6か月)
+function months(list) {
+  const by = {};
+  for (const x of list) { if (!(x.t > 0)) continue; const d = new Date(x.t), k = d.getFullYear() * 12 + d.getMonth(), m = by[k] = by[k] || { k, win: 0, lose: 0, draw: 0, level: 0 }; m[x.r > 0 ? 'win' : x.r < 0 ? 'lose' : 'draw']++; if (x.r > 0 && !x.h) m.level = Math.max(m.level, x.lv); }
+  return Object.values(by).sort((a, b) => b.k - a.k).slice(0, 6).map(m => ({ ...m, name: `${m.k / 12 | 0}年${m.k % 12 + 1}月` }));
+}
+
 /* ---- 戦績(この端末の中だけに保存) ---- */
 const RKEY = 'shogi-record', RMAX = 1000;
 // 保存が無い・壊れている時は空から始める
@@ -310,7 +356,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -330,7 +376,7 @@ document.addEventListener('click', unlock, true);
 function tone(from, to, at, len, vol, type) {
   const o = ctx.createOscillator(), v = ctx.createGain(), t = ctx.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+  vol *= { low: .4, high: 2 }[opt.vol] || 1; v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
   o.connect(v); v.connect(ctx.destination); o.start(t); o.stop(t + len + .02);
 }
 const SOUNDS = {
@@ -448,9 +494,10 @@ function guide() {
 const LKEY = 'shogi-look';
 const CHOICES = {
   board: ['盤の色', [['wood', '木（標準）'], ['cream', 'クリーム'], ['sky', '空色'], ['sakura', 'さくら色']]],
-  piece: ['駒の見た目', [['plain', 'ふつう'], ['bold', 'はっきりした太字'], ['move', '動ける向きの印つき'], ['big', '大きい文字']]]
+  piece: ['駒の見た目', [['plain', 'ふつう'], ['bold', 'はっきりした太字'], ['move', '動ける向きの印つき'], ['big', '大きい文字']]],
+  vol: ['音の大きさ', [['low', '小さい'], ['mid', 'ふつう'], ['high', '大きい']]]
 };
-const opt = { board: 'wood', piece: 'plain', danger: false, take: false, voice: false };
+const opt = { board: 'wood', piece: 'plain', vol: 'mid', danger: false, take: false, voice: false };
 try {
   const o = JSON.parse(localStorage.getItem(LKEY)) || {};
   for (const k in CHOICES) if (CHOICES[k][1].some(c => c[0] === o[k])) opt[k] = o[k];
@@ -472,7 +519,7 @@ function lookButton(el, changed, assist) {
     const set = (k, v) => { opt[k] = v; try { localStorage.setItem(LKEY, JSON.stringify(opt)); } catch (e) {} wear(); changed(); };
     const rows = Object.entries(CHOICES).map(([k, [name, list]]) => {
       const l = make('label', 'opt'), s = make('select');
-      list.forEach(([v, text]) => s.add(new Option(text, v))); s.value = opt[k]; s.onchange = () => set(k, s.value);
+      list.forEach(([v, text]) => s.add(new Option(text, v))); s.value = opt[k]; s.onchange = () => { set(k, s.value); if (k === 'vol') play('move'); };
       l.append(make('span', '', name), s);
       return l;
     });
@@ -491,6 +538,7 @@ function lookButton(el, changed, assist) {
 const GKEY = 'shogi-games';
 const loadGames = () => { let t = null; try { t = localStorage.getItem(GKEY); } catch (e) {} return readGames(t); };
 function togglePin(id) { try { localStorage.setItem(GKEY, JSON.stringify(pinGame(loadGames(), id))); } catch (e) {} }
+function setMemo(id, text) { try { localStorage.setItem(GKEY, JSON.stringify(memoGame(loadGames(), id, text))); return true; } catch (e) { return false; } }
 function keepGame(x) { try { localStorage.setItem(GKEY, JSON.stringify(putGame(loadGames(), x))); } catch (e) {} }
 const SAVE = 'shogi-v1', sideOf = cfg => cfg.handicap ? (cfg.who === 'cpu' ? 1 : -1) : cfg.me;
 function keepCpu(s, r) {
@@ -505,6 +553,14 @@ function stash() {
   s.moves.forEach(m => g.play(m));
   if (s.gid && s.moves.length > 1 && !s.resigned && !g.result()) keepCpu(s, null);
 }
+const NKEY = 'shogi-notes', PKEY = 'shogi-scores', read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const loadNotes = () => readNotes(read(NKEY)), saveNotes = a => write(NKEY, a), loadScores = () => readScores(read(PKEY));
+// 振り返りが終わった時: 自分の悪手を復習ノートへ、時期ごとの点を記録へ。足した問題の数を返す
+function learnFrom({ gid, moves, rates, marks, handicap, me }) {
+  const old = loadNotes(), t = Date.now(), all = addNotes(old, { gid, moves, marks, handicap, me, t }), n = all.filter(x => !old.some(y => y.id === x.id)).length;
+  saveNotes(all); write(PKEY, addScore(loadScores(), gid, (loadRecord().find(x => x.id === gid) || { t }).t, digest(moves, rates, marks, handicap, me)));
+  return n;
+}
 const loadRecord = () => { let t = null; try { t = localStorage.getItem(RKEY); } catch (e) {} return readRecord(t); };
 function addRecord(x) { try { localStorage.setItem(RKEY, JSON.stringify(putRecord(loadRecord(), x))); } catch (e) {} }
 // extra: 続けた日数やバッジなど、下に足して見せるもの
@@ -518,9 +574,16 @@ function showRecord(extra = []) {
   };
   const day = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const ways = [make('p', 'bests', [s.best.now > 1 && `いま${s.best.now}連勝中`, s.best.row > 1 && `いちばん長い連勝 ${s.best.row}`, s.best.level && `平手で勝った強さ ${s.best.level}まで`, s.best.short < Infinity && `いちばん早い勝ち ${s.best.short}手`, `いちばん長い対局 ${s.best.long}手`].filter(Boolean).join('　／　'))];
+  const by = months(list), g = growth(loadScores()), more = [];
+  if (by.length > 1) more.push(table('月ごと', by));
+  if (g.n) {
+    const t = make('table', 'rec'), line = (tag, cells) => { const tr = make('tr'); cells.forEach(c => tr.append(make(tag, '', c))); t.append(tr); };
+    line('th', ['振り返りの点', `最近${g.n}局`, 'その前']); g.rows.forEach(x => line('td', [x.name, x.now === null ? '—' : x.now + '点', x.old === null ? '—' : x.old + '点'])); more.push(t);
+    if (g.weak) more.push(make('p', 'note', `いまは${g.weak}の点が低めです。` + { 序盤: '「戦法と手筋」の囲いと戦法を、自分で指してみるのがおすすめです。', 中盤: '「戦法と手筋」の中盤の手筋と、「復習ノート」がおすすめです。', 終盤: '「詰将棋」と、終盤の手筋がおすすめです。' }[g.weak]));
+  }
   const recent = make('div', 'recent');
   list.slice(-10).reverse().forEach(x => recent.append(make('div', '', `${day(x.t)}　${x.r > 0 ? '勝ち' : x.r < 0 ? '負け' : '引き分け'}　強さ${x.lv}・${HANDICAPS[x.h].name}　${x.n}手（${x.why}）${x.st ? '　' + x.st : ''}${x.ca ? '・' + x.ca : ''}`)));
-  sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), ...ways, table('駒落ち', s.rows), table('相手の強さ', s.levels), ...(s.styles.length ? [table('自分の戦い方', s.styles)] : []),
+  sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), ...ways, table('駒落ち', s.rows), table('相手の強さ', s.levels), ...(s.styles.length ? [table('自分の戦い方', s.styles)] : []), ...more,
     make('b', 'sub', '最近の対局'), recent, ...extra, make('p', 'note', 'この端末の中だけに保存しています。'));
 }
 // 形勢のグラフ。上に行くほど me の側が有利。押すとその手の局面へ
@@ -669,5 +732,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, chance, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

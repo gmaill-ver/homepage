@@ -16,17 +16,19 @@
 <div class="row" id="end" hidden><button class="go" id="again">もう一局（同じ設定）</button><button id="rev">この対局を振り返る</button></div>
 <div class="row"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
 <div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="record">戦績とバッジ</button></div>
-<div class="row"><a class="btn" href="tsume.html">詰将棋</a><a class="btn" href="joseki.html">戦法と手筋</a><a class="btn" href="duo.html">2人で・観戦</a></div>
+<div class="row"><a class="btn" href="learn.html">はじめての練習</a><a class="btn" href="note.html" id="notes">復習ノート</a><a class="btn" href="duo.html">2人で・観戦</a></div>
+<div class="row"><a class="btn" href="tsume.html">詰将棋</a><a class="btn" href="joseki.html">戦法と手筋</a><a class="btn" href="kifu.html">棋譜の再生</a></div>
 <div class="row"><button id="tap2" class="wide"></button><button id="sound"></button></div>
-<div class="row"><button id="castles">囲い図鑑</button><button id="look">盤と補助</button><a class="btn" href="kifu.html">棋譜の再生</a></div>
+<div class="row"><button id="castles">囲い図鑑</button><button id="look">盤と補助</button></div>
 <div id="kifu" hidden>
-  <div id="review" hidden><div class="gcap"><span>▲ あなたが有利</span><span id="rstat"></span></div><div id="graph"></div><div class="gcap">▼ 相手が有利</div><div id="rnote"></div><button id="deep">もっとくわしく調べ直す</button></div>
+  <div id="review" hidden><div class="gcap"><span>▲ あなたが有利</span><span id="rstat"></span></div><div id="graph"></div><div class="gcap">▼ 相手が有利</div><div id="rnote"></div><a class="btn" href="note.html" id="tonote" hidden></a><button id="deep">もっとくわしく調べ直す</button></div>
   <div id="klist"></div>
   <div class="row"><button id="k0">最初</button><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">今の局面</button></div>
   <div class="row"><button id="kcopy">棋譜をコピー</button></div>
 </div>
 
 <div class="over" id="setup" hidden><div class="box">
+  <a class="btn" href="learn.html" id="newbie" hidden>将棋がはじめての方は、練習から</a>
   <label><span>強さ</span><b id="lv" style="width:2.4em"></b><input type="range" id="level" min="1" max="100" style="flex:1;min-width:0"></label>
   <small id="lvnote"></small>
   <div style="display:flex;gap:6px"><button id="down">−1</button><button id="up">＋1</button><button id="advise" style="flex:2" hidden></button></div>
@@ -77,7 +79,10 @@ function review(deep) {
     if (w !== reviewer) return;
     rates.push({ v: e.data.v, best: e.data.best, pv: e.data.pv });
     const end = rates.length > moves.length;
-    if (end) { marks = ShogiUI.judge(moves, rates, cfg.handicap); w.terminate(); reviewer = null; }
+    if (end) {
+      marks = ShogiUI.judge(moves, rates, cfg.handicap); w.terminate(); reviewer = null;
+      ShogiUI.learnFrom({ gid, moves, rates, marks, handicap: cfg.handicap, me: mySide() }); // 直したい手を復習ノートへ
+    }
     if (end) renderKifu(); else renderReview();
   };
   w.onerror = () => { if (w === reviewer) { stopReview(); $('review').hidden = false; $('rstat').textContent = '計算できませんでした'; } };
@@ -94,6 +99,8 @@ function renderReview() {
   if (reviewer) $('rnote').textContent = '調べています…';
   else ShogiUI.details($('rnote'), { moves, rates, marks, handicap: cfg.handicap, me, at, onPick: look, redo, onLine });
   $('deep').disabled = !!reviewer;
+  const mineNotes = reviewer ? 0 : ShogiUI.loadNotes().filter(x => x.id.startsWith(gid + '-')).length; // この対局から入った問題
+  $('tonote').hidden = !mineNotes; $('tonote').textContent = `直したい手${mineNotes}つを復習ノートで解く`;
 }
 // おすすめの手順を、n 手目の局面から1手ずつ盤で見せる
 function onLine(n, pv) {
@@ -372,6 +379,7 @@ function openSetup() {
   const a = ShogiUI.advise(ShogiUI.loadRecord()); // 最近の成績から
   $('advise').hidden = !a;
   if (a) { $('advise').textContent = `おすすめ ${a.level}`; $('advise').setAttribute('aria-label', `おすすめの強さ ${a.level}。最近${a.n}局で${a.win}勝`); $('advise').onclick = () => { $('level').value = a.level; showLevel(); }; }
+  $('newbie').hidden = ShogiUI.loadRecord().length > 0 || ShogiBadge.load().learn.length >= ShogiBadge.STAGES;
   sync(); showLevel(); $('setup').hidden = false;
 }
 function begin() {
@@ -386,7 +394,9 @@ $('start').onclick = () => {
   $('setup').hidden = true; begin();
 };
 restore();
-if (!moves.length) openSetup();
+{ const n = ShogiUI.loadNotes().filter(x => x.ok < ShogiUI.DONE).length; if (n) $('notes').textContent = `復習ノート ${n}`; }
+if (location.search === '?go=1') history.replaceState(null, '', './'); // 練習のあとの、はじめての対局
+else if (!moves.length) openSetup();
 </script>
 </body>
 </html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>はじめての練習</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body>
+<nav><a href="./">← 将棋</a><h1>はじめての練習</h1><span id="info"></span></nav>
+<div id="stages" class="stages"></div>
+<div id="tell" role="status"></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div id="msg" role="status"></div>
+<div class="row" id="quiz" hidden><button id="qyes">指せる</button><button id="qno">指せない</button></div>
+<div class="row"><button id="back">◀ 前へ</button><button id="hint">ヒント</button><button id="retry">やり直す</button><button id="next">次へ ▶</button></div>
+<div class="panel" id="fin" hidden><b>練習が全部終わりました</b><p class="note">次は、ひとりで指してみましょう。相手は玉と歩だけの「十枚落ち」、強さは1です。いつでも「待った」と「ヒント」が使えます。</p><div class="row"><button class="go" id="first">はじめての対局をする</button></div><div class="row"><a class="btn" href="joseki.html">囲いと攻め方を見る</a><a class="btn" href="tsume.html">1手詰めを解く</a></div></div>
+<div class="row"><button id="guide">駒の動き</button><button id="look">盤と駒</button><button id="sound"></button></div>
+<div class="row"><button id="tap2" class="wide"></button></div>
+<div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="learn.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { STAGES, board, enemies, step, path, fits, answers, line } = Learn;
+const KEY = 'shogi-learn'; // 見ている所だけを覚える。終えた段階は、バッジと同じ記録(shogi-log)に入る
+let si = 0, ti = 0, g, left, at, moves, sel, pend, last, tip, ok, note, job = 0; // si・ti: 段階と問題の番号 / left: 残りの手数 / at: 見本の1局の手数 / ok: できたか
+const cur = () => STAGES[si].steps[ti];
+function open(s, t) {
+  job++; si = s; ti = t; g = board(cur()); left = cur().n || 0; at = 0; moves = cur().t === 'game' ? line(cur()) : [];
+  sel = pend = last = tip = null; ok = false; note = ''; $('promo').hidden = true; $('flash').classList.remove('go');
+  try { localStorage.setItem(KEY, JSON.stringify([si, ti])); } catch (e) {}
+  render();
+  if (cur().t === 'game') reply();
+}
+const later = (fn, ms) => { const id = job; setTimeout(() => { if (id === job) fn(); }, ms); };
+const mine = () => !ok && cur().t !== 'quiz' && g.side > 0 && left >= 0;
+const targets = () => sel === null || !mine() ? [] : g.legal().filter(m => (m & 127) === sel);
+function render() {
+  const s = cur(), stage = STAGES[si], done = ShogiBadge.load().learn, want = s.t === 'game' && !ok && g.side > 0 ? moves[at] : null;
+  ShogiUI.draw({ g, view: 1, last, sel, pend, list: targets(), tip: s.t === 'game' ? want : tip, handicap: s.handicap || 0, names: ['あなた', '相手'], turn: ok ? 0 : g.side, onSq: tap, onHand: f => { if (mine()) { sel = sel === f ? null : f; pend = null; render(); } } });
+  if (s.t === 'quiz') { const m = Joseki.toMove(s.move), f = m & 127, cells = $('board').children; cells[m >> 7 & 127].classList.add('peek'); if (f < 81) cells[f].classList.add('sel'); }
+  $('info').textContent = `${si + 1}-${ti + 1}（${ti + 1}/${stage.steps.length}）`;
+  $('tell').textContent = s.t === 'game' ? s.notes[Object.keys(s.notes).map(Number).filter(n => n <= at).pop()] || s.text : ok ? s.done : s.text;
+  $('msg').className = ok ? 'fin' : '';
+  $('msg').textContent = ok ? (note || '正解です') : pend !== null ? '同じマスをもう一度押すと指します' : note || (s.t === 'take' ? `あと${left}手で全部取りましょう` : s.t === 'game' ? (g.side > 0 ? `${at + 1}手目：緑の所を押しましょう` : '相手の番です…') : s.t === 'quiz' ? 'どちらでしょう' : 'あなたの番です');
+  $('quiz').hidden = s.t !== 'quiz' || ok;
+  $('back').disabled = !si && !ti; $('hint').disabled = ok || s.t === 'game' || s.t === 'quiz'; $('next').disabled = si === STAGES.length - 1 && ti === stage.steps.length - 1;
+  $('next').className = ok ? 'go' : ''; $('next').textContent = ok ? '次へ ▶' : 'とばす ▶';
+  $('fin').hidden = !(ok && si === STAGES.length - 1) && done.length < STAGES.length;
+  $('stages').replaceChildren(...STAGES.map((x, i) => {
+    const b = ShogiUI.make('button', i === si ? 'now' : '', x.name); b.append(ShogiUI.make('small', '', done.includes(x.id) ? 'できた ○' : x.about));
+    b.setAttribute('aria-pressed', i === si); b.onclick = () => open(i, 0); return b;
+  }));
+}
+function good(text) {
+  ok = true; note = text || ''; sel = pend = tip = null; ShogiUI.play('win');
+  // 段階の問題を全部できたら「できた」にする。とばした問題があれば付けない
+  const key = `${si}-${ti}`; got.add(key);
+  if (STAGES[si].steps.every((_, i) => got.has(`${si}-${i}`))) ShogiBadge.note({ learn: STAGES[si].id });
+  try { localStorage.setItem(KEY + '-ok', JSON.stringify([...got])); } catch (e) {}
+  render();
+}
+const got = new Set();
+try { const a = JSON.parse(localStorage.getItem(KEY + '-ok')); if (Array.isArray(a)) a.forEach(x => got.add(String(x))); } catch (e) {}
+function play(m) {
+  const s = cur(), name = ShogiUI.moveName(g, m), take = g.board[m >> 7 & 127] !== 0;
+  sel = pend = tip = null; note = '';
+  if (s.t === 'game') {
+    if (m !== moves[at]) { note = '今は、緑の所を順番に指してみましょう'; render(); return; }
+    advance(); if (at < moves.length) reply(); return;
+  }
+  if (s.t === 'take') {
+    step(g, m); last = m; left--; ShogiUI.play(take ? 'take' : 'move');
+    if (!enemies(g)) { good('全部取れました'); return; }
+    if (!left) { note = 'おしい。別の順番で、もう一度やってみましょう'; left = -1; render(); later(() => { const n = note; open(si, ti); note = n; render(); }, 1300); return; }
+    render(); return;
+  }
+  if (!fits(g, m, s.goal)) { note = s.miss || 'その手ではありません。もう一度考えてみましょう'; render(); return; }
+  g.make(m); last = m; ShogiUI.play(g.inCheck() ? 'check' : take ? 'take' : 'move'); good(`正解です（${name}）`);
+  if (s.goal === 'mate') ShogiUI.flash('詰み'); else if (s.goal === 'check') ShogiUI.flash('王手');
+}
+function advance() {
+  const m = moves[at], take = g.board[m >> 7 & 127] !== 0;
+  g.play(m); last = m; at++; note = '';
+  if (at === moves.length) { good('詰み。あなたの勝ちです'); ShogiUI.flash('詰み'); return; }
+  ShogiUI.play(g.inCheck() ? 'check' : take ? 'take' : 'move'); if (g.inCheck()) ShogiUI.flash('王手');
+  render();
+}
+function reply() { if (g.side < 0) later(advance, 800); }
+function tap(sq) {
+  if (!mine()) return;
+  const cand = targets().filter(m => (m >> 7 & 127) === sq);
+  if (cand.length && ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
+  pend = null;
+  if (cand.length === 2) {
+    const p = g.board[sel], face = v => ShogiUI.make('div', 'pc' + (v > 8 ? ' pro' : ''), ShogiUI.FACE[v]);
+    if (cur().t === 'game' && cand.includes(moves[at]) && !(moves[at] >> 14)) { play(moves[at]); return; }
+    ShogiUI.askPromotion(face(p), face(p + 8), up => play(cand.find(m => !!(m >> 14) === up)));
+  } else if (cand.length === 1) play(cand[0]);
+  else { sel = g.board[sq] > 0 && sel !== sq ? sq : null; render(); }
+}
+$('hint').onclick = () => {
+  const s = cur(), m = s.t === 'take' ? path(g, left) : answers(s)[0];
+  sel = pend = null; tip = m || null; note = m ? '緑の所が答えの1つです' : 'この順番では取りきれません。「やり直す」を押しましょう'; render();
+};
+const answer = yes => { const s = cur(); if (yes === s.yes) good('正解です'); else { note = 'ざんねん。もう一度考えてみましょう'; render(); } };
+$('qyes').onclick = () => answer(true); $('qno').onclick = () => answer(false);
+$('retry').onclick = () => open(si, ti);
+$('next').onclick = () => { if (ti + 1 < STAGES[si].steps.length) open(si, ti + 1); else open(si + 1, 0); };
+$('back').onclick = () => { if (ti) open(si, ti - 1); else open(si - 1, STAGES[si - 1].steps.length - 1); };
+// 十枚落ち・強さ1で始める。指しかけの対局は、棋譜の一覧に残る
+$('first').onclick = () => {
+  let t = null; try { t = localStorage.getItem(ShogiUI.SAVE); } catch (e) {}
+  const cfg = { ...ShogiUI.readSave(t).cfg, level: 1, me: 1, handicap: 10, who: 'cpu', limit: 0, part: false };
+  ShogiUI.stash();
+  try { localStorage.setItem(ShogiUI.SAVE, JSON.stringify({ cfg, moves: [], resigned: 0, why: '', time: [0, 0], used: 0, turn: 0, gid: Date.now() })); }
+  catch (e) { $('msg').textContent = 'この端末に保存できないため、始められませんでした'; return; }
+  location.href = './?go=1';
+};
+$('guide').onclick = ShogiUI.guide;
+ShogiUI.lookButton($('look'), () => render(), false);
+ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
+ShogiUI.soundButton($('sound'));
+let from = null; try { from = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+Array.isArray(from) && STAGES[from[0]] && STAGES[from[0]].steps[from[1]] ? open(from[0], from[1]) : open(0, 0);
+</script>
+</body>
+</html>

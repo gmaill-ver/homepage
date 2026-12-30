@@ -291,7 +291,7 @@ test('補助: 取られると損な駒・取れる駒・危ない行き先が分
 });
 
 test('HTML内のスクリプトの構文と、参照している id の有無', () => {
-  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html', 'joseki.html', 'duo.html']) {
+  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html', 'joseki.html', 'duo.html', 'learn.html', 'note.html']) {
     const html = readFileSync(dir + f, 'utf8'), ui = f === 'kifu.html' || f === 'joseki.html' ? '' : readFileSync(dir + 'ui.js', 'utf8'); // 再生ページは「王手」の文字と成りの窓を使わない
     const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
     js.forEach(s => new vm.Script(s, { filename: f }));
@@ -362,7 +362,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -415,7 +415,7 @@ test('思考: 詰みを見つけて指し、詰まされる手をさけ、局面
 });
 
 test('終盤の手筋: 詰み・必至・受けが、説明どおりであることを全部の手で確かめる', () => {
-  const list = Joseki.LESSONS.filter(l => l.start), { canMate, mateMoves, findMate } = Engine;
+  const list = Joseki.LESSONS.filter(l => l.kind === '手筋'), { canMate, mateMoves, findMate } = Engine;
   assert.deepEqual(list.map(l => l.id), Badge.FINISH); assert.ok(list.length >= 10);
   for (const l of list) {
     const ms = Joseki.movesOf(l), g = Tsume.load([0, ...l.start]), h = Tsume.load([0, ...l.start]), memo = new Map();
@@ -465,4 +465,87 @@ test('強さ81から上だけが新しい読み方を使い、バッジは前か
   assert.ok(!levelParams(80).plus && levelParams(81).plus && levelParams(100).plus);
   const ids = Badge.badges({ record: [], tsume: { solved: [], days: [] }, log: Badge.readLog(null), day: '2026-12-30' }).map(b => b.id);
   for (const id of ['first', 'win', 'row3', 'g30', 'lv40', 'lv60', 'lv80', 't10', 'clean', 'all1', 'all3', 'all5', 'all7', 'd3', 'd7', 'd30', 'book', 'drill', 'all9', 'all11', 'finish', 'castle1', 'castle5', 'style3', 'lv100']) assert.ok(ids.includes(id), id);
+});
+
+/* ---- バッチ11 ---- */
+const Learn = require(dir + 'learn.js'), { readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, memoGame, legalMoves } = require(dir + 'ui.js');
+
+test('はじめての練習: 全部の問題に正解があり、説明どおりの反則・詰みになる', () => {
+  const { STAGES, board, enemies, path, fits, answers, line } = Learn;
+  assert.equal(STAGES.length, Badge.STAGES); assert.equal(new Set(STAGES.map(s => s.id)).size, STAGES.length); const seen = new Set();
+  for (const st of STAGES) for (const s of st.steps) {
+    const g = board(s), before = snap(g), name = st.id + ' ' + s.text.slice(0, 12);
+    assert.ok(s.text && (s.done || s.t === 'game'), name);
+    if (s.t === 'take') {
+      for (const p of g.board) if (p > 0) seen.add(p);
+      assert.equal(path(g, s.n - 1), 0, name); let left = s.n; // いちばん短い手数
+      while (enemies(g)) { const m = path(g, left--); assert.ok(m && g.legal().includes(m), name); Learn.step(g, m); } assert.equal(left, 0);
+      continue;
+    }
+    if (s.t === 'find') {
+      const a = answers(s), all = g.legal(); assert.ok(a.length && (all.length === 1 || s.goal === 'run' || a.length < all.length), name);
+      if (s.goal === 'mate') for (const m of all) { const h = board(s); h.play(m); assert.equal(a.includes(m), !!h.result() && h.result().reason === '詰み', name); }
+      if (['run', 'block', 'capture'].includes(s.goal)) { assert.ok(g.inCheck(), name); for (const m of all) assert.equal(['run', 'block', 'capture'].filter(k => fits(g, m, k)).length, 1, name); }
+      if (s.goal === 'free') { assert.equal(a.length, 1); assert.ok(all.filter(m => g.board[m >> 7 & 127] < 0).length > 1); }
+    }
+    if (s.t === 'quiz') { const m = Joseki.toMove(s.move); assert.equal(g.legal().includes(m), s.yes, name); assert.ok(g.board[m >> 7 & 127] === 0 && ((m & 127) > 80 ? g.hand[0][(m & 127) - 81] : g.board[m & 127]) > 0, name); }
+    if (s.t === 'game') {
+      const ms = line(s); ms.forEach((m, i) => { assert.ok(g.legal().includes(m), name + (i + 1)); if (g.side > 0) assert.ok(s.notes[i], `${i + 1}手目の説明`); g.play(m); });
+      assert.deepEqual(g.result(), { winner: 1, reason: '詰み' }); assert.ok(s.notes[ms.length]); continue;
+    }
+    assert.equal(snap(g), before, name);
+  }
+  assert.deepEqual([...seen].sort(), [1, 2, 3, 4, 5, 6, 7, 8]); // 8種類の駒が全部出る
+});
+
+test('中盤の手筋: 1手目のあと、相手がどう指しても説明の分だけ駒を得する', () => {
+  const V = [0, 1, 3, 4, 5, 6, 8, 10, 0, 6, 6, 6, 6, 0, 12, 14];
+  const mat = g => { let v = 0; for (const p of g.board) v += (p > 0 ? 1 : -1) * V[Math.abs(p)]; for (let t = 1; t < 8; t++) v += V[t] * (g.hand[0][t] - g.hand[1][t]); return v * g.side; };
+  // 取り合いが終わるまで読む(取らずにやめてもよい。王手の時は、のがれる手を全部)
+  const q = (g, a, b, d) => {
+    const check = g.inCheck(); if (!d) return mat(g); let best = check ? -999 : mat(g); if (best >= b) return best; a = Math.max(a, best);
+    for (const m of (check ? g.legal() : g.pseudo(true).filter(x => g.isLegal(x))).sort((x, y) => V[Math.abs(g.board[y >> 7 & 127])] - V[Math.abs(g.board[x >> 7 & 127])])) { g.make(m); const v = -q(g, -b, -a, d - 1); g.unmake(); best = Math.max(best, v); a = Math.max(a, v); if (a >= b) break; }
+    return best;
+  };
+  const list = Joseki.LESSONS.filter(l => l.kind === '中盤'); assert.equal(list.length, 8); assert.deepEqual(list.map(l => l.id), Badge.MID);
+  for (const l of list) {
+    const g = Tsume.load([0, ...l.start]), h = Tsume.load([0, ...l.start]), ms = Joseki.movesOf(l), was = mat(g);
+    ms.forEach((m, i) => { assert.ok(h.legal().includes(m), `${l.id} ${i + 1}手目`); h.play(m); }); assert.ok(l.points.length >= 3 && l.notes[0] && l.notes[ms.length]);
+    assert.ok(!g.inCheck() && !g.inCheck(-1), l.id); g.make(ms[0]);
+    for (const r of g.legal()) { g.make(r); const top = Math.max(...g.legal().map(m => { g.make(m); const v = -q(g, -1e9, 1e9, 6); g.unmake(); return v; })); assert.ok(top - was >= l.win, `${l.id} ${moveName(g, r)} ${top - was}`); g.unmake(); }
+  }
+  assert.ok(Joseki.LESSONS.every(l => ['囲い', '戦法', '中盤', '手筋'].includes(l.kind)));
+});
+
+test('復習ノート: 自分の悪手だけが入り、正解の回数を残し、いっぱいなら覚えた問題から消える', () => {
+  for (const t of [null, '', '{', '{}', '5', '[null,{"id":3},{"id":"1-2","h":99}]']) assert.deepEqual(readNotes(t), []);
+  const { moves } = randomGame(0, 40), mark = (side, drop) => ({ side, drop, best: 7, pv: [7, 8], why: 'わけ', mark: '×' }), marks = moves.map(() => null);
+  marks[2] = mark(1, .2); marks[4] = mark(1, .5); marks[5] = mark(-1, .9); marks[6] = mark(1, .3); marks[8] = mark(1, .4);
+  let l = addNotes([], { gid: 9, moves, marks, handicap: 0, me: 1, t: 100 });
+  assert.deepEqual(l.map(x => x.id), ['9-4', '9-8', '9-6']); // 大きく落とした順に3つ
+  for (const x of l) { assert.equal(x.moves.length, +x.id.split('-')[1]); assert.equal(x.bad, moves[x.moves.length]); assert.equal(legalMoves(x.moves, 0).length, x.moves.length); }
+  assert.deepEqual(readNotes(JSON.stringify(l)), l);
+  l = markNote(l, '9-8', true, 200); assert.equal(l[1].ok, 1); assert.equal(nextNote(l, '9-4').id, '9-6'); assert.equal(nextNote(l).at, 0);
+  l = addNotes(l, { gid: 9, moves, marks, handicap: 0, me: 1, t: 300 }); assert.equal(l.length, 3); assert.equal(l.find(x => x.id === '9-8').ok, 1); assert.equal(l[0].t, 100); // 調べ直しても増えない
+  assert.equal(markNote(l, '9-8', false, 400).find(x => x.id === '9-8').ok, 0);
+  l = l.map(x => ({ ...x, ok: x.id === '9-6' ? DONE : x.ok })); assert.ok(nextNote(l).id !== '9-6'); assert.equal(nextNote(l.map(x => ({ ...x, ok: DONE }))), null);
+  for (let i = 10; i < 23; i++) l = addNotes(l, { gid: i, moves, marks, handicap: 0, me: 1, t: 1000 + i }); assert.equal(l.length, NMAX);
+  assert.ok(!l.some(x => x.id === '9-6') && l.some(x => x.id === '22-4')); assert.ok(addNotes(l, { gid: 9, moves, marks: [], handicap: 0, me: 1, t: 1 }).length === NMAX);
+});
+
+test('記録: 振り返りの点の移りかわり・月ごとの成績・メモ・つぎの目標', () => {
+  for (const t of [null, '{', '[1]', '[{"t":1,"p":[1,2]}]']) assert.deepEqual(readScores(t), []);
+  const d = (a, b, c) => ({ phases: [['序盤', a], ['中盤', b], ['終盤', c]].filter(x => x[1] !== null).map(([name, score]) => ({ name, score })) });
+  let l = addScore([], 1, 1, { phases: [] }); assert.deepEqual(l, []);
+  for (let i = 1; i <= 20; i++) l = addScore(l, i, i, d(90, i > 10 ? 80 : 60, i % 2 ? 50 : null)); l = addScore(l, 20, 20, d(90, 80, 50)); assert.equal(l.length, 20); assert.deepEqual(readScores(JSON.stringify(l)), l);
+  assert.deepEqual(growth(l), { n: 10, rows: [{ name: '序盤', now: 90, old: 90 }, { name: '中盤', now: 80, old: 60 }, { name: '終盤', now: 50, old: 50 }], weak: '終盤' });
+  assert.equal(growth(l.slice(0, 2)).weak, ''); assert.equal(growth([]).n, 0);
+  const x = (y, m, r, lv, h = 0) => ({ t: new Date(y, m - 1, 15).getTime(), r, lv, h });
+  assert.deepEqual(months([x(2026, 12, 1, 30), x(2027, 1, 1, 90, 5), x(2026, 12, -1, 50), x(2027, 1, 0, 20)]).map(m => [m.name, m.win, m.lose, m.draw, m.level]), [['2027年1月', 1, 0, 1, 0], ['2026年12月', 1, 1, 0, 30]]);
+  const g = { id: 1, h: 0, moves: [1], names: ['', ''], r: null }; let k = memoGame(pinGame([g], 1), 1, ' よい対局 '); assert.equal(k[0].memo, 'よい対局'); k = putGame(k, g); assert.ok(k[0].pin && k[0].memo === 'よい対局'); // 続きを指してもメモは残る
+  const b = Badge.badges({ record: [], tsume: { solved: [], days: [] }, log: { ...Badge.readLog(null), learn: ['a', 'b', 'c'] }, day: '2026-12-30' }); assert.equal(Badge.goal(b).id, 'learn'); assert.equal(Badge.goal([]), null);
+});
+
+test('思考の高速化: まとめて計算する形勢が、前からの2つの計算の合計と同じ', () => {
+  for (let k = 0; k < 44; k++) { const { g } = randomGame(k % 11, 20 + k * 3); assert.ok(Math.abs(Engine.evaluatePlus(g) - Engine.evaluate(g) - Engine.danger(g)) < 1e-6); }
 });

@@ -202,3 +202,22 @@ textarea{width:100%;min-height:110px;padding:8px;font:13px/1.5 ui-monospace,Menl
 #said[hidden]{display:none}
 #talk button{flex:1 1 45%;font-size:13px}
 @media (max-width:340px){.tabs button{font-size:12px;padding:10px 0}}
+
+/* はじめての練習・復習ノート・メモ */
+.stages{width:min(100%,520px);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.stages button{min-width:0;padding:6px 2px;font-size:13px;line-height:1.4}
+.stages small{display:block;font-size:11px;color:#5a675f}
+.stages .now{background:#f8e6b4;border-color:#d5a548;font-weight:700}
+#fin{border-color:#8fbf98;background:#f3f9ef}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.cards button{text-align:left;padding:7px 10px;line-height:1.5;font-size:13px}
+.cards button.now{background:#f8e6b4;border-color:#d5a548}
+.cards small{display:block;font-size:12px;color:#5a675f}
+#memo{flex:3;min-width:0;min-height:46px;padding:8px 10px;font-size:16px;color:#2c332e;background:#fff;border:1px solid #c3baa4;border-radius:8px;user-select:text;-webkit-user-select:text}
+#memo:disabled{opacity:.5}
+.memo{display:block;font-size:13px;color:#4b3a18;overflow-wrap:anywhere}
+#tonote[hidden],#newbie[hidden]{display:none}
+#tonote{margin-top:6px;background:#eaf4e6;border-color:#a9cda9}#newbie{flex:none;background:#eaf4e6;border-color:#a9cda9}
+.aim{margin:4px 0 10px;padding:7px 10px;background:#eaf4e6;border:1px solid #a9cda9;border-radius:8px;font-size:13px;line-height:1.5}
+a.btn{text-align:center;line-height:1.3}
+@media (max-width:340px){.stages button{font-size:12px;padding:3px 0;min-height:44px}.stages small{font-size:10px}a.btn{font-size:13px;min-width:0}#mkeep{font-size:12px}}
