@@ -272,3 +272,13 @@ details.panel[open] summary{margin-bottom:8px}
 #graph,#klist{scroll-margin:12px}
 @media (max-width:389px){:root[data-text=large] .ops :is(button,#_){font-size:15px;padding-left:1px;padding-right:1px}}
 @media (max-width:340px){:root[data-text=large] .ops :is(button,#_){font-size:14px}}
+
+/* 次の一手・級と段・今日の練習・よかった手 */
+#why{border-color:#8fbf98;background:#f3f9ef}#why p{font-size:15px;line-height:1.7;margin-bottom:8px}#why .row{margin:0}
+.rank{display:flex;align-items:center;gap:12px;margin-bottom:8px;padding:8px 12px;background:#fff6dc;border:1px solid #d5a548;border-radius:8px}
+.rank b{flex:none;font:700 24px/1.2 "Hiragino Mincho ProN","Yu Mincho",serif;color:#a03018}.rank span{font-size:13px;line-height:1.5}
+#rknote{font-size:13px;line-height:1.5;color:#205c37}#rknote[hidden]{display:none}
+.mpane.plan{min-height:0}.item.done{background:#dff0dc;border-color:#8fbf98}
+.why.nice{background:#eaf4e6;border-color:#a9cda9}.turns.nice button{background:#eaf4e6;border-color:#a9cda9}.turns.nice .now{border:2px solid #2f8a52}
+:root[data-text=large] :is(#why p,.rank span,#rknote){font-size:16px}
+@media (max-width:340px){:root[data-text=large] :is(.tabs button,#_){font-size:13px}}

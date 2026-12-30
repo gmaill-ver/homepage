@@ -4,16 +4,18 @@
 const isNode = typeof module !== 'undefined';
 const { PROBLEMS, today, FEST } = isNode ? require('./tsume.js') : root.Tsume, { LESSONS: ALL } = isNode ? require('./joseki.js') : root.Joseki;
 const BOOK = ALL.filter(l => !l.start).map(l => l.id), FINISH = ALL.filter(l => l.kind === '手筋').map(l => l.id), MID = ALL.filter(l => l.kind === '中盤').map(l => l.id), BREAK = ALL.filter(l => l.kind === '囲いくずし').map(l => l.id); // 囲いと戦法 / 終盤の手筋 / 中盤の手筋
+const { grade, DAN } = isNode ? require('./ui.js') : root.ShogiUI;
+const NEXT = 36; // 「次の一手」の問題の数(next.js と合っているかはテストで確かめる)
 const STAGES = 6; // 「はじめての練習」の段階の数(learn.js と合っているかはテストで確かめる)
 const KEY = 'shogi-log', GOOD = /^\d{4}-\d\d-\d\d$/;
 const shift = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 
-// 保存: { days: 遊んだ日, clean: 1回で解けた問題, tried: まちがえた・答えを見た問題, joseki: 最後まで見た手順, drill: 自分で指せた手順, castle: 対局で組んだ囲い, learn: 終えた練習の段階, fix: 復習ノートで正解した問題, rush: 3分チャレンジで10問解いた種類, fest: お正月の問題(年:番号), grad: 卒業した復習の問題, seen: 知らせたバッジ }
+// 保存: { days: 遊んだ日, clean: 1回で解けた問題, tried: まちがえた・答えを見た問題, joseki: 最後まで見た手順, drill: 自分で指せた手順, castle: 対局で組んだ囲い, learn: 終えた練習の段階, fix: 復習ノートで正解した問題, rush: 3分チャレンジで10問解いた種類, fest: お正月の問題(年:番号), grad: 卒業した復習の問題, next: 解けた「次の一手」, nday: 「次の一手」の今日の1問を解いた日, seen: 知らせたバッジ }
 function readLog(text) {
   let s = null;
   try { s = JSON.parse(text); } catch (e) {}
   const list = k => [...new Set(s && Array.isArray(s[k]) ? s[k].filter(x => typeof x === 'string') : [])];
-  return { days: list('days').filter(d => GOOD.test(d)).slice(-800), clean: list('clean'), tried: list('tried'), joseki: list('joseki'), drill: list('drill'), castle: list('castle'), learn: list('learn'), fix: list('fix').slice(-300), rush: list('rush'), fest: list('fest'), grad: list('grad'), seen: s && Array.isArray(s.seen) ? list('seen') : null };
+  return { days: list('days').filter(d => GOOD.test(d)).slice(-800), clean: list('clean'), tried: list('tried'), joseki: list('joseki'), drill: list('drill'), castle: list('castle'), learn: list('learn'), fix: list('fix').slice(-300), rush: list('rush'), fest: list('fest'), grad: list('grad'), next: list('next'), nday: list('nday').filter(d => GOOD.test(d)).slice(-400), seen: s && Array.isArray(s.seen) ? list('seen') : null };
 }
 // 遊んだ日: 記録を始める前の対局と「今日の1問」の日も足す
 const played = (log, record, tsume) => new Set([...log.days, ...tsume.days, ...record.filter(x => x.t > 0).map(x => today(new Date(x.t)))]);
@@ -45,13 +47,25 @@ function badges({ record, tsume, log, day }) {
     ['castle1', '囲', 'はじめての囲い', '対局で囲いを1つ組む', log.castle.length, 1], ['castle5', '城', '囲い5種類', '対局で、ちがう囲いを5種類組む', log.castle.length, 5],
     ['style3', '振', '3つの戦い方', '3種類の戦い方（居飛車・四間飛車など）で勝つ', new Set(wins.map(x => x.st).filter(Boolean)).size, 3],
     ['rush', '速', '3分で10問', '3分チャレンジで、10問解く', log.rush.length, 1], ['graduate', '卒', '復習の卒業', '復習ノートの問題を、間をあけて5回つづけて正解する', log.grad.length, 1],
-    ['break', '崩', '囲いくずし', '囲いくずしを全部、自分で指す', log.drill.filter(x => BREAK.includes(x)).length, BREAK.length], ['fest', '賀', 'お正月の詰将棋', `お正月の詰将棋を${FEST.length}問全部解く`, Math.max(0, ...Object.values(years)), FEST.length]
+    ['break', '崩', '囲いくずし', '囲いくずしを全部、自分で指す', log.drill.filter(x => BREAK.includes(x)).length, BREAK.length], ['fest', '賀', 'お正月の詰将棋', `お正月の詰将棋を${FEST.length}問全部解く`, Math.max(0, ...Object.values(years)), FEST.length],
+    ['next10', '次', '次の一手10問', '「次の一手」を10問解く', log.next.length, 10], ['nextall', '眼', '次の一手 全部', '「次の一手」を全部解く', log.next.length, NEXT], ['dan', '段', '初段', '級と段で、初段になる（平手で強さ50以上に2回勝つ）', grade(record).at, DAN]
     // もらったバッジは、あとから問題や手順がふえても消えない
   ].map(([id, mark, name, how, have, need]) => ({ id, mark, name, how, need, have: Math.min(have, need), got: have >= need || (log.seen || []).includes(id) }));
 }
-// つぎの目標: まだのバッジのうち、いちばん進んでいるもの(同じなら前にあるもの)
-const goal = list => list.filter(b => !b.got).sort((a, b) => b.have / b.need - a.have / a.need)[0] || null;
-if (isNode) { module.exports = { goal, STAGES, MID, BREAK, readLog, played, runs, badges, shift, BOOK, FINISH }; return; }
+// つぎの目標: まだのバッジのうち、いちばん進んでいるもの(同じなら前にあるもの)。初段は、戦績の「級と段」に次の目標が出るので入れない
+const goal = list => list.filter(b => !b.got && b.id !== 'dan').sort((a, b) => b.have / b.need - a.have / a.need)[0] || null;
+// 今日の練習: 今日やるとよいこと3つ。due=今日の復習の数、did=今日、復習ノートの問題を解いたか、kind=今日の詰将棋の手数
+function plan({ record, tsume, log, day, due, did, kind }) {
+  const first = !record.length && log.learn.length < STAGES;
+  return [
+    first ? { name: 'はじめての練習', text: `駒の動きから、いっしょに（${log.learn.length}/${STAGES}）`, href: 'learn.html', done: false }
+      : { name: '今日の詰将棋', text: `${kind}手詰めを1問`, href: 'tsume.html?day=1', done: tsume.days.includes(day) },
+    { name: '今日の次の一手', text: 'いちばんいい手を1つさがす', href: 'next.html', done: log.nday.includes(day) },
+    due || did ? { name: '復習ノート', text: due ? `今日の復習が${due}問` : '今日の分は終わりました', href: 'note.html', done: !due }
+      : { name: '対局して振り返る', text: '終わったら「この対局を振り返る」。直したい手が、復習の問題になります', href: '', done: record.some(x => x.t > 0 && today(new Date(x.t)) === day) }
+  ];
+}
+if (isNode) { module.exports = { plan, goal, NEXT, STAGES, MID, BREAK, readLog, played, runs, badges, shift, BOOK, FINISH }; return; }
 
 /* ---- 画面 ---- */
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -98,5 +112,16 @@ function castles() {
   });
   root.ShogiUI.sheet(`囲い図鑑 ${log.castle.length}/${CASTLES.length}`, make('p', 'note', 'コンピュータとの対局で、自分の玉をこの形にすると○が付きます。図は自分の側から見た、玉のまわりだけの形です。'), ...rows);
 }
-root.ShogiBadge = { STAGES, castles, toast, note, miss, panel, load };
+// 「今日の練習」の窓
+function planSheet() {
+  const s = state(load()), U = root.ShogiUI, notes = U.loadNotes(), list = plan({ ...s, due: U.dueNotes(notes, Date.now()).length, did: notes.some(x => x.at > 0 && today(new Date(x.at)) === s.day), kind: PROBLEMS[root.Tsume.daily(s.day)][0] }), box = make('div', 'mpane plan'), n = list.filter(x => x.done).length;
+  let win = null;
+  list.forEach(x => {
+    const b = make(x.href ? 'a' : 'button', (x.href ? 'btn ' : '') + 'item' + (x.done ? ' done' : ''), `${x.name}${x.done ? '　○' : ''}`); b.append(make('small', '', x.text));
+    if (x.href) { b.href = x.href; b.onclick = () => setTimeout(() => win.remove()); } else b.onclick = () => win.remove();
+    box.append(b);
+  });
+  win = U.sheet('今日の練習', make('p', 'aim', n === list.length ? '今日の練習は、全部終わりました。続きは、また明日。' : `今日やるとよいこと3つです（${n}/${list.length}）。どれからでも、1つだけでもだいじょうぶです。`), box, make('p', 'note', `続けた日数：${runs(played(s.log, s.record, s.tsume), s.day).now}日`));
+}
+root.ShogiBadge = { planSheet, STAGES, castles, toast, note, miss, panel, load };
 })(this);

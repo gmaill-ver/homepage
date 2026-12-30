@@ -123,6 +123,7 @@ function apply(d, old) {
   if (same && res && !ended) { ShogiUI.play(res.winner && res.winner === -mySide() ? 'lose' : 'win'); ShogiUI.flash(res.reason === '詰み' ? '詰み' : '終局'); }
   else if (moved && game.inCheck()) { ShogiUI.play('check'); ShogiUI.flash('王手'); }
   else if (moved) ShogiUI.play('move');
+  if (moved && game.side === mySide() || moved && !mySide()) ShogiUI.sayMove(d.moves, d.handicap, res ? res.reason : game.inCheck() ? '王手' : ''); // 相手の手だけ読む(観戦は全部)
 }
 // リアルタイムのお知らせは詰まることがあるので、別の通信路でサーバーに直接聞きに行く
 const URL_ = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/settings/shogiOnline`;

@@ -172,7 +172,7 @@ for (const n of KINDS) $('t' + n).onclick = () => { // まだ解いていない�
 $('guide').onclick = ShogiUI.guide;
 ShogiUI.settingButton($('look'), () => { pend = null; if (g) render(); });
 ShogiUI.coords(false);
-open(cur);
+if (location.search === '?day=1') { history.replaceState(null, '', 'tsume.html'); open(daily(today())); } else open(cur); // 「今日の練習」から来た時は、今日の1問
 </script>
 </body>
 </html>

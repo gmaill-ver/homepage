@@ -291,7 +291,7 @@ test('補助: 取られると損な駒・取れる駒・危ない行き先が分
 });
 
 test('HTML内のスクリプトの構文と、参照している id の有無', () => {
-  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html', 'joseki.html', 'duo.html', 'learn.html', 'note.html', 'rush.html']) {
+  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html', 'joseki.html', 'duo.html', 'learn.html', 'note.html', 'rush.html', 'next.html']) {
     const html = readFileSync(dir + f, 'utf8'), ui = f === 'kifu.html' || f === 'joseki.html' ? '' : readFileSync(dir + 'ui.js', 'utf8'); // 再生ページは「王手」の文字と成りの窓を使わない
     const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
     js.forEach(s => new vm.Script(s, { filename: f }));
@@ -362,7 +362,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], nday: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -630,7 +630,57 @@ test('対局の画面: いつも出すボタンは少しだけ。ほかはメニ
   assert.deepEqual([...menu.matchAll(/\{ name: '([^']+)'/g)].map(m => m[1]), ['学ぶ', '記録', '対戦', '設定']);
 });
 test('設定: どの画面からも1つのボタンで開き、前と同じ保存を使う', () => {
-  for (const f of ['tsume', 'kifu', 'joseki', 'duo', 'learn', 'note', 'rush']) { const h = readFileSync(dir + f + '.html', 'utf8'); assert.ok(h.includes("ShogiUI.settingButton($('look')"), f); assert.ok(!/id="(tap2|sound)"/.test(h), f); }
+  for (const f of ['tsume', 'kifu', 'joseki', 'duo', 'learn', 'note', 'rush', 'next']) { const h = readFileSync(dir + f + '.html', 'utf8'); assert.ok(h.includes("ShogiUI.settingButton($('look')"), f); assert.ok(!/id="(tap2|sound)"/.test(h), f); }
   const ui = readFileSync(dir + 'ui.js', 'utf8');
   for (const k of ["'shogi-look'", "'shogi-tap2'", "'shogi-v1'", "'shogi-games'"]) assert.ok(ui.includes(k), k);
+});
+
+/* ---- バッチ17: 次の一手・級と段・今日の練習・よかった手 ---- */
+const Next = require(dir + 'next.js');
+test('次の一手: 全問が実際に指せる手順で、おすすめは飛びぬけていい手。説明の駒の場所も合う', () => {
+  const { PROBLEMS, KINDS, movesOf } = Next; assert.equal(PROBLEMS.length, Badge.NEXT); assert.equal(new Set(PROBLEMS.map(p => p.id)).size, PROBLEMS.length); assert.equal(new Set(PROBLEMS.map(p => p.moves)).size, PROBLEMS.length);
+  assert.deepEqual(KINDS.map((_, k) => PROBLEMS.filter(p => p.kind === k).length), [12, 12, 12]);
+  PROBLEMS.forEach((p, i) => {
+    const g = new Game(), ms = movesOf(p); ms.forEach(m => { assert.ok(g.legal().includes(m), p.id); g.play(m); });
+    const last = ms[ms.length - 1] >> 7 & 127, name = UI.moveName(g, p.best, last); assert.ok(!g.result() && !g.inCheck(), p.id);
+    const h = new Game(); ms.forEach(m => h.play(m)); assert.ok(p.pv.length >= 3); for (const m of p.pv) { assert.ok(h.legal().includes(m), p.id); h.play(m); }
+    assert.ok(p.hint.length > 5 && p.why.length > 20 && !p.hint.includes(name.replace(/打$/, '')), p.id); assert.equal(p.best, p.pv[0]);
+    if (!mineOf(PROBLEMS).includes(p)) return; // 読み直しは時間がかかるので、SHARD で分けられる
+    const [a, b] = Engine.candidates(g, 2, 700); assert.equal(a.move, p.best, p.id); assert.ok(UI.chance(a.score) - UI.chance(b.score) > .1, `${p.id} ${a.score} ${b.score}`);
+  });
+  // 説明に書いた「金で取ってきたら２三龍で詰み」
+  const q = PROBLEMS.find(p => p.id === 'n17'), g = new Game(); movesOf(q).forEach(m => g.play(m)); g.play(q.best); g.play(mv(at(4, 3), at(4, 4))); g.play(mv(at(6, 3), at(2, 3))); assert.equal(g.result().reason, '詰み');
+});
+test('次の一手: 今日の1問は同じ日なら同じで、36日で全部出る', () => {
+  const day = i => new Date(Date.UTC(2026, 11, 30 + i)).toISOString().slice(0, 10), a = Array.from({ length: 36 }, (_, i) => Next.daily(day(i)));
+  assert.equal(new Set(a).size, 36); assert.equal(Next.daily('2027-01-01'), Next.daily('2027-01-01')); assert.ok(a.every(i => Next.PROBLEMS[i]));
+});
+test('級と段: 前からの戦績だけで決まり、平手で2回勝つと上がる。駒落ちは11級まで', () => {
+  const x = (r, lv, h = 0) => ({ r, lv, h }), at = l => { const g = UI.grade(l); return [g.name, g.next]; };
+  assert.deepEqual(at([]), ['', '12級']); assert.deepEqual(at([x(-1, 5)]), ['12級', '11級']); assert.deepEqual(at([x(1, 90, 5), x(1, 90, 5), x(1, 90, 5)]), ['11級', '10級']);
+  assert.deepEqual(at([x(1, 1)]), ['11級', '10級']); assert.deepEqual(at([x(1, 1), x(1, 1)]), ['10級', '9級']); assert.equal(UI.grade([x(1, 1)]).how, '平手で、強さ1以上にあと1回勝つ');
+  assert.deepEqual(at([x(1, 52), x(1, 31)]), ['4級', '3級']); assert.deepEqual(at([x(1, 52), x(1, 50), x(-1, 1)]), ['初段', '二段']); assert.equal(UI.grade([x(1, 50), x(1, 50)]).at, UI.DAN); assert.deepEqual(at([x(1, 100), x(1, 100)]), ['六段', '']);
+  let list = [], top = 0; for (let i = 0; i < 200; i++) { list = [...list, x(rnd(3) - 1, 1 + rnd(100), rnd(3) ? 0 : 5)]; const g = UI.grade(list); assert.ok(g.at >= top); top = g.at; } // 負けても下がらない
+  const b = Badge.badges({ record: [x(1, 50), x(1, 60)], tsume: { solved: [], days: [] }, log: { ...Badge.readLog(null), next: Next.PROBLEMS.map(p => p.id) }, day: '2027-01-08' }); for (const id of ['dan', 'next10', 'nextall']) assert.ok(b.find(y => y.id === id).got, id);
+});
+test('よかった手: 相手の悪手のあとのいい手と、詰みを見つけた手だけ', () => {
+  const ms = [mv(at(7, 7), at(7, 6)), mv(at(3, 3), at(3, 4)), mv(at(2, 7), at(2, 6)), mv(at(8, 3), at(8, 4)), mv(at(2, 6), at(2, 5)), mv(at(8, 4), at(8, 5))], r = (v, best = 0) => ({ v, best });
+  const rates = [r(0, ms[0]), r(0, 1), r(0, 1), r(0, 1), r(900, ms[4]), r(900, 1), r(900, 1)], bad = { side: -1, drop: .3, name: '悪手' }, marks = [null, null, null, bad, null, null];
+  assert.deepEqual(UI.goods(ms, rates, marks, 1).map(x => x.n), [5]); assert.ok(UI.goods(ms, rates, marks, 1)[0].why.includes('悪手')); assert.deepEqual(UI.goods(ms, rates, marks, -1), []);
+  assert.deepEqual(UI.goods(ms, rates, [], 1), []); assert.deepEqual(UI.goods(ms, rates.map((x, i) => i === 4 ? r(900, 1) : x), marks, 1), []); // おすすめとちがう手は入れない
+  assert.deepEqual(UI.goods(ms, [r(0, 1), r(0, 1), r(0, 1), r(0, 1), r(999997, ms[4]), r(999998, 1), r(999998)], [], 1).map(x => x.why), ['玉の詰みを見つけました']);
+  assert.deepEqual(UI.goods([], [], [], 1), []); assert.deepEqual(UI.goods(ms, rates.slice(0, 3), [], 1), []);
+});
+test('今日の練習: はじめての人・復習がある日・終わった日で中身が変わる', () => {
+  const log = Badge.readLog(null), tsume = { solved: [], days: [] }, day = '2027-01-08', base = { record: [], tsume, log, day, due: 0, did: false, kind: 3 }, now = new Date(2027, 0, 8, 12).getTime(), rec = [{ t: now, r: 1, lv: 5, h: 0 }];
+  assert.deepEqual(Badge.plan(base).map(x => [x.name, x.done]), [['はじめての練習', false], ['今日の次の一手', false], ['対局して振り返る', false]]);
+  const p = Badge.plan({ ...base, record: rec, due: 2 }); assert.deepEqual(p.map(x => x.href), ['tsume.html?day=1', 'next.html', 'note.html']); assert.ok(p[2].text.includes('2問') && !p[2].done);
+  assert.ok(Badge.plan({ ...base, record: rec, tsume: { solved: [], days: [day] }, log: { ...log, days: [day], nday: [day] }, did: true }).every(x => x.done)); assert.equal(Badge.plan({ ...base, log: { ...log, days: [day], nday: [day] } })[2].done, false); // 復習していない日に○を付けない
+  assert.ok(Badge.plan({ ...base, record: rec })[2].done);
+});
+test('対局の画面: 新しい機能もメニューの中。オンラインは相手の手を読み上げ、書く中身は前と同じ', () => {
+  const html = readFileSync(dir + 'index.html', 'utf8'), menu = html.slice(html.indexOf("ShogiUI.menuButton($('menu')")), on = readFileSync(dir + 'online.html', 'utf8');
+  assert.ok(menu.includes("href: 'next.html'") && menu.includes('ShogiBadge.planSheet')); assert.ok(on.includes('ShogiUI.sayMove('));
+  assert.ok(on.includes("{ handicap, moves: [], sente: null, gote: null, resigned: 0, undoBy: 0, no: Date.now() }"));
+  const h = readFileSync(dir + 'next.html', 'utf8'); assert.ok(h.includes("ShogiUI.settingButton($('look')"));
 });

@@ -244,6 +244,18 @@ function digest(moves, rates, marks, handicap, me) {
   return { match, total, phases, turning: big.sort((a, b) => b.drop - a.drop).slice(0, 4).sort((a, b) => a.n - b.n) };
 }
 
+// よかった手: 相手の悪手・疑問手のすぐあとに、おすすめどおりの手でとがめた手と、詰みを見つけた手。すぐ取り返しただけの手は入れない。3つまで
+function goods(moves, rates, marks, me, handicap = 0) {
+  const out = [];
+  moves.forEach((m, i) => {
+    if ((handicap ? -1 : 1) * (i % 2 ? -1 : 1) !== me || !rates[i] || !rates[i + 1] || rates[i].best !== m) return;
+    const v = rates[i].v * me, before = i > 1 ? rates[i - 2].v * me : 0, back = i > 0 && (m >> 7 & 127) === (moves[i - 1] >> 7 & 127), bad = marks[i - 1];
+    if (v > WON && before <= WON && rates[i + 1].v * me > WON) out.push({ n: i + 1, size: 2, why: '玉の詰みを見つけました' });
+    else if (bad && bad.side === -me && !back && rates[i + 1].v * me > -WON) out.push({ n: i + 1, size: bad.drop, why: `相手の${bad.name}を見のがさず、いい手で返しました` });
+  });
+  return out.sort((a, b) => b.size - a.size).slice(0, 3).sort((a, b) => a.n - b.n);
+}
+
 // rates[i] = i手目のあとの { v: 先手から見た形勢, best: おすすめの手 }。勝ちやすさが大きく下がった手に印を付ける
 function judge(moves, rates, handicap = 0) {
   let side = handicap ? -1 : 1;
@@ -365,6 +377,21 @@ function advise(list) {
   return { level: Math.max(1, Math.min(100, Math.round(lv + (rate - .5) * 24))), win: a.filter(x => x.r > 0).length, n: a.length };
 }
 
+/* ---- 級と段(このアプリの中だけの目安) ---- */
+// [名前, 平手で勝つ相手の強さ]。その強さ以上に2回勝つと上がる。戦績から毎回計算するので、前からの対局も数え、別の保存は持たない
+const STEPS = [['10級', 1], ['9級', 5], ['8級', 10], ['7級', 15], ['6級', 20], ['5級', 25], ['4級', 30], ['3級', 35], ['2級', 40], ['1級', 45], ['初段', 50], ['二段', 60], ['三段', 70], ['四段', 80], ['五段', 90], ['六段', 100]], NEED = 2;
+// { at: 段の番号(0=まだ), name, next: 次の名前, how: 次に上がる方法, level: 次にねらう強さ }
+function grade(list) {
+  const flat = list.filter(x => x.r > 0 && !x.h), over = lv => flat.filter(x => x.lv >= lv).length;
+  // 駒落ちでも上がれる、はじめの2つ
+  if (!list.length) return { at: 0, name: '', next: '12級', how: '対局を最後まで1回指す', level: 0 };
+  if (!list.some(x => x.r > 0)) return { at: 1, name: '12級', next: '11級', how: '1回勝つ（駒落ちでもよい）', level: 0 };
+  let i = STEPS.length; while (i > 0 && over(STEPS[i - 1][1]) < NEED) i--;
+  const up = STEPS[i];
+  return { at: i + 2, name: i ? STEPS[i - 1][0] : '11級', next: up ? up[0] : '', how: up ? `平手で、強さ${up[1]}以上にあと${NEED - over(up[1])}回勝つ` : '', level: up ? up[1] : 0 };
+}
+const DAN = STEPS.findIndex(x => x[0] === '初段') + 3; // 初段の番号
+
 /* ---- 駒の動き ---- */
 // [駒, 読み, 説明]
 const GUIDE = [
@@ -383,7 +410,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { grade, DAN, goods, GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -643,6 +670,7 @@ function showRecord(extra = []) {
   };
   const day = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const ways = [make('p', 'bests', [s.best.now > 1 && `いま${s.best.now}連勝中`, s.best.row > 1 && `いちばん長い連勝 ${s.best.row}`, s.best.level && `平手で勝った強さ ${s.best.level}まで`, s.best.short < Infinity && `いちばん早い勝ち ${s.best.short}手`, `いちばん長い対局 ${s.best.long}手`].filter(Boolean).join('　／　'))];
+  const rk = grade(list), rank = make('div', 'rank'); rank.append(make('b', '', rk.name), make('span', '', rk.next ? `つぎは${rk.next}：${rk.how}` : 'いちばん上の段です'));
   const by = months(list), g = growth(loadScores()), more = [];
   if (by.length > 1) more.push(table('月ごと', by));
   if (g.n) {
@@ -653,8 +681,8 @@ function showRecord(extra = []) {
   more.push(...habitPanel());
   const recent = make('div', 'recent');
   list.slice(-10).reverse().forEach(x => recent.append(make('div', '', `${day(x.t)}　${x.r > 0 ? '勝ち' : x.r < 0 ? '負け' : '引き分け'}　強さ${x.lv}・${HANDICAPS[x.h].name}　${x.n}手（${x.why}）${x.st ? '　' + x.st : ''}${x.ca ? '・' + x.ca : ''}`)));
-  sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), ...ways, table('駒落ち', s.rows), table('相手の強さ', s.levels), ...(s.styles.length ? [table('自分の戦い方', s.styles)] : []), ...more,
-    make('b', 'sub', '最近の対局'), recent, ...extra, make('p', 'note', 'この端末の中だけに保存しています。'));
+  sheet('戦績', rank, make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), ...ways, table('駒落ち', s.rows), table('相手の強さ', s.levels), ...(s.styles.length ? [table('自分の戦い方', s.styles)] : []), ...more,
+    make('b', 'sub', '最近の対局'), recent, ...extra, make('p', 'note', '級と段は、このアプリの中だけの目安です。この端末の中だけに保存しています。'));
 }
 // 形勢のグラフ。上に行くほど me の側が有利。押すとその手の局面へ
 function graph(el, rates, total, me, at, marks, onPick, who = 'あなた') {
@@ -674,7 +702,7 @@ function graph(el, rates, total, me, at, marks, onPick, who = 'あなた') {
 }
 // グラフの下のくわしい説明。押すと onPick(手数) へ。redo を渡すと「この手の前から指し直す」を出す
 function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた', onPick, redo, onLine }) {
-  const out = [], m = marks[at - 1], d = digest(moves, rates, marks, handicap, me), pct = v => Math.round(chance(v * me) * 100);
+  const out = [], m = marks[at - 1], fine = goods(moves, rates, marks, me, handicap), hit = fine.find(x => x.n === at), d = digest(moves, rates, marks, handicap, me), pct = v => Math.round(chance(v * me) * 100);
   if (rates[at]) out.push(make('p', 'pct', `${at ? at + '手目のあと' : '開始の局面'}：${who}の勝ちやすさ 約${pct(rates[at].v)}%` + (at && rates[at - 1] ? `（前の局面は ${pct(rates[at - 1].v)}%）` : '')));
   if (m) {
     const g = new Game(handicap); moves.slice(0, at - 1).forEach(x => g.play(x));
@@ -689,6 +717,15 @@ function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた',
     }
     if (redo && m.side === me) { const b = make('button', '', 'この手の前から指し直す'); b.onclick = () => redo(at - 1); box.append(b); }
     out.push(box);
+  }
+  if (hit) {
+    const g = new Game(handicap); moves.slice(0, at - 1).forEach(x => g.play(x));
+    const box = make('div', 'why nice'); box.append(make('b', '', `◎ ${at}手目 ${me > 0 ? '▲' : '△'}${moveName(g, moves[at - 1], last(g))}：よかった手`), make('span', '', hit.why + '。')); out.push(box);
+  }
+  if (fine.length) {
+    const row = make('div', 'turns nice'); row.append(make('span', '', `${who}のよかった手`));
+    fine.forEach(x => { const b = make('button', x.n === at ? 'now' : '', `${x.n}手目 ◎`); b.setAttribute('aria-label', `${x.n}手目、よかった手`); b.onclick = () => onPick(x.n); row.append(b); });
+    out.push(row);
   }
   if (d.turning.length) {
     const row = make('div', 'turns'); row.append(make('span', '', '形勢が動いた手'));
@@ -802,5 +839,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { grade, DAN, goods, HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

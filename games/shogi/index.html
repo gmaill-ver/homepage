@@ -26,7 +26,7 @@
 <div class="over" id="setup" hidden><div class="box">
   <a class="btn" href="learn.html" id="newbie" hidden>将棋がはじめての方は、練習から</a>
   <label><span>強さ</span><b id="lv" style="width:2.4em"></b><input type="range" id="level" min="1" max="100" style="flex:1;min-width:0"></label>
-  <small id="lvnote"></small>
+  <small id="lvnote"></small><small id="rknote"></small>
   <div style="display:flex;gap:6px"><button id="down">−1</button><button id="up">＋1</button><button id="advise" style="flex:2" hidden></button></div>
   <label><span>手番</span><select id="me"><option value="1">先手</option><option value="-1">後手</option></select></label>
   <label><span>駒落ち</span><select id="handicap"></select></label>
@@ -155,9 +155,11 @@ function castle(tell) {
 }
 function finish() {
   if (moves.length) ShogiUI.keepCpu({ cfg, moves, gid }, over);
+  const rank = ShogiUI.grade(ShogiUI.loadRecord()).at;
   if (!cfg.part && moves.some((m, i) => moverAt(i) === mySide())) // 1手も指していない対局と、棋譜の途中から始めた対局は数えない
     ShogiUI.addRecord({ id: gid, t: Date.now(), lv: cfg.level, h: cfg.handicap, who: cfg.who, r: over.winner * mySide(), n: moves.length, why: over.reason, st: Joseki.styleOf(moves, mySide(), new Game(cfg.handicap)), ca: found ? found.name.replace(/（.*/, '') : '' });
   if (moves.length) ShogiBadge.note();
+  const up = ShogiUI.grade(ShogiUI.loadRecord()); if (up.at > rank) ShogiBadge.toast(`${up.name}になりました`);
   ShogiUI.play(over.winner === mySide() ? 'win' : 'lose');
   ShogiUI.flash(['詰み', '時間切れ'].includes(over.reason) ? over.reason : '終局');
 }
@@ -347,27 +349,30 @@ $('rev').onclick = showReview;
 $('deep').onclick = () => review(true);
 ShogiUI.swipe($('board'), d => { if (!$('kifu').hidden) look((viewAt === null ? moves.length : viewAt) + d); }); // 棋譜を開いている時だけ
 // ふだん使わない操作は、メニューのタブにまとめる
-const due = ShogiUI.dueNotes(ShogiUI.loadNotes(), Date.now()).length, fest = Tsume.festival(Tsume.today());
-ShogiUI.menuButton($('menu'), () => [
+const dueNow = () => ShogiUI.dueNotes(ShogiUI.loadNotes(), Date.now()).length, fest = Tsume.festival(Tsume.today());
+ShogiUI.menuButton($('menu'), () => { const due = dueNow(); return [
   { name: '学ぶ', note: due, items: [
+    { label: '今日の練習', text: '迷ったらここから。今日やるとよいこと3つ', run: ShogiBadge.planSheet },
     { label: 'はじめての練習', text: '駒の動きから1局の流れまで', href: 'learn.html' },
     { label: '駒の動き', text: '動かし方の図', run: ShogiUI.guide },
     { label: fest && fest.open ? '詰将棋（お正月）' : '詰将棋', text: '1手詰めから11手詰めまで', href: 'tsume.html' },
+    { label: '次の一手', text: '対局の途中の、いちばんいい手をさがす', href: 'next.html' },
     { label: '3分チャレンジ', text: '3分で何問解けるか', href: 'rush.html' },
     { label: '戦法と手筋', text: '囲い・攻め方・いい手の形', href: 'joseki.html' },
-    { label: '囲い図鑑', text: '対局で組んだ囲い', run: ShogiBadge.castles },
     { label: '復習ノート' + (due ? `（今日${due}問）` : ''), text: '自分の悪手をもう一度考える', href: 'note.html' }] },
   { name: '記録', items: [
     { label: 'この対局の棋譜', text: '前の局面を見る・コピーする', run: showKifu },
     ...(over && moves.length ? [{ label: '形勢グラフ', text: 'この対局を振り返る', run: showReview }] : []),
     { label: '棋譜の再生', text: 'これまでの対局を見る・調べる', href: 'kifu.html' },
-    { label: '戦績とバッジ', text: '勝ち負け・続けた日数', run: () => ShogiUI.showRecord(ShogiBadge.panel()) }] },
+    { label: '戦績とバッジ', text: '級と段・勝ち負け・続けた日数', run: () => ShogiUI.showRecord(ShogiBadge.panel()) },
+    { label: '囲い図鑑', text: '対局で組んだ囲い', run: ShogiBadge.castles }] },
   { name: '対戦', items: [
     { label: '2人で指す・観戦', text: 'この端末で2人、またはコンピュータ同士', href: 'duo.html' },
     { label: '家族とオンライン対戦', text: '別々のスマホから', href: 'online.html' }] },
   { name: '設定', rows: () => ShogiUI.settingRows(() => { pend = null; render(); }, { assist: true }) }
-]);
-if (due) { $('menu').classList.add('dot'); $('menu').setAttribute('aria-label', `メニュー。今日の復習が${due}問`); }
+]; });
+function dot() { const due = dueNow(); $('menu').classList.toggle('dot', due > 0); if (due) $('menu').setAttribute('aria-label', `メニュー。今日の復習が${due}問`); else $('menu').removeAttribute('aria-label'); }
+dot(); addEventListener('pageshow', dot); // ほかの画面で復習して「戻る」で帰ってきた時も、印を合わせる
 $('k0').onclick = () => look(0);
 $('kp').onclick = () => look((viewAt === null ? moves.length : viewAt) - 1);
 $('kn').onclick = () => { if (viewAt !== null) look(viewAt + 1); };
@@ -395,6 +400,7 @@ function openSetup() {
   $('advise').hidden = !a;
   if (a) { $('advise').textContent = `おすすめ ${a.level}`; $('advise').setAttribute('aria-label', `おすすめの強さ ${a.level}。最近${a.n}局で${a.win}勝`); $('advise').onclick = () => { $('level').value = a.level; showLevel(); }; }
   $('newbie').hidden = ShogiUI.loadRecord().length > 0 || ShogiBadge.load().learn.length >= ShogiBadge.STAGES;
+  const rk = ShogiUI.grade(ShogiUI.loadRecord()); $('rknote').textContent = rk.at && rk.next ? `いま${rk.name}。つぎの${rk.next}は、${rk.how}` : ''; $('rknote').hidden = !$('rknote').textContent;
   sync(); showLevel(); $('setup').hidden = false;
 }
 function begin() {
