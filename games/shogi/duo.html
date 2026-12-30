@@ -16,10 +16,9 @@
 <div class="row" id="end" hidden><button class="go" id="again">もう一局（同じ設定）</button><a class="btn" href="kifu.html">この対局を振り返る</a></div>
 <div class="row" id="man"><button id="undo">1手戻す</button><button id="finish">終わる</button><button id="turnb" class="wide"></button></div>
 <div class="row" id="cpu" hidden><button class="go" id="pause">止める</button><button id="step">1手だけ</button><label class="pace"><span>速さ</span><select id="speed"><option value="2500">ゆっくり</option><option value="1200">ふつう</option><option value="300">はやい</option></select></label></div>
-<div class="row"><button id="new">新しい対局</button><button id="kbtn" aria-expanded="false">棋譜を見る</button></div>
+<div class="row"><button id="new">新しい対局</button><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="look">設定</button></div>
 <div id="live" class="panel" hidden><div class="gcap"><span>▲ 手前の側が有利</span><span>指した側の読み（目安）</span></div><div id="graph"></div><div class="gcap">▼ 向こうの側が有利</div></div>
 <div id="kifu" hidden><div id="klist"></div><div class="row"><button id="kcopy">棋譜をコピー</button></div></div>
-<div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
 
 <div class="over" id="setup" hidden><div class="box">
   <div class="tabs" style="display:flex;gap:6px"><button id="m2" aria-pressed="true">2人で指す</button><button id="mw" aria-pressed="false">コンピュータ同士</button></div>
@@ -193,9 +192,7 @@ $('start').onclick = () => {
 ShogiUI.HORDER.forEach(i => $('handicap').add(new Option(i ? HANDICAPS[i].name : '平手（駒落ちなし）', i)));
 LIMITS.forEach((l, i) => $('limit').add(new Option(l.name, i)));
 for (const id of ['a', 'b']) for (const n of [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) $(id).add(new Option('強さ' + n, n));
-ShogiUI.lookButton($('look'), () => render(), false);
-ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
-ShogiUI.soundButton($('sound'));
+ShogiUI.settingButton($('look'), () => { pend = null; render(); });
 restore();
 if (!moves.length) openSetup();
 </script>

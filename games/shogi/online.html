@@ -18,12 +18,10 @@
 <div id="offer" role="alertdialog" aria-label="相手からのお願い" hidden><span id="otext"></span><div class="row"><button class="go" id="oyes">はい</button><button id="ono">いいえ</button></div></div>
 <div class="row" id="seats" hidden><button class="go" id="sit1">先手で座る</button><button class="go" id="sit2">後手で座る</button></div>
 <div class="row" id="end" hidden><button class="go" id="again"></button><a class="btn" href="kifu.html">この対局を振り返る</a></div>
-<div class="row"><button id="undo">待った</button><button id="draw">引き分け</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
+<div class="row ops"><button id="undo">待った</button><button id="draw">引き分け</button><button id="resign">投了</button><button id="new">新しい対局</button><button id="flip" hidden>盤の向き</button><button id="menu">メニュー</button></div>
+<div class="row" id="sayrow" hidden><button id="saybtn" aria-expanded="false" aria-controls="talk">ひとことを送る</button></div>
 <div class="row" id="talk" hidden aria-label="ひとこと"></div>
-<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="sound"></button></div>
-<div class="row"><button id="tap2"></button><button id="share">観戦リンクをコピー</button><button id="flip" hidden>盤の向き</button></div>
-<div class="row"><button id="look">盤と駒</button><a class="btn" href="kifu.html">棋譜の再生</a></div>
-<div id="kifu" hidden><div id="klist"></div><div class="row"><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">今の局面</button></div><div class="row"><button id="kcopy">棋譜をコピー</button><button id="record">家族との戦績</button></div></div>
+<div id="kifu" hidden><div class="khead"><b>棋譜</b><button id="kclose">閉じる</button></div><div class="row"><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">今の局面</button></div><div id="klist"></div><div class="row"><button id="kcopy">棋譜をコピー</button></div></div>
 <div class="over" id="setup" hidden><div class="box">
   今の対局は消えて、2人とも新しい盤になります
   <label><span>駒落ち</span><select id="handicap"></select></label>
@@ -207,17 +205,20 @@ WORDS.forEach((w, k) => {
   const b = ShogiUI.make('button', '', w);
   b.onclick = () => {
     if (!mySide() || busy || Date.now() - saidAt < 5000) return; // 続けて送れないようにして、通信の回数をおさえる
-    saidAt = Date.now(); talkState();
+    saidAt = Date.now(); talkState(); openTalk(false);
     change(cur => ({ ...cur, say: { uid: me.uid, k, at: Date.now() } })); setTimeout(talkState, 5100);
   };
   $('talk').append(b);
 });
+let talking = false; // ひとことの言葉を出しているか
+function openTalk(on) { talking = on; $('saybtn').textContent = on ? 'ひとことを閉じる' : 'ひとことを送る'; $('saybtn').setAttribute('aria-expanded', on); $('talk').hidden = !on || $('sayrow').hidden; }
+$('saybtn').onclick = () => openTalk(!talking);
 function talkState() { const wait = Date.now() - saidAt < 5000; [...$('talk').children].forEach(b => { b.disabled = wait || !synced; }); }
 // 家族との戦績(この端末の中だけ)
 const RKEY = 'shogi-family';
 const readFamily = () => { try { const a = JSON.parse(localStorage.getItem(RKEY)); return Array.isArray(a) ? a.filter(x => x && typeof x.who === 'string' && [1, 0, -1].includes(x.r)) : []; } catch (e) { return []; } };
 function keepResult(x) { try { localStorage.setItem(RKEY, JSON.stringify([...readFamily().filter(y => y.id !== x.id), x].slice(-500))); } catch (e) {} }
-$('record').onclick = () => {
+const familyRecord = () => {
   const list = readFamily(), { make } = ShogiUI, t = make('table', 'rec'), line = (tag, cells) => { const tr = make('tr'); cells.forEach(c => tr.append(make(tag, '', c))); t.append(tr); };
   if (!list.length) { ShogiUI.sheet('家族との戦績', make('p', 'note', 'まだ記録がありません。家族との対局が終わると、ここに残ります。')); return; }
   line('th', ['相手', '勝', '負', '分']);
@@ -288,7 +289,7 @@ function render() {
   $('info').textContent = `${HANDICAPS[data.handicap].name}・${data.moves.length}手`;
   $('seats').hidden = WATCH || !!mine || (!!data.sente && !!data.gote);
   $('sit1').disabled = !!data.sente; $('sit2').disabled = !!data.gote;
-  $('talk').hidden = !mine || !data.sente || !data.gote; talkState();
+  $('sayrow').hidden = !mine || !data.sente || !data.gote; openTalk(talking && !$('sayrow').hidden); talkState();
   $('msg').textContent = viewAt !== null ? `${viewAt}手目の局面です（「今の局面」で戻ります）` : !synced ? '接続しています…（前回の盤面）' : res ? (res.winner === 0 ? '引き分け' : nameOf(res.winner) + 'の勝ち') + '（' + res.reason + '）'
     : !data.sente || !data.gote ? (mine ? '相手が座るのを待っています' : WATCH ? '観戦中：対局が始まるのを待っています' : '席を選んでください')
     : data.undoBy && mine && data.undoBy !== mine ? '相手からお願いが届いています'
@@ -311,7 +312,8 @@ function render() {
   $('undo').disabled = !synced || !mine || !data.moves.length || data.undoBy === mine;
   $('resign').disabled = !synced || !mine || !!res;
   $('new').disabled = WATCH || !synced;
-  $('flip').hidden = !!mine; $('tap2').hidden = WATCH;
+  // 座っていない人には、席の人だけの操作を出さない
+  $('undo').hidden = !mine; $('draw').hidden = $('resign').hidden = !mine || !!res; $('new').hidden = WATCH; $('flip').hidden = !!mine;
   // 別のタブを見ていても、自分の番だと分かるようにする
   document.title = data && synced && mine && game.side === mine && !res && data.sente && data.gote ? '● あなたの番 - 将棋' : '将棋（オンライン）';
 }
@@ -387,17 +389,26 @@ function renderKifu() {
   $('kp').disabled = n === 0; $('kn').disabled = $('ke').disabled = viewAt === null;
   $('kcopy').disabled = !data.moves.length;
 }
-$('kbtn').onclick = () => {
-  const open = $('kifu').hidden;
-  $('kifu').hidden = !open; $('kbtn').textContent = open ? '棋譜を閉じる' : '棋譜を見る'; $('kbtn').setAttribute('aria-expanded', open);
-  viewAt = null; if (data) render();
-};
+function openKifu(open) { $('kifu').hidden = !open; viewAt = null; if (data) render(); if (open) $('klist').scrollIntoView({ block: 'nearest' }); }
+$('kclose').onclick = () => openKifu(false);
 $('kcopy').onclick = () => { if (data) ShogiUI.copyButton($('kcopy'), ShogiUI.kifText(data.moves, data.handicap, [nameOf(1), nameOf(-1)], result())); };
-ShogiUI.soundButton($('sound'));
-$('guide').onclick = ShogiUI.guide;
-ShogiUI.lookButton($('look'), () => { if (data) render(); }, false);
-ShogiUI.tapButton($('tap2'), () => { pend = null; if (data) render(); });
-$('share').onclick = () => ShogiUI.copyButton($('share'), location.origin + location.pathname + '?watch=1', '観戦リンクをコピー');
+// ふだん使わない操作は、メニューのタブにまとめる
+function share() {
+  const b = ShogiUI.make('button', '', '観戦リンクをコピー');
+  b.onclick = () => ShogiUI.copyButton(b, location.origin + location.pathname + '?watch=1', '観戦リンクをコピー');
+  ShogiUI.sheet('観戦リンク', ShogiUI.make('p', 'note', 'このリンクを家族に送ると、対局を見るだけの画面が開きます。'), b);
+}
+ShogiUI.menuButton($('menu'), () => [
+  { name: '記録', items: [
+    { label: 'この対局の棋譜', text: '前の局面を見る・コピーする', run: () => openKifu(true) },
+    { label: '家族との戦績', text: '勝ち負けと最近の対局', run: familyRecord },
+    { label: '棋譜の再生', text: 'これまでの対局を見る・調べる', href: 'kifu.html' }] },
+  { name: 'ほか', items: [
+    { label: '観戦リンク', text: '見るだけの画面を家族に送る', run: share },
+    { label: '駒の動き', text: '動かし方の図', run: ShogiUI.guide },
+    { label: 'コンピュータと指す', text: '詰将棋や練習もこちら', href: './' }] },
+  { name: '設定', rows: () => ShogiUI.settingRows(() => { pend = null; if (data) render(); }, { tap: !WATCH }) }
+]);
 $('flip').onclick = () => { flip = !flip; if (data) render(); };
 // 後から足した駒落ち(8番から)は、古い画面を開いたままの相手の端末で読めないので、まだ選べないようにしておく
 HANDICAPS.slice(0, 8).forEach((h, i) => $('handicap').add(new Option(h.name + (i ? '（後手の駒を落とす）' : ''), i)));

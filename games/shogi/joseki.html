@@ -20,7 +20,7 @@
 <div class="row" id="fromrow"><button id="from">この局面からコンピュータと指す</button></div>
 <div class="panel"><b id="title"></b><p class="note" id="about"></p><ul id="points"></ul></div>
 <div class="panel"><b>一覧</b><div id="lessons"></div><p class="note">相手の手は、形を覚えるための一例です。実際の対局では、相手の手に合わせて順番を変えます。中盤の手筋の駒の得と、終盤の手筋の「必至」、囲いくずしの詰みは、相手がどう指しても成り立つことをコンピュータで確かめてあります。</p></div>
-<div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
+<div class="row"><button id="look">設定（音・盤・文字の大きさ）</button></div>
 
 <script src="engine.js"></script>
 <script src="ui.js"></script>
@@ -116,9 +116,7 @@ $('from').onclick = () => {
   location.href = './';
 };
 for (const [k, title] of KINDS) { const o = document.createElement('optgroup'); o.label = title; LESSONS.forEach((l, i) => { if (l.kind === k) o.append(new Option(l.name, i)); }); $('pick').add(o); }
-ShogiUI.lookButton($('look'), () => render(), false);
-ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
-ShogiUI.soundButton($('sound'));
+ShogiUI.settingButton($('look'), () => { pend = null; render(); });
 { let id = null; try { id = localStorage.getItem(KEY); } catch (e) {} cur = Math.max(0, LESSONS.findIndex(l => l.id === id)); }
 open(cur);
 </script>

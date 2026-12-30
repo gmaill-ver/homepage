@@ -127,7 +127,7 @@ button[hidden]{display:none}
 .mark.take.free{background:#1f7a40}
 .sq.can.bad::after{background:rgba(224,123,31,.85)}.sq.can.cap.bad::after{background:none;border-color:#e07b1f}
 label.opt{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
-.sheet .scroll>button{width:100%}
+.sheet :is(.scroll,.mpane)>button{width:100%}
 .sheet button[aria-pressed=true]{background:#dff0dc;border-color:#8fbf98;font-weight:700}
 
 /* 持ち時間 */
@@ -249,3 +249,26 @@ a.btn.tip{margin-bottom:12px}
 :root[data-text=large] :is(.tabs button,.stages button,.badges i){font-size:14px}
 :root[data-text=large] #kinds small,:root[data-text=large] .stages small,:root[data-text=large] #fnums small{font-size:12.5px}
 :root[data-text=large] .bwrap{font-size:12px}
+
+/* 対局の操作の列・メニュー・折りたたみ */
+.ops button{flex:1 1 auto;min-width:0;white-space:nowrap}
+.mpane{display:flex;flex-direction:column;gap:7px;min-height:min(430px,52dvh)}
+.mpane .note{margin:-3px 0 4px}.mpane label.opt{margin:0}label.opt span{flex:none;width:6.2em}label.opt select{min-width:0}
+.sheet .tabs{display:flex;gap:4px;flex:none}
+.sheet .tabs button{flex:1;padding:10px 0;font-size:14px}
+.tabs button[aria-selected=true]{background:#f8e6b4;border-color:#d5a548;font-weight:700}
+.sheet .item{display:flex;flex:none;width:100%;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-height:50px;padding:5px 12px;font-size:15px;line-height:1.35;text-align:left}
+.item small{font-size:12px;font-weight:400;color:#5a675f}
+.dot{position:relative}.dot::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#c4472c}
+.khead{display:flex;align-items:center;justify-content:space-between;font-size:14px}.khead button{flex:none;min-width:84px}
+#kifu .khead+.row{margin:6px 0 8px}
+details.panel summary{min-height:30px;line-height:30px;font-size:14px;font-weight:700;cursor:pointer}
+details.panel[open] summary{margin-bottom:8px}
+:root[data-text=large] .item{font-size:16.5px}:root[data-text=large] details.panel summary{font-size:16.5px}
+/* たての短い画面(ブラウザの枠が出ている時): 盤と駒はそのままで、すき間だけつめる */
+@media (max-height:700px){body{padding-top:max(2px,env(safe-area-inset-top))}nav{margin-bottom:0}.stand{margin:1px 0}#msg{margin:0}.row{margin-top:5px}#msg.fin{line-height:26px}#files{line-height:12px}#flash{inset:12px 14px 0 0}}
+@media (max-height:600px){nav a{padding:2px 0;position:relative}nav a::after{content:"";position:absolute;inset:-8px -6px}.stand{min-height:calc(var(--c) + 4px);padding:1px 4px}button,select,a.btn{min-height:44px}}
+@media (max-width:340px){.ops{gap:4px}.ops button{padding:10px 1px}:root[data-text=large] :is(.ops,#end) :is(button,a.btn,#_){font-size:14px}}
+#graph,#klist{scroll-margin:12px}
+@media (max-width:389px){:root[data-text=large] .ops :is(button,#_){font-size:15px;padding-left:1px;padding-right:1px}}
+@media (max-width:340px){:root[data-text=large] .ops :is(button,#_){font-size:14px}}

@@ -19,7 +19,7 @@
 <div class="row"><button id="pv" hidden>そのあとの読みを盤で見る</button><button id="drop">この問題を消す</button></div>
 <div class="panel" id="trend" hidden></div>
 <div class="panel"><b>問題の一覧</b><div class="row"><select id="kind" aria-label="一覧に出す問題の種類"></select></div><div id="list" class="cards"></div><p class="note">対局を「振り返る」と、形勢を大きく落とした自分の手が、1局につき3つまでここに入ります。正解すると、次は1日後、3日後、14日後、30日後と、間をあけてもう一度出ます。3回つづけて正解で「覚えた」、5回で卒業です。コンピュータが短く読んだ目安なので、ほかにもいい手があるかもしれません。この端末の中だけに保存しています。</p></div>
-<div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
+<div class="row"><button id="look">設定（音・盤・文字の大きさ）</button></div>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 
 <script src="engine.js"></script>
@@ -116,9 +116,7 @@ $('pv').onclick = () => {
   setTimeout(go, 500);
 };
 $('drop').onclick = () => { ShogiUI.saveNotes(ShogiUI.loadNotes().filter(y => y.id !== x.id)); open(pick()); };
-ShogiUI.lookButton($('look'), () => render(), false);
-ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
-ShogiUI.soundButton($('sound'));
+ShogiUI.settingButton($('look'), () => { pend = null; render(); });
 $('kind').add(new Option('全部の種類', '')); ShogiUI.HABITS.forEach(([id, name]) => $('kind').add(new Option(name, id)));
 $('kind').onchange = () => { only = $('kind').value; open(pick()); };
 { const t = ShogiUI.habitPanel(); $('trend').hidden = !t.length; $('trend').append(...t); }

@@ -14,17 +14,12 @@
 <div class="stand" id="st-bot"></div>
 <div id="msg" role="status"></div>
 <div class="row" id="end" hidden><button class="go" id="again">もう一局（同じ設定）</button><button id="rev">この対局を振り返る</button></div>
-<div class="row"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
-<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="record">戦績とバッジ</button></div>
-<div class="row"><a class="btn" href="learn.html">はじめての練習</a><a class="btn" href="note.html" id="notes">復習ノート</a><a class="btn" href="duo.html">2人で・観戦</a></div>
-<div class="row"><a class="btn" href="tsume.html" id="tsume">詰将棋</a><a class="btn" href="rush.html">3分チャレンジ</a></div>
-<div class="row"><a class="btn" href="joseki.html">戦法と手筋</a><a class="btn" href="kifu.html">棋譜の再生</a></div>
-<div class="row"><button id="tap2" class="wide"></button><button id="sound"></button></div>
-<div class="row"><button id="castles">囲い図鑑</button><button id="look">盤と補助</button></div>
+<div class="row ops"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button><button id="new">新しい対局</button><button id="menu">メニュー</button></div>
 <div id="kifu" hidden>
+  <div class="khead"><b>棋譜</b><button id="kclose">閉じる</button></div>
+  <div class="row"><button id="k0">最初</button><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">今の局面</button></div>
   <div id="review" hidden><div class="gcap"><span>▲ あなたが有利</span><span id="rstat"></span></div><div id="graph"></div><div class="gcap">▼ 相手が有利</div><div id="rnote"></div><a class="btn" href="note.html" id="tonote" hidden></a><button id="deep">もっとくわしく調べ直す</button></div>
   <div id="klist"></div>
-  <div class="row"><button id="k0">最初</button><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">今の局面</button></div>
   <div class="row"><button id="kcopy">棋譜をコピー</button></div>
 </div>
 
@@ -258,7 +253,7 @@ function render() {
     : peek !== null ? '相手の駒が動ける所です（青）'
     : checked ? '王手をされています。玉を守ってください' : danger.length ? 'あなたの番です（オレンジの駒が危ない）' : 'あなたの番です';
   $('undo').disabled = !moves.some((m, i) => moverAt(i) === me);
-  $('resign').disabled = !!res;
+  $('hint').hidden = $('resign').hidden = !!res; // 終わったら使わないので、場所をあける
   $('hint').disabled = !!res || thinking || hinting || !live;
   $('end').hidden = !res;
   $('rev').hidden = !moves.length;
@@ -341,17 +336,38 @@ $('hint').onclick = () => {
   worker.postMessage({ id: job, moves, handicap: cfg.handicap, params: { ms: 700, plus: true } });
 };
 function openKifu(open) {
-  $('kifu').hidden = !open; $('kbtn').textContent = open ? '棋譜を閉じる' : '棋譜を見る'; $('kbtn').setAttribute('aria-expanded', open);
+  $('kifu').hidden = !open;
   viewAt = line = null; render();
 }
-$('kbtn').onclick = () => openKifu($('kifu').hidden);
-$('rev').onclick = () => review();
+// 開いた棋譜や形勢グラフが画面の外なら、見える所まで動かす
+const showKifu = () => { openKifu(true); $('klist').scrollIntoView({ block: 'nearest' }); };
+const showReview = () => { review(); $('graph').scrollIntoView({ block: 'nearest' }); };
+$('kclose').onclick = () => openKifu(false);
+$('rev').onclick = showReview;
 $('deep').onclick = () => review(true);
-$('castles').onclick = ShogiBadge.castles;
 ShogiUI.swipe($('board'), d => { if (!$('kifu').hidden) look((viewAt === null ? moves.length : viewAt) + d); }); // 棋譜を開いている時だけ
-$('guide').onclick = ShogiUI.guide;
-$('record').onclick = () => ShogiUI.showRecord(ShogiBadge.panel());
-ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
+// ふだん使わない操作は、メニューのタブにまとめる
+const due = ShogiUI.dueNotes(ShogiUI.loadNotes(), Date.now()).length, fest = Tsume.festival(Tsume.today());
+ShogiUI.menuButton($('menu'), () => [
+  { name: '学ぶ', note: due, items: [
+    { label: 'はじめての練習', text: '駒の動きから1局の流れまで', href: 'learn.html' },
+    { label: '駒の動き', text: '動かし方の図', run: ShogiUI.guide },
+    { label: fest && fest.open ? '詰将棋（お正月）' : '詰将棋', text: '1手詰めから11手詰めまで', href: 'tsume.html' },
+    { label: '3分チャレンジ', text: '3分で何問解けるか', href: 'rush.html' },
+    { label: '戦法と手筋', text: '囲い・攻め方・いい手の形', href: 'joseki.html' },
+    { label: '囲い図鑑', text: '対局で組んだ囲い', run: ShogiBadge.castles },
+    { label: '復習ノート' + (due ? `（今日${due}問）` : ''), text: '自分の悪手をもう一度考える', href: 'note.html' }] },
+  { name: '記録', items: [
+    { label: 'この対局の棋譜', text: '前の局面を見る・コピーする', run: showKifu },
+    ...(over && moves.length ? [{ label: '形勢グラフ', text: 'この対局を振り返る', run: showReview }] : []),
+    { label: '棋譜の再生', text: 'これまでの対局を見る・調べる', href: 'kifu.html' },
+    { label: '戦績とバッジ', text: '勝ち負け・続けた日数', run: () => ShogiUI.showRecord(ShogiBadge.panel()) }] },
+  { name: '対戦', items: [
+    { label: '2人で指す・観戦', text: 'この端末で2人、またはコンピュータ同士', href: 'duo.html' },
+    { label: '家族とオンライン対戦', text: '別々のスマホから', href: 'online.html' }] },
+  { name: '設定', rows: () => ShogiUI.settingRows(() => { pend = null; render(); }, { assist: true }) }
+]);
+if (due) { $('menu').classList.add('dot'); $('menu').setAttribute('aria-label', `メニュー。今日の復習が${due}問`); }
 $('k0').onclick = () => look(0);
 $('kp').onclick = () => look((viewAt === null ? moves.length : viewAt) - 1);
 $('kn').onclick = () => { if (viewAt !== null) look(viewAt + 1); };
@@ -360,8 +376,6 @@ $('kcopy').onclick = () => {
   const cpuName = `コンピュータ（強さ${cfg.level}）`;
   ShogiUI.copyButton($('kcopy'), ShogiUI.kifText(moves, cfg.handicap, mySide() > 0 ? ['あなた', cpuName] : [cpuName, 'あなた'], over));
 };
-ShogiUI.soundButton($('sound'));
-ShogiUI.lookButton($('look'), () => render(), true);
 
 const showLevel = () => {
   const n = +$('level').value;
@@ -395,8 +409,6 @@ $('start').onclick = () => {
   $('setup').hidden = true; begin();
 };
 restore();
-{ const f = Tsume.festival(Tsume.today()); if (f && f.open) $('tsume').textContent = '詰将棋（お正月）'; }
-{ const n = ShogiUI.dueNotes(ShogiUI.loadNotes(), Date.now()).length; if (n) { $('notes').textContent = `復習ノート ${n}`; $('notes').setAttribute('aria-label', `復習ノート。今日の復習が${n}問`); } }
 if (location.search === '?go=1') history.replaceState(null, '', './'); // 練習のあとの、はじめての対局
 else if (!moves.length) openSetup();
 </script>

@@ -617,3 +617,20 @@ test('候補の手: ちがう手をいい順に返し、局面は変えない。
   const c = Engine.candidates(setup([[at(5, 9), 8], [at(5, 1), -8], [at(5, 3), 1]], 1, [{ 5: 1 }, {}]), 3, 60); assert.equal(c[0].move, drop(5, at(5, 2))); assert.ok(c[0].score > 900000 && c[1].score < c[0].score);
   const one = setup([[at(5, 9), 8], [at(5, 1), -8], [at(5, 8), -5], [at(5, 7), -1]]); assert.equal(Engine.candidates(one, 3, 30).length, one.legal().length); // 指せる手が少ない時は、ある分だけ
 });
+
+/* ---- バッチ15: 操作の整理 ---- */
+test('対局の画面: いつも出すボタンは少しだけ。ほかはメニューから全部開ける', () => {
+  const html = readFileSync(dir + 'index.html', 'utf8'), body = html.slice(html.indexOf('<body>'), html.indexOf('<div class="over"')), out = body.replace(/<div id="kifu" hidden>[\s\S]*?\n<\/div>/, '');
+  const ids = [...out.matchAll(/<(?:button|a)[^>]* id="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['again', 'rev', 'undo', 'hint', 'resign', 'new', 'menu']); // 常に出すボタンをふやさない
+  assert.ok(!out.includes('class="btn"'));
+  const menu = html.slice(html.indexOf("ShogiUI.menuButton($('menu')"));
+  for (const h of ['learn.html', 'tsume.html', 'rush.html', 'joseki.html', 'note.html', 'kifu.html', 'duo.html', 'online.html']) assert.ok(menu.includes(`href: '${h}'`), h);
+  for (const r of ['ShogiUI.guide', 'ShogiBadge.castles', 'showKifu', 'showReview', 'ShogiUI.showRecord', 'ShogiUI.settingRows']) assert.ok(menu.includes(r), r);
+  assert.deepEqual([...menu.matchAll(/\{ name: '([^']+)'/g)].map(m => m[1]), ['学ぶ', '記録', '対戦', '設定']);
+});
+test('設定: どの画面からも1つのボタンで開き、前と同じ保存を使う', () => {
+  for (const f of ['tsume', 'kifu', 'joseki', 'duo', 'learn', 'note', 'rush']) { const h = readFileSync(dir + f + '.html', 'utf8'); assert.ok(h.includes("ShogiUI.settingButton($('look')"), f); assert.ok(!/id="(tap2|sound)"/.test(h), f); }
+  const ui = readFileSync(dir + 'ui.js', 'utf8');
+  for (const k of ["'shogi-look'", "'shogi-tap2'", "'shogi-v1'", "'shogi-games'"]) assert.ok(ui.includes(k), k);
+});

@@ -506,6 +506,7 @@ function sheet(title, ...body) {
   x.onclick = () => over.remove();
   over.onclick = e => { if (e.target === over) over.remove(); };
   document.body.append(over); x.focus({ preventScroll: true });
+  return over;
 }
 const FACE = ['','歩','香','桂','銀','金','角','飛','玉','と','杏','圭','全','','馬','龍'];
 function guide() {
@@ -541,26 +542,52 @@ function dress(el, t) {
   if (t === 3) el.append(make('i', 'dir k0'), make('i', 'dir k1'));
   return el;
 }
-// assist: 補助の表示も選べるようにする(コンピュータとの対局だけ)
-function lookButton(el, changed, assist) {
+// 設定の中身: 音・2度押し・盤と駒・文字の大きさ・読み上げ。assist: 補助の表示(コンピュータとの対局だけ)、tap: 2度押し(観戦では出さない)
+function settingRows(changed, { assist = false, tap = true } = {}) {
+  const set = (k, v) => { opt[k] = v; try { localStorage.setItem(LKEY, JSON.stringify(opt)); } catch (e) {} wear(); changed(); };
+  const picks = Object.entries(CHOICES).map(([k, [name, list]]) => {
+    const l = make('label', 'opt'), s = make('select');
+    list.forEach(([v, text]) => s.add(new Option(text, v))); s.value = opt[k]; s.onchange = () => { set(k, s.value); if (k === 'vol') play('move'); };
+    l.append(make('span', '', name), s);
+    return l;
+  }), rows = [], sound = make('button');
+  soundButton(sound); rows.push(sound);
+  if (tap) { const b = make('button'); tapButton(b, changed); rows.push(b, make('p', 'note', 'オンにすると、行き先のマスをもう一度押した時だけ指します。押しまちがいを防げます。')); }
+  rows.push(...picks);
+  for (const [k, name, text, extra] of [['voice', '指した手を読み上げる', '「ななろく ふ」のように声で知らせます。声が出ない端末もあります。'],
+    ['danger', '危ない駒を知らせる', '取られると損になりそうな自分の駒に、オレンジの三角を付けます。動かすと取られそうな行き先は、オレンジの丸になります。', 1],
+    ['take', '取れる駒を知らせる', '今すぐ取れる相手の駒に、緑の三角を付けます。取ると得になりそうな駒は、濃い緑です。', 1]]) {
+    if (extra && !assist) continue;
+    const b = make('button'), show = () => { b.textContent = `${name}：${opt[k] ? 'オン' : 'オフ'}`; b.setAttribute('aria-pressed', opt[k]); };
+    b.onclick = () => { set(k, !opt[k]); show(); if (k === 'voice') { if (opt.voice) speak('読み上げます'); else hush(); } }; show();
+    rows.push(b, make('p', 'note', text));
+  }
+  if (assist) rows.push(make('p', 'note', '危ない駒と取れる駒は、次の1回の取り合いだけを見た目安です。'));
+  return rows;
+}
+function settingButton(el, changed, o) { el.onclick = () => sheet('設定', ...settingRows(changed, o)); }
+// メニュー: ふだん使わない操作を、種類ごとのタブにまとめて出す
+// get() は [{ name, note(印の数), items: [{ label, text(説明), href か run }], rows: 項目のかわりに出す中身を作る関数 }] を返す
+function menuButton(el, get) {
+  let at = 0; // 前に開いていたタブ
+  el.setAttribute('aria-haspopup', 'dialog');
   el.onclick = () => {
-    const set = (k, v) => { opt[k] = v; try { localStorage.setItem(LKEY, JSON.stringify(opt)); } catch (e) {} wear(); changed(); };
-    const rows = Object.entries(CHOICES).map(([k, [name, list]]) => {
-      const l = make('label', 'opt'), s = make('select');
-      list.forEach(([v, text]) => s.add(new Option(text, v))); s.value = opt[k]; s.onchange = () => { set(k, s.value); if (k === 'vol') play('move'); };
-      l.append(make('span', '', name), s);
-      return l;
-    });
-    const voice = ['voice', '指した手を読み上げる', '「ななろく ふ」のように声で知らせます。声が出ない端末もあります。'];
-    for (const [k, name, text] of !assist ? [voice] : [voice,
-      ['danger', '危ない駒を知らせる', '取られると損になりそうな自分の駒に、オレンジの三角を付けます。動かすと取られそうな行き先は、オレンジの丸になります。'],
-      ['take', '取れる駒を知らせる', '今すぐ取れる相手の駒に、緑の三角を付けます。取ると得になりそうな駒は、濃い緑です。']]) {
-      const b = make('button'), show = () => { b.textContent = `${name}：${opt[k] ? 'オン' : 'オフ'}`; b.setAttribute('aria-pressed', opt[k]); };
-      b.onclick = () => { set(k, !opt[k]); show(); if (k === 'voice') { if (opt.voice) speak('読み上げます'); else hush(); } }; show();
-      rows.push(b, make('p', 'note', text));
-    }
-    if (assist) rows.push(make('p', 'note', '次の1回の取り合いだけを見た目安です。'));
-    sheet(assist ? '盤と補助' : '盤と駒', ...rows);
+    const tabs = get().filter(t => t.rows || t.items.length), bar = make('div', 'tabs'), pane = make('div', 'mpane'), win = sheet('メニュー', pane);
+    bar.setAttribute('role', 'tablist'); pane.setAttribute('role', 'tabpanel');
+    const open = i => {
+      at = i;
+      [...bar.children].forEach((b, k) => { b.setAttribute('aria-selected', k === i); b.tabIndex = k === i ? 0 : -1; });
+      pane.setAttribute('aria-label', tabs[i].name); pane.parentNode.scrollTop = 0;
+      pane.replaceChildren(...(tabs[i].rows ? tabs[i].rows() : tabs[i].items.map(x => {
+        const b = make(x.href ? 'a' : 'button', x.href ? 'btn item' : 'item', x.label);
+        if (x.text) b.append(make('small', '', x.text));
+        if (x.href) { b.href = x.href; b.onclick = () => setTimeout(() => win.remove()); } else b.onclick = () => { win.remove(); x.run(); };
+        return b;
+      })));
+    };
+    tabs.forEach((t, i) => { const b = make('button', t.note ? 'dot' : '', t.name); b.setAttribute('role', 'tab'); if (t.note) b.setAttribute('aria-label', `${t.name}。お知らせ${t.note}件`); b.onclick = () => open(i); bar.append(b); });
+    bar.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { open((at + d + tabs.length) % tabs.length); bar.children[at].focus(); } };
+    pane.parentNode.before(bar); open(Math.min(at, tabs.length - 1));
   };
 }
 const GKEY = 'shogi-games';
@@ -775,5 +802,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

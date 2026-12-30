@@ -19,20 +19,22 @@
 <div class="row"><button id="study" aria-pressed="false">自由に動かして調べる</button><button id="cands">候補の手を見る</button></div>
 <div class="row" id="strow" hidden><button id="sback">1手戻す</button><button id="sreset">元の局面へ</button></div>
 <div class="panel" id="cbox" hidden><b id="ctitle">候補の手</b><div id="clist" class="cards one"></div><p class="note">短く読んだ目安です。押すと、その先の読みを盤で見られます。</p></div>
+<details class="panel"><summary>ほかの操作（自動で進める・盤の向き・メモ・設定）</summary>
 <div class="row"><button id="auto">自動で進める</button><label class="pace"><span>速さ</span><select id="speed"><option value="2400">ゆっくり</option><option value="1200">ふつう</option><option value="500">はやい</option></select></label></div>
-<div class="row"><button id="flip">盤の向き</button><button id="pin" aria-pressed="false">残しておく</button><button id="look">盤と駒</button></div>
+<div class="row"><button id="flip">盤の向き</button><button id="pin" aria-pressed="false">残しておく</button><button id="look">設定</button></div>
 <div class="row"><input type="text" id="memo" maxlength="60" placeholder="この対局のメモ（60字まで）" aria-label="この対局のメモ"><button id="mkeep">メモを残す</button></div>
+</details>
 <div class="row"><button class="go" id="from">この局面からコンピュータと指す</button></div>
 <div id="kifu">
   <div id="review" hidden><div class="gcap"><span id="gtop"></span><span id="rstat"></span></div><div id="graph"></div><div class="gcap" id="gbot"></div><div id="rnote"></div><button id="deep">もっとくわしく調べ直す</button></div>
   <div id="klist"></div>
   <div class="row"><button id="rev">形勢を調べる</button><button id="kcopy">棋譜をコピー</button></div>
 </div>
-<div class="panel"><b>棋譜を読み込む</b>
+<details class="panel"><summary>棋譜を貼り付けて読み込む</summary>
   <textarea id="text" aria-label="棋譜の貼り付け欄" placeholder="KIF形式の棋譜をここに貼り付けます" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <div class="row"><button class="go" id="read">読み込む</button><button id="clear">消す</button></div>
   <p class="note" id="rmsg" role="status">このアプリの「棋譜をコピー」や、ほかの将棋アプリのKIF形式を読めます。</p>
-</div>
+</details>
 <div class="panel"><b>これまでの対局（新しい20局と、残した対局）</b><div id="games"></div><p class="note">この端末の中だけに保存しています。新しい対局を始めた時の、指しかけの対局も残ります。</p></div>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 <div class="over" id="setup" hidden><div class="box">
@@ -257,7 +259,7 @@ $('start').onclick = () => {
   catch (e) { $('ask').textContent = 'この端末に保存できないため、始められませんでした'; return; }
   location.href = './';
 };
-ShogiUI.lookButton($('look'), () => render(), false);
+ShogiUI.settingButton($('look'), () => { pend = null; render(); });
 const first = ShogiUI.loadGames()[0];
 if (first) open(first, first.r ? 0 : first.moves.length); else render();
 </script>

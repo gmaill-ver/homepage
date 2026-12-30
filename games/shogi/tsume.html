@@ -18,8 +18,7 @@
 <div class="row"><button class="go" id="next">次の問題</button><button id="retry">やり直す</button><button id="hint">ヒント</button><button id="answer">答え</button></div>
 <div id="nums"></div>
 <div class="row"><a class="btn" href="rush.html">3分チャレンジ</a><button id="record">記録とバッジ</button></div>
-<div class="row"><button id="tap2" class="wide"></button><button id="sound"></button></div>
-<div class="row"><button id="guide">駒の動き</button><button id="look">盤と駒</button></div>
+<div class="row"><button id="guide">駒の動き</button><button id="look">設定</button></div>
 <p class="note" style="width:min(100%,520px)">王手をつづけて、相手の玉を詰ませます。盤に無い残りの駒は全部相手が持っていて、打って守ることもあります。</p>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 
@@ -171,9 +170,7 @@ for (const n of KINDS) $('t' + n).onclick = () => { // まだ解いていない�
   open(same.find(i => !solved.includes(PROBLEMS[i][1])) ?? same[0]);
 };
 $('guide').onclick = ShogiUI.guide;
-ShogiUI.lookButton($('look'), () => { if (g) render(); }, false);
-ShogiUI.tapButton($('tap2'), () => { pend = null; if (g) render(); });
-ShogiUI.soundButton($('sound'));
+ShogiUI.settingButton($('look'), () => { pend = null; if (g) render(); });
 ShogiUI.coords(false);
 open(cur);
 </script>
