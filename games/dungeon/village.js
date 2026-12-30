@@ -2,12 +2,12 @@
 (function (root) {
 'use strict';
 const T = 16, W = 12, H = 13;
-// #木 .草 ,花 =道 ~池 a我が家 bメダルの小屋 c図書館 k掲示板 o いずみ (大文字は入口)
+// #木 .草 ,花 =道 ~池 a我が家 bメダルの小屋 c図書館 i宿屋 rなかま牧場 k掲示板 o いずみ (大文字は入口)
 const MAP = [
   '############',
   '#..,aaaa..,#',
-  '#...aaaa...#',
-  '#,..aaAa..,#',
+  '#iiiaaaarrr#',
+  '#iIiaaAarRr#',
   '#.....=....#',
   '#bbb..=.ccc#',
   '#bBb..=.cCc#',
@@ -17,17 +17,19 @@ const MAP = [
   '#.====..~~~#',
   '#,....,..~~#',
   '############'];
-const SPOT = [[8, 4], [3, 8], [7, 10], [2, 11], [4, 12 - 1], [9, 8]], PLACE = { a: 'home', b: 'medal', c: 'book', k: 'board', o: 'spring' };
+const SPOT = [[10, 4], [3, 8], [7, 10], [2, 11], [4, 12 - 1], [9, 8]], PLACE = { a: 'home', b: 'medal', c: 'book', k: 'board', o: 'spring', i: 'inn', r: 'ranch' };
 const at = (x, y) => (MAP[y] || '')[x] || '#', open = (x, y) => '.,='.includes(at(x, y));
 const D = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 class Village {
   // on.place(名前) / on.talk(人) を呼び出す
   constructor(cv, on) { this.cv = cv; this.on = on; this.x = 6; this.y = 4; this.people = []; this.path = []; this.timer = 0; this.beat = 0; this.run = false; cv.width = W * T; cv.height = H * T; }
-  start(av, people) {
+  start(av, people, lv) { // lv=家族みんなの目標をいくつ達成したか
+    if (this.lv !== lv) { this.lv = lv; this.bg = null; }
     this.av = av; this.path = []; this.run = true; this.meet(people); this.pulse();
   }
   meet(people) {
-    this.people = people.slice(0, SPOT.length).map((p, i) => Object.assign({ x: SPOT[i][0], y: SPOT[i][1] }, p));
+    const fix = people.filter(p => p.x), rest = people.filter(p => !p.x); // x,y が決まっている人と、あいている場所に立つ人
+    this.people = rest.slice(0, SPOT.length).map((p, i) => Object.assign({ x: SPOT[i][0], y: SPOT[i][1] }, p)).concat(fix);
     if (this.who(this.x, this.y)) { this.x = 6; this.y = 4; this.path = []; }
     this.draw();
   }
@@ -68,6 +70,13 @@ class Village {
       if (sign) { const s = root.DungeonSprites.canvasOf(sign); g.drawImage(s, dx + 2, Y + 3, 12, 12); } };
     house(4, 1, 4, 3, '#d5573f', '#a83c2c', 6); R(7 * T + 2, T - 4, 6, 9, '#8d8f9c'); R(7 * T + 2, T - 4, 6, 1, '#2b1d22');
     house(1, 5, 3, 2, '#d9a02c', '#ab7a18', 2, 'i_medal'); house(8, 5, 3, 2, '#4a7fd6', '#345ea8', 9, 'i_scroll');
+    house(1, 2, 3, 2, '#e58a9a', '#c0687a', 2, 'i_bento'); house(8, 2, 3, 2, '#7dbb6c', '#5c9a4e', 9, 'dog');
+    // みんなで目標を達成するたびに、村がにぎやかになる
+    const lv = this.lv || 0, flower = (x, y, f) => { R(x, y, 3, 1, f); R(x + 1, y - 1, 1, 3, f); R(x + 1, y, 1, 1, '#fff7bd'); };
+    if (lv >= 1) for (const [x, y] of [[1, 9], [1, 10], [6, 9], [4, 9]]) if (at(x, y) !== '=') for (const [a, b, f] of [[2, 4, '#ff9fb8'], [8, 3, '#ffd77a'], [5, 9, '#c9a5f0'], [11, 11, '#ff9fb8']]) flower(x * T + a, y * T + b, f); // 花だん
+    if (lv >= 4) for (let i = 0; i < 12; i++) { const X = 16 + i * 13; R(X, 4 * T + 1, 13, 1, '#a4622f'); R(X + 3, 4 * T + 2, 6, 3, ['#ff9f8a', '#ffd77a', '#8fd0a0', '#9cc4f0'][i % 4]); R(X + 5, 4 * T + 5, 2, 2, ['#ff9f8a', '#ffd77a', '#8fd0a0', '#9cc4f0'][i % 4]); } // 旗かざり
+    if (lv >= 8) for (const [x, y] of [[4, 7], [8, 7], [4, 10], [6, 10]]) { const X = x * T, Y = y * T; R(X + 1, Y + 2, 1, 12, '#8a5530'); R(X, Y + 2, 6, 1, '#8a5530'); R(X + 3, Y + 3, 5, 6, '#ffb27a'); R(X + 4, Y + 4, 3, 4, '#fff0b8'); } // ちょうちん
+    if (lv >= 12) for (let i = 0; i < 6; i++) R(8 * T + 4 + i, 9 * T + 4 + Math.abs(i - 3), 1, 6, ['#ff9f8a', '#ffd77a', '#fff3b0', '#a5da80', '#9cc4f0', '#c9a5f0'][i]); // 池のにじ
     const bx = 2 * T, by = 9 * T; R(bx + 3, by + 8, 2, 8, '#6f4826'); R(bx + 11, by + 8, 2, 8, '#6f4826'); R(bx, by + 1, 16, 10, '#2b1d22'); R(bx + 1, by + 2, 14, 8, '#b98350'); R(bx + 3, by + 3, 4, 5, '#fff'); R(bx + 9, by + 4, 4, 5, '#ffe9a0');
     g.drawImage(root.DungeonSprites.canvasOf('spring'), 5 * T, 8 * T);
     return c;

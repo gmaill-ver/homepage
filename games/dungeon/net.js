@@ -2,7 +2,7 @@
 // クラウドは settings/dungeonOnline の1件だけを使う。端末内は「持ち主(uid または guest)」ごとに分けて持つ
 (function (root) {
 'use strict';
-const { MON, ITEM, ABN, CLS } = root.DungeonData || require('./data.js');
+const { MON, ITEM, ABN, CLS, TALLY } = root.DungeonData || require('./data.js');
 const CFG = {
   apiKey: 'AIzaSyC8Syu7eWzv3MyNEjToHI26YYjO7F3tAKM', projectId: 'homepage-1d0de',
   storageBucket: 'homepage-1d0de.firebasestorage.app', messagingSenderId: '463980799643',
@@ -30,6 +30,8 @@ function entry(v) { // ランキングの1行
   return { id: str(v.id, 60), uid: str(v.uid, 128), name: str(v.name, 20) || '家族', avatar: str(v.avatar, 12), cls: typeof v.cls === 'string' && has(CLS, v.cls) ? v.cls : 'hero',
     score: num(v.score, 9999999), floor: num(v.floor, 999), lv: num(v.lv, 999), cause: str(v.cause, 40), clear: v.clear === true, alive: v.alive === true, date: day(v.date) };
 }
+const tallyOf = (v, max) => { const o = {}; v = obj(v); for (const k of TALLY) if (num(v[k], max)) o[k] = num(v[k], max); return o; };
+function palsOf(v) { const o = {}; v = obj(v); for (const k of Object.keys(v).slice(0, 300)) if (okKey(k) && num(v[k], 999)) o[k] = num(v[k], 999); return o; } // 仲間にした種類: いちばん高いレベル
 function cleanRun(v) { // 送信待ちの1件
   v = obj(v); const o = obj(v.over), id = str(v.id, 60);
   if (!id || !has(obj(v), 'over')) return null;
@@ -38,10 +40,10 @@ function cleanRun(v) { // 送信待ちの1件
   for (const k in obj(v.got)) if (has(ITEM, k)) got[k] = 1;
   return { id, mode: ['normal', 'easy', 'daily'].includes(v.mode) ? v.mode : 'normal', date: day(v.date), cls: v.cls, avatar: str(v.avatar, 12), word: str(v.word, 40), relic: relic(v.relic),
     over: { score: num(o.score, 9999999), floor: num(o.floor, 999), lv: num(o.lv, 999), cause: str(o.cause, 40), clear: o.clear === true, alive: o.alive === true },
-    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
+    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), tally: tallyOf(v.tally, 9999), pals: palsOf(v.pals), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
 }
 function cleanMeta(v) {
-  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6) };
+  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6), tally: tallyOf(v.tally, 1e6), pals: palsOf(v.pals) };
   // 新しい版で増えた id も消さずに残す
   for (const k of Object.keys(obj(v.met)).slice(0, 300)) if (okKey(k) && num(v.met[k], 1e7)) m.met[k] = num(v.met[k], 1e7);
   for (const k of Object.keys(obj(v.got)).slice(0, 300)) if (okKey(k)) m.got[k] = 1;
@@ -51,6 +53,8 @@ function addRun(m, r) { // met は「1 + たおした数」。合わせるとき
   for (const k in r.met) m.met[k] = (m.met[k] || 1) + r.met[k] - 1;
   Object.assign(m.got, r.got);
   m.best = Math.max(m.best, r.over.floor); m.runs++; m.magic += r.magic; m.friends += r.friends; m.medals += r.medals || 0;
+  for (const k in r.tally) m.tally[k] = (m.tally[k] || 0) + r.tally[k];
+  for (const k in r.pals) m.pals[k] = Math.max(m.pals[k] || 0, r.pals[k]);
   if (r.over.clear) { m.cleared = true; m.clearCount++; }
   return m;
 }
@@ -166,6 +170,7 @@ async function check() { // 通信が切れたまま、または送り残しが�
   if (!stop) listen();
   try { const snap = await ref.get({ source: 'server' }); if (user !== who) return; if (snap.exists) apply(snap.data()); setStatus('online'); tell(); flush(); } catch (e) { if (user === who) fail(e); }
 }
+const out7 = v => Object.values(obj(v)).map(entry).filter(e => e.uid).sort((a, b) => b.score - a.score);
 const nameOf = u => str((u.displayName || '家族').split(' ')[0], 20) || '家族';
 
 const api = {
@@ -208,10 +213,15 @@ const api = {
     if (kind === 'daily') { const d = obj(c.daily); return has(d, date) ? out(Object.values(obj(d[date]))) : []; }
     const n = {}; return out(arr(obj(c.runs)[kind])).filter(e => (n[e.uid] = (n[e.uid] || 0) + 1) <= PER).slice(0, TOP);
   },
+  week() { // 残っている「今日のダンジョン」の記録(さいごの7日分)を人ごとに合わせる。win=その日の1位の回数
+    const by = {}, d = obj(obj(cloud).daily);
+    for (const date of Object.keys(d).filter(day).sort().slice(-DAYS)) out7(d[date]).forEach((e, i, l) => { const o = by[e.uid] || (by[e.uid] = { uid: e.uid, score: 0, days: 0, win: 0 }); Object.assign(o, { name: e.name, avatar: e.avatar }); o.score += e.score; o.days++; if (e.score === l[0].score) o.win++; });
+    return Object.values(by).sort((a, b) => b.score - a.score);
+  },
   family() { // みんなで目標の合計。読むだけ。自分の分は、送信待ちも入った meta を使う(二重には数えない)
     if (!user || !cloud) return null;
-    const all = obj(cloud.players), list = Object.keys(all).filter(uid => uid !== user.uid).map(uid => cleanMeta(all[uid])).concat(api.meta), kinds = new Set(), t = { kills: 0, kinds: 0, medals: 0, runs: 0 };
-    for (const m of list) { for (const k in m.met) if (has(MON, k)) { kinds.add(k); t.kills += Math.max(0, m.met[k] - 1); } t.medals += m.medals; t.runs += m.runs; }
+    const all = obj(cloud.players), list = Object.keys(all).filter(uid => uid !== user.uid).map(uid => cleanMeta(all[uid])).concat(api.meta), kinds = new Set(), t = { kills: 0, kinds: 0, medals: 0, runs: 0, friends: 0, clears: 0 };
+    for (const m of list) { for (const k in m.met) if (has(MON, k)) { kinds.add(k); t.kills += Math.max(0, m.met[k] - 1); } t.medals += m.medals; t.runs += m.runs; t.friends += m.friends; t.clears += m.clearCount; }
     t.kinds = kinds.size; return t;
   },
   dailyDone(date) {
