@@ -16,7 +16,7 @@ const THEME = [
 ];
 const DARK = '#0b0d10', FAKE = ['🌿', '📜', '🍙', '🪄', '🏹'];
 const FEAT = { shop: '🐻', forge: '⚒️', spring: '⛲', chest: '🎁' };
-const featIcon = f => f.k === 'npc' ? (QUEST[f.q] || QUEST[0]).e : EVENT[f.k] ? EVENT[f.k].e : FEAT[f.k] || '🎁', itemIcon = i => i.memo ? 'かけら' : i.sea ? 'きせつ' : i.medal ? '🏅' : i.gold ? '🪙' : i.grave ? '🪦' : ITEM[i.id].e;
+const featIcon = f => f.k === 'npc' ? (QUEST[f.q] || QUEST[0]).e : EVENT[f.k] ? EVENT[f.k].e : FEAT[f.k] || '🎁', itemIcon = i => i.hid ? 'かくれんぼ' : i.memo ? 'かけら' : i.sea ? 'きせつ' : i.medal ? '🏅' : i.gold ? '🪙' : i.grave ? '🪦' : ITEM[i.id].e;
 const BIG = new Set(Object.values(MON).filter(m => m.boss).map(m => m.e));
 // 小さな印のドット絵
 const INK = { k: '#1a1420', w: '#fffaf0', r: '#e0402e', b: '#3f86e0', c: '#a9d4ff', o: '#ff9a3c', y: '#ffe08a', g: '#c9c2cc', p: '#7c5aa8', P: '#b48ae0' };
@@ -267,7 +267,7 @@ class View {
       this.oval(x, y + T * .4, 6, 2, '#000', 0, .3 * a); this.emoji(featIcon(f), x, y - T * .06, T * (npc ? 1 : .9), a, npc && !f.used && { step: this.beat });
       if (npc && !f.used && (!f.st || f.st === 1 && f.got >= f.need)) this.mark(f.st ? 'done' : 'ask', x - T * 3.5 / 16, y - T * 15 / 16 - (this.beat ? T / 16 : 0));
     }
-    for (const i of s.items) if ((seen(i.x, i.y) || lit) && on(i)) {
+    for (const i of s.items) if ((i.hid ? g.visible(i.x, i.y) || lit : seen(i.x, i.y) || lit) && on(i)) {
       const [x, y] = mid(i.x, i.y), a = dim(i.x, i.y); this.oval(x, y + T * .32, i.grave ? 5 : 4, 1, '#000', 0, .3 * a);
       this.emoji(itemIcon(i), x, y, T * (i.grave ? .9 : .7), a);
     }
@@ -302,7 +302,7 @@ class View {
     if (f) { const k = Math.sin(Math.PI * (now - f.t) / f.d) * .38; p.x += clamp(f.x - o.x, -1, 1) * k; p.y += clamp(f.y - o.y, -1, 1) * k; }
     return p;
   }
-  marks(o, x, y, T) { const l = []; if (o.sleep > 0) l.push('💤'); if (o.conf > 0) l.push('💫'); if (o.stop > 0 || o.root > 0) l.push('⛓️'); if (o.calm > 0) l.push('💕'); l.forEach((e, i) => this.emoji(e, x + T * (.32 - i * .34), y - T * .36, T * .34)); }
+  marks(o, x, y, T) { const l = []; if (o.sleep > 0) l.push('💤'); if (o.conf > 0) l.push('💫'); if (o.stop > 0 || o.root > 0) l.push('⛓️'); if (o.down > 0 || o.daze > 0) l.push('💫'); if (o.calm > 0) l.push('💕'); l.forEach((e, i) => this.emoji(e, x + T * (.32 - i * .34), y - T * .36, T * .34)); }
   hero(now, mid, T) {
     const c = this.c, p = this.g.s.p, veil = p.veil > 0 ? .55 : undefined, o = this.sp.get(0), b = this.bumped(0, o, now), [x, y] = mid(b.x, b.y), u = T / 16, f = this.blink(0, now);
     this.oval(x, y + u * 6.5, 7, 3, '#000', 0, .34); this.oval(x, y + u * 6.5, 8, 3, p.poison > 0 ? '#c58bff' : '#ffecb4', 1);
@@ -316,10 +316,10 @@ class View {
   mon(m, now, mid, T) {
     const c = this.c, d = MON[m.id], b = this.bumped(m.u, this.sp.get(m.u) || { x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0 }, now), [x, y] = mid(b.x, b.y);
     if (m.hide) { this.oval(x, y + T * .32, 4, 1, '#000', 0, .3); this.emoji(FAKE[m.u % FAKE.length], x, y, T * .7); return; }
-    const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : m.puff > 0 ? 1 + m.puff * .09 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0;
+    const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : m.puff > 0 ? 1 + m.puff * .09 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0 || m.down > 0 || d.ab === 'statue' && !m.ally;
     this.oval(x, y + u * 6.5, d.boss ? 11 : 6, d.boss ? 3 : 2, '#000', 0, .34);
     if (m.ally) this.oval(x, y + u * 6.5, 8, 3, '#6fe08a', 1);
-    const pic = d.ab === 'shut' && m.open ? 'かさひらき' : d.e; this.emoji(m.shine ? DungeonSprites.shine(pic) : pic, x, y - up, T * k, d.ab === 'wall' ? .8 : undefined, { step: !still && (this.beat ^ m.u & 1), white: f === 1 });
+    const pic = d.ab === 'shut' && m.open ? 'かさひらき' : d.e; this.emoji(m.shine ? DungeonSprites.shine(pic) : pic, x, y - up, T * (m.down > 0 ? k * .75 : k), d.ab === 'wall' ? .8 : undefined, { step: !still && (this.beat ^ m.u & 1), white: f === 1 });
     if (m.hp < m.mhp) {
       const n = d.boss ? 24 : 12, hx = this.dot(x - n / 2 * u), hy = this.dot(y - (d.boss ? T * 1.36 : T * .66)), v = clamp(m.hp / m.mhp, 0, 1);
       c.fillStyle = '#14100f'; c.fillRect(hx - u, hy - u, (n + 2) * u, u * 3); c.fillStyle = m.ally ? '#6fe08a' : v > .5 ? '#f0c75a' : '#ef6a55'; c.fillRect(hx, hy, Math.max(1, Math.round(n * v)) * u, u);
@@ -360,7 +360,7 @@ class View {
     const c = this.c, g = this.g, s = g.s, lit = s.lit === s.floor, dot = (x, y, col, r) => { c.beginPath(); c.arc(x0 + (x + .5) * k, y0 + (y + .5) * k, r, 0, 7); c.fillStyle = col; c.fill(); };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = s.map[y * W + x]; if (v && s.seen[y * W + x]) { c.fillStyle = v === 2 ? 'rgba(150,175,190,.6)' : v === 3 ? 'rgba(124,196,228,.9)' : v === 4 ? 'rgba(255,162,92,.9)' : v === 5 ? 'rgba(150,205,120,.85)' : v === 7 ? 'rgba(226,246,255,.95)' : v === 8 ? 'rgba(240,222,170,.9)' : v === 6 ? 'rgba(245,185,212,.9)' : 'rgba(186,208,220,.8)'; c.fillRect(x0 + x * k, y0 + y * k, k + .3, k + .3); } }
     const r = Math.max(1.5, k * .42);
-    for (const i of s.items) if (s.seen[i.y * W + i.x] || lit) dot(i.x, i.y, '#ffd34d', r);
+    for (const i of s.items) if (i.hid ? g.visible(i.x, i.y) || lit : s.seen[i.y * W + i.x] || lit) dot(i.x, i.y, i.hid ? '#4fe0cf' : '#ffd34d', r);
     for (const f of s.feats) if (s.seen[f.y * W + f.x] && !f.used) dot(f.x, f.y, f.k === 'chest' ? '#ff9f43' : f.k === 'npc' ? '#4fe0cf' : '#c79bff', r);
     if (s.stairs && s.seen[s.stairs.y * W + s.stairs.x]) { c.fillStyle = '#1f7bff'; const z = r * 2.5; c.fillRect(x0 + (s.stairs.x + .5) * k - z / 2, y0 + (s.stairs.y + .5) * k - z / 2, z, z); }
     for (const m of s.mons) if (g.visible(m.x, m.y)) dot(m.x, m.y, m.hide ? '#ffd34d' : m.ally ? '#35c95c' : '#f0442f', r);

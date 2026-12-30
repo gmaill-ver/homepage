@@ -153,6 +153,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hearts i{width:14px;height:12px;background:#4a4f66;clip-path:polygon(50% 100%,0 45%,0 18%,22% 0,50% 20%,78% 0,100% 18%,100% 45%)}.hearts i.on{background:#ff9fb4}
 .list .r .hearts{display:flex;justify-content:flex-end;margin-top:4px}
 .parts{margin-top:10px;font-size:14px}.parts summary{color:var(--gold);min-height:44px;display:flex;align-items:center;cursor:pointer}.parts summary::before{content:'＋';margin-right:6px}.parts[open] summary::before{content:'－'}.parts .facts{margin-top:0}.parts dd{text-align:right;font-variant-numeric:tabular-nums}
+.fold{margin-top:6px;border-top:1px solid var(--line)}.fold summary span{flex:1}.fold summary b{font-weight:400;font-size:13px;color:var(--dim)}
 #season{font-size:12px;color:#ffc6da}
 /* 特別ダンジョン・占い・つり */
 #modes .sp,.modes .sp{border-color:#9cc4f0}

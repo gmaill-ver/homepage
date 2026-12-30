@@ -229,6 +229,7 @@ const BOSS = {
   b9: ['ちがう、ちがう！ 窓は もっと大きく。いや、やっぱり 小さく…。', 'まだ 完成していないのに、だれも 入れるわけには いかない！'],
   b11: ['ゴウンゴウン…。くつした、もっと くつした！', 'かたほうだけ 食べるのが、いちばん おいしいのだ。おまえも ぐるぐる 回してやろう！'],
   b12: ['チーン！ …まだ あたためは 終わっていないぞ。', 'だれも とりに来ないから、中のコロッケは もう3年も 回っている。さびしさで アツアツだ！'],
+  b13: ['まあ まあ、まぶしいでしょう？ わたくし、むかしは お客さまの 上で かがやいていたの。', 'いまは だれも 見上げてくれない…。さあ、目を そらさずに 見てちょうだい！'],
   b10: ['…はじめまして。わたしは、まだ だれも 見たことのない「明日」。', 'こわいでしょう？ だって、なにが おきるか わからないもの。それでも、ここを 通りたい？'],
 };
 function bossTalk(then) { const m = game.s.rpg && game.s.mons.find(m => MON[m.id].boss && !m.ally); if (!m || !BOSS[m.id]) return then && then(); talk(MON[m.id].e, m.n, BOSS[m.id], then); }
@@ -240,7 +241,7 @@ function hud() {
   $('mpBox').hidden = !s.rpg; $('mpBar').style.width = (p.mmp ? p.mp / p.mmp * 100 : 0) + '%'; $('mpText').textContent = `MP ${p.mp || 0} / ${p.mmp || 0}`; $('aLog').textContent = s.rpg ? 'じゅもん' : 'きろく'; $('aLog').disabled = !!s.rpg && !game.spells().length;
   document.querySelector('.hp').classList.toggle('low', p.hp <= p.mhp * .25);
   bossHud();
-  if (p.bless) st.push('おまもり'); if (p.guard > 0) st.push('守りアップ'); if (p.cheer > 0) st.push('応援中'); if (p.hush > 0) st.push('じゅもん封じ'); if (p.root > 0) st.push('足どめ'); if (p.big > 0) st.push('でっかい'); if (game.colored() > 0) st.push('色の力'); if (p.zest > 0) st.push('もりもり'); if (p.regen > 0) st.push('ぽかぽか'); if (p.veil > 0) st.push('かくれみの'); if (p.poison) st.push('毒'); if (p.conf) st.push('混乱'); if (p.fast) st.push('すばやい'); if (p.slow) st.push('のろのろ'); if (p.str < p.mstr) st.push('ちから低下'); const land = landAt(game.ground(p)); if (land) st.push(land.t);
+  if (s.seek) st.push(`かくれんぼ あと${Math.max(0, s.seek.end - s.ft)}`); if (p.sure > 0) st.push(`会心×${p.sure}`); if (p.hype) st.push('のりのり'); if (p.bless) st.push('おまもり'); if (p.guard > 0) st.push('守りアップ'); if (p.cheer > 0) st.push('応援中'); if (p.hush > 0) st.push('じゅもん封じ'); if (p.root > 0) st.push('足どめ'); if (p.big > 0) st.push('でっかい'); if (game.colored() > 0) st.push('色の力'); if (p.zest > 0) st.push('もりもり'); if (p.regen > 0) st.push('ぽかぽか'); if (p.veil > 0) st.push('かくれみの'); if (p.poison) st.push('毒'); if (p.conf) st.push('混乱'); if (p.fast) st.push('すばやい'); if (p.slow) st.push('のろのろ'); if (p.str < p.mstr) st.push('ちから低下'); const land = landAt(game.ground(p)); if (land) st.push(land.t);
   $('hState').textContent = st.join('・');
   $('hpBar').style.width = Math.max(0, p.hp / p.mhp * 100) + '%'; $('hpText').textContent = `HP ${p.hp} / ${p.mhp}`;
   $('foodBar').style.width = p.food + '%'; $('foodText').textContent = `おなか ${p.food}`; document.querySelector('.food').classList.toggle('low', p.food <= 20);
@@ -321,9 +322,10 @@ function peek(t) {
   const same = o => o.x === t.x && o.y === t.y, m = s.mons.find(same), see = game.visible(t.x, t.y), l = [];
   const add = (e, n, ...d) => l.push(head(e, n), ...d.filter(Boolean).map(x => h('p', {}, x)));
   if (same(s.p)) add(run.av, 'じぶん', `HP ${s.p.hp} / ${s.p.mhp}　攻撃 ${Math.round(game.atk())}　守備 ${Math.round(game.def())}`);
-  else if (m && see && !m.hide) { const v = m.hp / m.mhp, w = [m.sleep > 0 && '眠っている', m.conf > 0 && '混乱', m.stop > 0 && '動けない', m.mad && '本気', m.turbo > 0 && !m.ally && 'はやおくり中', m.key && !m.ally && 'カギを持っている'].filter(Boolean); add(MON[m.id].e, (m.ally ? '仲間の' : '') + m.n + (m.ally ? `　Lv${m.lv}` : ''), MON[m.id].d, `体力は ${v > .99 ? '満タン' : v > .6 ? 'まだ多い' : v > .3 ? '半分くらい' : 'あと少し'}${w.length ? '・' + w.join('・') : ''}`); }
+  else if (m && see && !m.hide) { const v = m.hp / m.mhp, w = [m.sleep > 0 && '眠っている', m.conf > 0 && '混乱', m.stop > 0 && '動けない', m.mad && '本気', m.down > 0 && !m.ally && 'ころんでいる', m.daze > 0 && '目をまわしている', m.turbo > 0 && !m.ally && 'はやおくり中', m.key && !m.ally && 'カギを持っている'].filter(Boolean); add(MON[m.id].e, (m.ally ? '仲間の' : '') + m.n + (m.ally ? `　Lv${m.lv}` : ''), MON[m.id].d, `体力は ${v > .99 ? '満タン' : v > .6 ? 'まだ多い' : v > .3 ? '半分くらい' : 'あと少し'}${w.length ? '・' + w.join('・') : ''}`); }
   const i = s.items.find(same), f = game.feat(t.x, t.y), tr = s.traps.find(o => same(o) && o.seen), g = landAt(s.map[k]);
-  if (i && i.memo) add('かけら', 'おもいでのかけら', 'ひろうと、だれかの思い出が 1つ読める。');
+  if (i && i.hid) { if (!see && s.lit !== s.floor) return false; add('かくれんぼ', 'かくれんぼの子', 'そこまで行けば「みいつけた！」。お礼が もらえる。'); }
+  else if (i && i.memo) add('かけら', 'おもいでのかけら', 'ひろうと、だれかの思い出が 1つ読める。');
   else if (i && i.sea) add('きせつ', '季節の つつみ', 'ひろうと、いまの季節の「たからもの」が 見つかる。図鑑の「季節」に ならぶ。');
   else if (i && !i.grave) add(i.medal ? '🏅' : i.gold ? '🪙' : ITEM[i.id].e, i.medal ? '我が家のメダル' : i.gold ? `${i.gold}円` : game.nameOf(i), i.id ? info(i) : '');
   if (f) add(f.k === 'npc' ? QUEST[f.q].e : EVENT[f.k] ? EVENT[f.k].e : { shop: '🐻', forge: '⚒️', spring: '⛲', chest: '🎁' }[f.k], f.k === 'npc' ? QUEST[f.q].n : EVENT[f.k] ? EVENT[f.k].n : { shop: 'クマの店', forge: 'かじや', spring: 'いやしのいずみ', chest: '宝箱' }[f.k], '体当たりで 話したり 使ったりできる。');
@@ -421,6 +423,8 @@ function event(n) { // イベント部屋
   if (f.k === 'doors') return talk(v.e, v.n, [v.a], null, [...['赤い とびら', '青い とびら', '黄色い とびら'].map((t, i) => btn(t, go(i))), no]);
   if (f.k === 'scale') { const p = game.s.p, l = [['str', `体力をのせる：最大体力 -12、ちから +2`, p.mhp >= 30], ['hp', `ちからをのせる：ちから -1、最大体力 +18`, p.str >= 3], ['mp', `体力をのせる：最大体力 -7、最大MP +6`, p.mhp >= 25]]; return talk(v.e, v.n, [v.a, `いまの最大体力は ${p.mhp}、ちからは ${p.str}、最大MPは ${p.mmp || 0}。`], null, [...l.map(([o, t, ok]) => { const b = btn(t, go(o)); b.disabled = !ok; return b; }), no]); }
   if (f.k === 'lock') { const m = game.s.mons.find(m => m.key && !m.ally); return talk(v.e, v.n, f.key ? ['ちいさなカギが、ぴったり 合いそうだ！'] : [v.a, m ? `この階の「${m.n}」が あやしい。頭の上に カギが 見えたら、その子だ。` : 'カギは どこだろう？'], null, f.key ? [btn('カギで あける', go(), 'go'), no] : [btn('さがしにいく', close, 'go')]); }
+  if (f.k === 'kakure') return talk(v.e, v.n, [v.a, '「150ターンのうちに 見つけたら、いいものを あげる！」'], null, [btn('いいよ！', go(), 'go'), btn('また あとで', close)]);
+  if (f.k === 'shelf') return talk(v.e, v.n, [game.shelf(f).length ? v.a : '古い じゅもんの本が ならんでいる。どれも もう 知っている本だ。'], null, [...game.shelf(f).length ? [] : [btn('読みかえす', go('again'), 'go')], ...game.shelf(f).map(k => { const b = btn('', go(k)); b.append(h('b', {}, SPELL[k].n), `　${SPELL[k].d}（MP${game.cost(k)}）`); return b; }), no]);
   if (f.k === 'mikuji') return talk(v.e, v.n, [v.a, money], null, [pay('ふってみる'), no]);
   if (f.k === 'gacha') return talk(v.e, v.n, [v.a, `${money}あと${3 - (f.n || 0)}回 まわせる。`], null, [pay('まわす'), no]);
   if (f.k === 'baby') { const l = game.s.p.bag.filter(i => ITEM[i.id].t === 'food').filter((i, n, a) => a.findIndex(x => x.id === i.id) === n).slice(0, 4), full = game.allies().length >= (game.s.cls === 'tamer' ? 3 : 2); return talk(v.e, v.n, [v.a, full ? '食べものを わけてあげる？（いまは 仲間が いっぱいなので、いっしょには行けない）' : '食べものを わけてあげれば、仲間になってくれるかもしれない。'], null, l.length ? [...l.map((i, n) => btn(`${game.nameOf(i)}を あげる`, go(i.u), n ? '' : 'go')), no] : [btn('いまは 食べものがない', close)]); }
@@ -561,6 +565,8 @@ $('menu').onclick = () => {
 };
 
 // ---- ランキング・図鑑・遊び方 ----
+const fold = (title, n, rows, on) => { const d = h('details', { className: 'parts fold', open: !!on }, h('summary', {}, h('span', {}, title), h('b', {}, n)), h('div', { className: 'list' }, ...rows)); return d; }; // 長い一覧は まとまりごとに たたむ
+let dexOpen = {}; // 図鑑で ひらいていた まとまり(くわしいページから もどったとき用)
 function rank(kind, date) {
   kind = kind || 'daily'; date = date || today();
   const tabs = h('div', { className: 'tabs six' }, ...['daily', 'week', 'month', 'team', 'normal', 'easy', 'ura', 'sum7'].map(k => btn(k === 'daily' ? '今日' : k === 'week' ? '今週' : k === 'month' ? '今月' : k === 'team' ? 'みんな' : k === 'sum7' ? '7日間' : k === 'ura' ? 'うら' : MODE[k], () => rank(k), k === kind ? 'sel' : '')));
@@ -622,7 +628,7 @@ function dex(tab) {
   if (tab === 'stamp') {
     const l = stampsOf(m);
     return open([h('h2', {}, `スタンプ帳　${l.filter(a => a.ok).length} / ${STAMP.length}`), tabs, h('p', { className: 'dim' }, '冒険をおえると、これまでの分も合わせてスタンプが押されます。'),
-      h('div', { className: 'list' }, ...l.map(a => { const r = row(a.ok ? a.e : '❔', a.n, a.d, a.ok ? '達成！' : `${a.now} / ${a.v}`); if (!a.ok) r.classList.add('yet'); return r; })), btns(btn('とじる', close))]);
+      ...(line => [fold('もうすこしの スタンプ', `${l.length - l.filter(a => a.ok).length}`, l.filter(a => !a.ok).sort((a, b) => b.now / b.v - a.now / a.v).map(line), true), fold('おされた スタンプ', `${l.filter(a => a.ok).length}`, l.filter(a => a.ok).map(line), !l.some(a => !a.ok))])(a => { const r = row(a.ok ? a.e : '❔', a.n, a.d, a.ok ? '達成！' : `${a.now} / ${a.v}`); if (!a.ok) r.classList.add('yet'); return r; }), btns(btn('とじる', close))]);
   }
   const ids = mon ? Object.keys(MON) : Object.keys(ITEM), src = mon ? 'met' : 'got', has = id => (m[src][id] || 0) || s[src][id];
   const kills = id => Math.max(0, (m.met[id] || 0) - 1) + Math.max(0, (s.met[id] || 0) - 1);
@@ -636,9 +642,9 @@ function dex(tab) {
     open([h('div', { className: 'big' }, face(d.e), lit ? face(DungeonSprites.shine(d.e)) : null, h('h2', {}, d.n)), h('p', {}, d.d), h('dl', { className: 'facts' }, ...v), btns(btn('図鑑にもどる', () => dex(), 'go'), btn('とじる', close))], () => dex());
   };
   const shines = Object.keys(MON).filter(id => (m.shine || {})[id] || (s.shine || {})[id]).length;
-  const spot = ZONE.map((z, i) => { const l = ids.filter(id => mon && (MON[id].boss ? zone(bossAt(id)) === i : MON[id].lo && zone(MON[id].lo) === i)); return `${z} ${l.filter(has).length}/${l.length}`; }).join('・');
-  open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs, mon ? h('p', { className: 'dim' }, `${spot}　きらきら ${shines}種類。名前をタップすると くわしく見られます。`) : null,
-    h('div', { className: 'list' }, ...ids.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) return row('❔', '？？？', ''); const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '', mon ? () => page(id) : undefined); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}${(m.shine || {})[id] || (s.shine || {})[id] ? '・きらきらも見つけた' : ''}`)); return r; })), btns(btn('とじる', close))]);
+  const now0 = game ? zoneNow() : 0, groups = mon ? ZONE.map((z, i) => [z, ids.filter(id => (MON[id].boss ? zone(bossAt(id)) : zone(MON[id].lo || 1)) === i), i === now0]) : ORDER.map((t, i) => [TYPE[t], ids.filter(id => ITEM[id].t === t), !i]);
+  open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs, mon ? h('p', { className: 'dim' }, `きらきら ${shines}種類。場所を おすと ひらきます。名前を おすと くわしく見られます。`) : null,
+    ...groups.map(([t, l, on]) => { const k = (mon ? 'm' : 'i') + t, d = fold(t, `${l.filter(has).length} / ${l.length}`, l.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) return row('❔', '？？？', ''); const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '', mon ? () => page(id) : undefined); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}${(m.shine || {})[id] || (s.shine || {})[id] ? '・きらきらも見つけた' : ''}`)); return r; }), k in dexOpen ? dexOpen[k] : on); d.querySelector('summary').onclick = () => { dexOpen[k] = !d.open; }; return d; }), btns(btn('とじる', close))]);
 }
 // 遊び方は章に分けて、知りたいところだけ読めるようにする
 const HELP = [
@@ -653,7 +659,7 @@ const HELP = [
     ['正体のわからない道具', 'あやしい草や杖は、元気なうちに試しておくと安心です。巻物は「しきべつの巻物」で全部わかります。'],
     ['装備', 'もちもので「いまより +3」のように、今の装備とくらべられます。'],
     ['「ダメ」の はんこ', 'ハンコまじんに はんこを おされた道具は、しばらく使えません。時間がたつと きえます。'],
-    ['ボス', '5階ごとにボスがいます。5階と10階では、ときどき ちがう主が まっています。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。たおすと「ひらめき」を3つの中から1つえらべます。'],
+    ['ボス', '5階ごとにボスがいます。5階・10階・20階では、ときどき ちがう主が まっています。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。たおすと「ひらめき」を3つの中から1つえらべます。'],
     ['長押し', '気になる場所や敵を長押しすると、説明が出ます。']]],
   ['⚔️', '職業', '8つの職業と うでまえ', [
     ...Object.values(CLS).map(c => [c.n, c.d + '。' + (c.un ? `（${c.un}と使える）` : '')]),
@@ -669,8 +675,10 @@ const HELP = [
     ['かざりとコンビ', '見つけた「かざり」をもたせると強くなります。相性のいい2匹は「コンビ」になって、いいことが起きます。']]],
   ['🎁', 'ダンジョンの中', '宝箱・ふしぎな部屋・地形', [
     ['宝箱と旅人', '宝箱は、体当たりであけます。頭に「！」が出ている旅人は、たのみごとを聞くとお礼をくれます。'],
-    ['ふしぎな部屋', 'うらない師・ねがいの井戸・ためしの鐘・おじぞうさま・ものしり石像・ガチャガチャ・わらしべさん・3つのとびら・ふしぎなてんびん・カギの宝箱・おみくじ箱。体当たりで話しかけて、どうするか選びましょう。'],
+    ['ふしぎな部屋', 'うらない師・ねがいの井戸・ためしの鐘・おじぞうさま・ものしり石像・ガチャガチャ・わらしべさん・3つのとびら・ふしぎなてんびん・カギの宝箱・おみくじ箱・かくれんぼの子・じゅもんの本だな。体当たりで話しかけて、どうするか選びましょう。'],
     ['カギの宝箱', '頭の上に カギが 見える敵を たおすと、あけられるようになります。いい道具と お金が 入っています。'],
+    ['かくれんぼの子', '「もういいよー！」の声がした ほうを さがしましょう。150ターンのうちに 見つけると、いい道具が もらえます。まにあわなくても、わるいことは おきません。'],
+    ['じゅもんの本だな', 'ほかの職業の じゅもんを 1つ おぼえられます。その冒険の間だけ 使えます。'],
     ['まぜまぜなべ', '草・巻物・食べものを2つまぜて、べつの物に変えられます。やくそうを2つで 大やくそう。'],
     ['水・ようがん・しげみ', '水の中では炎が弱く、かみなりが強くなります。ようがんは ふむと熱いので、よけて歩きましょう。しげみに入ると、遠くの敵にねらわれません。'],
     ['こおりの床', '矢印で のると、まっすぐ すべります。「たんけん」や、行きたい場所のタップで歩くと すべりません。'],
@@ -695,7 +703,7 @@ function help(n) {
 }
 // ---- 冒険の村 ----
 let village = null;
-const TIPS = ['ほこり大王は 力をためると床が赤くなるの。赤くない床へ 逃げるのよ。', 'あやしい草は、元気なうちに飲んで たしかめておくと安心よ。', '囲まれたら 通路に下がりなさい。1匹ずつなら こわくないわ。', '店の人は、いらない装備も 買いとってくれるわよ。', '弱らせてから なかまクッキーを投げると、仲間になりやすいの。', 'かじやでは、のこしたい装備を さきに選ぶのよ。', 'おなかがすいたら 早めにおにぎりを食べなさいね。', 'じゅもんのMPは、歩いていると 少しずつ戻るのよ。', 'おじぞうさまに 食べものをおそなえすると、ピンチのとき まもってくれるわ。', 'ためしの鐘は、元気なときだけ 鳴らしなさいね。ほうびは いいものよ。', 'やくそうを2つ まぜまぜなべに入れると、大やくそうに なるのよ。', 'しげみに かくれると、遠くから ねらわれないの。', '水の中の敵には、かみなりが よく効くわ。', 'めざましガンガンが カチカチ言いだしたら、鳴る前に たおしなさいね。', '宿屋の ごちそうは、スタンプが増えると 種類も増えるのよ。', '仲間は 階ごとに なでてあげなさいね。なつくと、村から いっしょに出かけられるの。', '主をたおすと ひらめくことがあるの。いまの自分に 足りないものを えらぶのよ。', 'スリッパに けとばされたくなければ、かべを背にするの。', 'こおりの床で すべりたくないときは、行きたい場所を タップするのよ。', 'じしゃくまんに 矢は効かないわ。じゅもんか、直接たたくの。', '相性のいい仲間が2匹そろうと、コンビに なるそうよ。', '冒険で ひろったお金は むだにならないの。鍛冶屋さんの うでが上がるのよ。', '池で その日はじめて さかなをつると、やいて 持たせてくれるわ。', '砂の上で 足ぶみすると、いいものが 出てくることがあるの。', 'ゆきだるまんには 炎が よく効くのよ。', 'まねっこインコの前では、じゅもんを となえないこと。', '畑の作物は、冒険に1つ 持っていけるわ。水やりを わすれずにね。', 'ふくらみフーセンは、小さいうちに たたくのよ。', '同じ職業で たくさん歩くと、うでまえが上がるの。出発が 楽になるわ。', 'かさおばけは、かさを とじている時に ねらうのよ。', 'からまりアサガオには 近づかないこと。遠くから うてば へいきよ。', 'ポストを のぞいてごらん。みんなの おねがいが とどいているわ。', 'ビリビリクラゲを じかに さわると しびれるの。なべつかみのたてが あると安心ね。', 'きらきらした モンスターを見つけたら、体力を満タンにしてから いどむのよ。', '季節によって、出やすいモンスターも かわるの。', 'カギの宝箱を見つけたら、頭の上に カギが見える子を さがすのよ。', 'こたつむりは、自分からは 来ないわ。近づいたら いっきに たたくの。', 'はりやまネズミを じかに たたくと チクッとするの。矢が いちばんよ。', '洗たく機の うず巻きは、内か外へ 1歩うごけば だいじょうぶ。', 'あそび小屋の おくに、ちえの道場が できたそうよ。', 'まきもどし草は、ピンチのときまで とっておくといいわ。'];
+const TIPS = ['ほこり大王は 力をためると床が赤くなるの。赤くない床へ 逃げるのよ。', 'あやしい草は、元気なうちに飲んで たしかめておくと安心よ。', '囲まれたら 通路に下がりなさい。1匹ずつなら こわくないわ。', '店の人は、いらない装備も 買いとってくれるわよ。', '弱らせてから なかまクッキーを投げると、仲間になりやすいの。', 'かじやでは、のこしたい装備を さきに選ぶのよ。', 'おなかがすいたら 早めにおにぎりを食べなさいね。', 'じゅもんのMPは、歩いていると 少しずつ戻るのよ。', 'おじぞうさまに 食べものをおそなえすると、ピンチのとき まもってくれるわ。', 'ためしの鐘は、元気なときだけ 鳴らしなさいね。ほうびは いいものよ。', 'やくそうを2つ まぜまぜなべに入れると、大やくそうに なるのよ。', 'しげみに かくれると、遠くから ねらわれないの。', '水の中の敵には、かみなりが よく効くわ。', 'めざましガンガンが カチカチ言いだしたら、鳴る前に たおしなさいね。', '宿屋の ごちそうは、スタンプが増えると 種類も増えるのよ。', '仲間は 階ごとに なでてあげなさいね。なつくと、村から いっしょに出かけられるの。', '主をたおすと ひらめくことがあるの。いまの自分に 足りないものを えらぶのよ。', 'スリッパに けとばされたくなければ、かべを背にするの。', 'こおりの床で すべりたくないときは、行きたい場所を タップするのよ。', 'じしゃくまんに 矢は効かないわ。じゅもんか、直接たたくの。', '相性のいい仲間が2匹そろうと、コンビに なるそうよ。', '冒険で ひろったお金は むだにならないの。鍛冶屋さんの うでが上がるのよ。', '池で その日はじめて さかなをつると、やいて 持たせてくれるわ。', '砂の上で 足ぶみすると、いいものが 出てくることがあるの。', 'ゆきだるまんには 炎が よく効くのよ。', 'まねっこインコの前では、じゅもんを となえないこと。', '畑の作物は、冒険に1つ 持っていけるわ。水やりを わすれずにね。', 'ふくらみフーセンは、小さいうちに たたくのよ。', '同じ職業で たくさん歩くと、うでまえが上がるの。出発が 楽になるわ。', 'かさおばけは、かさを とじている時に ねらうのよ。', 'からまりアサガオには 近づかないこと。遠くから うてば へいきよ。', 'ポストを のぞいてごらん。みんなの おねがいが とどいているわ。', 'ビリビリクラゲを じかに さわると しびれるの。なべつかみのたてが あると安心ね。', 'きらきらした モンスターを見つけたら、体力を満タンにしてから いどむのよ。', '季節によって、出やすいモンスターも かわるの。', 'カギの宝箱を見つけたら、頭の上に カギが見える子を さがすのよ。', 'こたつむりは、自分からは 来ないわ。近づいたら いっきに たたくの。', 'はりやまネズミを じかに たたくと チクッとするの。矢が いちばんよ。', '洗たく機の うず巻きは、内か外へ 1歩うごけば だいじょうぶ。', 'あそび小屋の おくに、ちえの道場が できたそうよ。', 'まきもどし草は、ピンチのときまで とっておくといいわ。', 'だるまさんは、こちらが 止まっていれば うごかないの。矢で ねらうのよ。', 'おきあがりこぼしが ころんだら、おきる前に もう1回 たたくのよ。', 'じゅもんの本だなでは、自分の職業に ない じゅもんを えらべるわ。'];
 // 村に住んでいる人。立つ場所は決まっている
 const LIVE = [{ e: '👨', n: 'つりびと', x: 8, y: 11, live: 'fish' }, { e: '👧', n: 'むらの子', x: 1, y: 4, live: 'kid' }, { e: '🧙', n: 'たびの本屋', x: 10, y: 8, live: 'sage' }, { e: '👨', n: 'はたけの人', x: 5, y: 15, live: 'farm' }];
 function lines(k) { // いまの記録と季節で、話すことが変わる
