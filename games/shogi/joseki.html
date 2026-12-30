@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>囲いと戦法</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body>
+<nav><a href="./">← 将棋</a><h1>囲いと戦法</h1><span id="info"></span></nav>
+<div class="row"><select id="pick" aria-label="見たい囲いや戦法"></select></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div id="msg" role="status"></div>
+<div id="tell" role="status"></div>
+<div class="row"><button id="k0">最初</button><button id="kp">◀ 前</button><button class="go" id="kn">次 ▶</button><button id="ke">完成形</button></div>
+<div class="row"><button id="auto">自動で進める</button><button id="drill" aria-pressed="false">自分で指してみる</button></div>
+<div class="row"><button id="from">この局面からコンピュータと指す</button></div>
+<div class="panel"><b id="title"></b><p class="note" id="about"></p><ul id="points"></ul></div>
+<div class="panel"><b>一覧</b><div id="lessons"></div><p class="note">相手の手は、形を覚えるための一例です。実際の対局では、相手の手に合わせて順番を変えます。</p></div>
+<div class="row"><button id="look">盤と駒</button><button id="tap2" class="wide"></button><button id="sound"></button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { Game } = Shogi, { LESSONS, movesOf, noteAt } = Joseki;
+const KEY = 'shogi-book';
+let cur = 0, moves = [], at = 0, timer = 0, job = 0;      // cur: 見ている手順 / at: 何手目か
+let drill = false, sel = null, pend = null, say = '', miss = 0, clean = true; // 自分で指す練習 / 同じ手でまちがえた回数 / 最初から自分で指しているか
+const open = i => { stop(); cur = i; moves = movesOf(LESSONS[i]); at = 0; drill = false; reset(); try { localStorage.setItem(KEY, LESSONS[i].id); } catch (e) {} render(); };
+const reset = () => { job++; sel = pend = null; say = ''; miss = 0; };
+function stop() { clearInterval(timer); timer = 0; $('auto').textContent = '自動で進める'; }
+const position = () => { const g = new Game(); moves.slice(0, at).forEach(m => g.play(m)); return g; };
+function look(n) {
+  const go = n > at; reset(); at = Math.max(0, Math.min(moves.length, n));
+  if (go && at === moves.length) ShogiBadge.note({ joseki: LESSONS[cur].id });
+  render();
+  if (go) { ShogiUI.play('move'); ShogiUI.sayMove(moves.slice(0, at)); }
+}
+const targets = g => sel === null || !drill || g.side < 0 ? [] : g.legal().filter(m => (m & 127) === sel);
+function render() {
+  const g = position(), l = LESSONS[cur], end = at === moves.length, next = end ? null : moves[at];
+  const name = ShogiUI.kifu(moves);
+  ShogiUI.draw({ g, view: 1, last: at ? moves[at - 1] : null, sel, pend, list: targets(g), tip: drill && miss > 1 && g.side > 0 ? next : null, names: ['あなた', '相手'], turn: end ? 0 : g.side, onSq: tap, onHand: f => { if (drill && g.side > 0) { sel = sel === f ? null : f; pend = null; render(); } } });
+  const log = ShogiBadge.load();
+  $('info').textContent = `${at}/${moves.length}手`;
+  $('msg').textContent = pend !== null ? '同じマスをもう一度押すと指します' : drill && !end ? (g.side > 0 ? say || `${at + 1}手目：どこへ指しますか？` : '相手の番です…') : at ? `${at}手目：${name[at - 1].text}` : '「次」を押すと1手ずつ進みます';
+  $('tell').textContent = noteAt(l, at);
+  $('title').textContent = l.name; $('about').textContent = l.about;
+  $('points').replaceChildren(...l.points.map(t => ShogiUI.make('li', '', t)));
+  $('pick').value = cur;
+  $('k0').disabled = $('kp').disabled = at === 0; $('kn').disabled = $('ke').disabled = end || drill; $('auto').disabled = drill;
+  $('drill').textContent = drill ? '練習をやめる' : '自分で指してみる'; $('drill').setAttribute('aria-pressed', drill);
+  $('lessons').replaceChildren(...['囲い', '戦法'].flatMap(k => [ShogiUI.make('b', 'sub', k === '囲い' ? '囲い（玉を守る形）' : '戦法（攻め方）'), ...LESSONS.map((x, i) => {
+    if (x.kind !== k) return '';
+    const b = ShogiUI.make('button', i === cur ? 'now' : '', x.name);
+    b.append(ShogiUI.make('small', '', `${x.moves.split(' ').length}手` + (log.joseki.includes(x.id) ? '・見た ○' : '') + (log.drill.includes(x.id) ? '・指せた ○' : '')));
+    b.onclick = () => { open(i); scrollTo({ top: 0 }); };
+    return b;
+  })]).filter(Boolean));
+}
+function tap(sq) {
+  if (!drill || at === moves.length) return;
+  const g = position(); if (g.side < 0) return;
+  const hit = targets(g).filter(m => (m >> 7 & 127) === sq);
+  if (!hit.length) { sel = g.board[sq] > 0 && sel !== sq ? sq : null; pend = null; render(); return; }
+  if (ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
+  const want = moves[at], ok = hit.includes(want); // 成りは見本に合わせる
+  sel = pend = null;
+  if (!ok) {
+    miss++; clean = false;
+    say = miss > 1 ? `ここは ${ShogiUI.kifu(moves)[at].text}（緑の所）` : '見本の手とちがいます。もう一度考えてみましょう'; render(); return;
+  }
+  advance(); ShogiUI.play('move');
+  if (at < moves.length) reply(); else done();
+}
+function advance() { at++; miss = 0; say = ''; sel = pend = null; render(); }
+function reply() { const id = ++job; setTimeout(() => { if (id !== job) return; advance(); ShogiUI.play('move'); if (at === moves.length) done(); }, 600); }
+function done() {
+  drill = false; ShogiUI.play('win'); ShogiUI.flash('完成');
+  ShogiBadge.note(clean ? { drill: LESSONS[cur].id, joseki: LESSONS[cur].id } : { joseki: LESSONS[cur].id });
+  render(); $('msg').textContent = clean ? '完成です。全部自分で指せました' : '完成です。次は、まちがえずに指してみましょう';
+}
+$('drill').onclick = () => { stop(); reset(); drill = !drill; if (drill) { at = 0; clean = true; } render(); };
+$('k0').onclick = () => { stop(); if (drill) clean = true; look(0); };
+$('kp').onclick = () => { stop(); look(at - (drill ? (at % 2 ? 1 : 2) : 1)); };
+$('kn').onclick = () => { stop(); look(at + 1); };
+$('ke').onclick = () => { stop(); look(moves.length); };
+$('auto').onclick = () => {
+  if (timer) { stop(); return; }
+  if (at === moves.length) look(0);
+  $('auto').textContent = '止める';
+  timer = setInterval(() => { look(at + 1); if (at === moves.length) stop(); }, 1800);
+};
+$('pick').onchange = () => open(+$('pick').value);
+// 見ている局面から、いつもの強さのコンピュータと指す。指しかけの対局は一覧に残る
+$('from').onclick = () => {
+  stop();
+  let t = null; try { t = localStorage.getItem(ShogiUI.SAVE); } catch (e) {}
+  const cfg = { ...ShogiUI.readSave(t).cfg, me: 1, handicap: 0, part: true };
+  ShogiUI.stash();
+  try { localStorage.setItem(ShogiUI.SAVE, JSON.stringify({ cfg, moves: moves.slice(0, at), resigned: 0, why: '', time: [0, 0], used: 0, turn: 0, gid: Date.now() })); }
+  catch (e) { $('msg').textContent = 'この端末に保存できないため、始められませんでした'; return; }
+  location.href = './';
+};
+for (const k of ['囲い', '戦法']) { const o = document.createElement('optgroup'); o.label = k; LESSONS.forEach((l, i) => { if (l.kind === k) o.append(new Option(l.name, i)); }); $('pick').add(o); }
+ShogiUI.lookButton($('look'), () => render(), false);
+ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
+ShogiUI.soundButton($('sound'));
+{ let id = null; try { id = localStorage.getItem(KEY); } catch (e) {} cur = Math.max(0, LESSONS.findIndex(l => l.id === id)); }
+open(cur);
+</script>
+</body>
+</html>

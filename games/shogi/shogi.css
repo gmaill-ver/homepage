@@ -47,8 +47,8 @@ button.go{background:#f0c674;border-color:#d5a548;color:#2c2410}
 
 #kifu{width:min(100%,520px);margin-top:8px;background:#fffdf7;border:1px solid #d8cfb8;border-radius:8px;padding:8px}
 #kifu[hidden]{display:none}
-#klist{max-height:190px;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;font-size:15px}
-.mv{display:block;min-width:0;min-height:36px;line-height:20px;padding:7px 6px;text-align:left;font-size:15px;border:0;background:none;border-radius:5px;white-space:nowrap}
+#klist{max-height:230px;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;font-size:15px}
+.mv{display:block;min-width:0;min-height:44px;line-height:20px;padding:11px 6px;text-align:left;font-size:15px;border:0;background:none;border-radius:5px;white-space:nowrap}
 .mv small{display:inline-block;width:2.4em;color:#6d776f}
 .mv.at{background:#f8e6b4}
 #kifu .row{width:100%}
@@ -147,3 +147,41 @@ textarea{width:100%;min-height:110px;padding:8px;font:13px/1.5 ui-monospace,Menl
 #offer{width:min(100%,520px);background:#fff6dc;border:1px solid #d5a548;border-radius:8px;padding:8px 10px;text-align:center;font-size:15px}
 #offer[hidden]{display:none}
 #offer .row{width:100%}
+
+/* 振り返りのくわしい説明 */
+.gh{stroke-dasharray:3 4;opacity:.7}.op{opacity:.45}.gn{fill:#d5a548;stroke:#fbf6ea;stroke-width:2}
+.pct{font-weight:700}
+.why{margin:6px 0;padding:8px 10px;background:#fff6dc;border:1px solid #e6d3a0;border-radius:8px}
+.why b,.why span{display:block}.why button{width:100%;margin-top:6px}
+.turns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.turns span{width:100%;font-size:12px;color:#5a675f}
+.turns button{flex:1 1 70px;min-width:70px;min-height:44px;font-size:13px}
+.turns .now{background:#f8e6b4;border-color:#d5a548}
+
+/* 囲いと戦法 */
+#tell{width:min(100%,520px);min-height:4.9em;padding:8px 10px;background:#fffdf7;border:1px solid #d8cfb8;border-radius:8px;font-size:15px;line-height:1.6}
+#points{margin:4px 0 0 1.3em;font-size:14px;line-height:1.7}
+#lessons{display:grid;gap:6px}
+#lessons button{text-align:left;padding:7px 10px;line-height:1.5}
+#lessons button.now{background:#f8e6b4;border-color:#d5a548}
+#lessons small{display:block;font-size:12px;color:#5a675f}
+
+/* 2人で指す・観戦 */
+.stand.face{transform:rotate(180deg)}.stand.face .pc.gote{transform:none}
+.pace{flex:1.3;display:flex;align-items:center;gap:6px;font-size:13px}.pace select{min-width:0}
+
+/* 続けた日数とバッジ */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 12px}
+.cal i{font-style:normal;text-align:center;font-size:12px;line-height:26px;border-radius:6px;background:#f1ebdb;color:#6d776f}
+.cal .on{background:#cfe6d2;color:#205c37;font-weight:700}.cal .now{outline:2px solid #d5a548;outline-offset:-1px}
+.badges{display:grid;gap:4px;margin-top:6px}
+.badges>div{display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px;color:#5a675f}
+.badges i{flex:none;width:36px;height:36px;border-radius:50%;border:2px dashed #c3baa4;font:700 17px/32px "Hiragino Mincho ProN","Yu Mincho",serif;text-align:center}
+.badges b,.badges span{display:block}.badges b{font-size:14px}.badges span{font-size:12px;line-height:1.5}
+.badges .got{background:#fff6dc;color:#2c332e}.badges .got i{border:2px solid #d5a548;background:#fdf0cc;color:#a03018}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:10px 16px;background:#fff6dc;border:2px solid #d5a548;border-radius:10px;font-size:14px;font-weight:700;z-index:60;box-shadow:0 2px 8px rgba(60,55,45,.2)}
+
+/* 大きい文字の駒・キー操作の目印 */
+:root[data-piece=big] .pc{font-size:calc(var(--c)*.72);padding-top:10%;background:#fffaf0;color:#111;width:94%;height:96%}
+:root[data-piece=big] .pc.pro{color:#b02818}
+.sq:focus-visible,.stand .h:focus-visible,button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #2f6f9f;outline-offset:-2px;z-index:3}

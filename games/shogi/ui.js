@@ -9,16 +9,26 @@ const FILES = '９８７６５４３２１', RANKS = '一二三四五六七八�
 const KNAME = ['', '歩', '香', '桂', '銀', '金', '角', '飛', '玉', 'と', '成香', '成桂', '成銀', '', '馬', '龍'];
 const square = sq => FILES[sq % 9] + RANKS[sq / 9 | 0];
 
+// g の局面で指す手 m の名前。prev は直前の手の行き先
+function moveName(g, m, prev = -1) {
+  const f = m & 127, t = m >> 7 & 127, type = f > 80 ? f - 81 : Math.abs(g.board[f]);
+  return (t === prev ? '同　' : square(t)) + KNAME[type] + (m >> 14 ? '成' : '') + (f > 80 ? '打' : '');
+}
+// 読み上げ用のひらがな
+const YOMI = { '１': 'いち', '２': 'にー', '３': 'さん', '４': 'よん', '５': 'ごー', '６': 'ろく', '７': 'なな', '８': 'はち', '９': 'きゅう', 一: 'いち', 二: 'に', 三: 'さん', 四: 'よん', 五: 'ご', 六: 'ろく', 七: 'なな', 八: 'はち', 九: 'きゅう',
+  歩: 'ふ', 香: 'きょう', 桂: 'けい', 銀: 'ぎん', 金: 'きん', 角: 'かく', 飛: 'ひしゃ', 玉: 'ぎょく', と: 'と', 馬: 'うま', 龍: 'りゅう', 同: 'どう、', 成: 'なり', 打: 'うち', '　': '' };
+const yomi = name => [...name].map(c => YOMI[c] ?? c).join('');
+// 駒落ちの種類を、落とす枚数の少ない順に並べた番号
+const HORDER = HANDICAPS.map((h, i) => i).sort((a, b) => HANDICAPS[a].off.length - HANDICAPS[b].off.length || a - b);
+
 // 指し手の列を [{ side, text(画面用), kif(他の将棋アプリでも読める書き方) }] にする
 // from を渡すと、その局面(先手・後手の番も)から数える
 function kifu(moves, handicap = 0, from = null) {
   const g = from || new Game(handicap);
   let prev = -1;
   return moves.map(m => {
-    const f = m & 127, t = m >> 7 & 127, side = g.side;
-    const type = f > 80 ? f - 81 : Math.abs(g.board[f]);
-    const name = (t === prev ? '同　' : square(t)) + KNAME[type] + (m >> 14 ? '成' : '') + (f > 80 ? '打' : '');
-    g.play(m); prev = t;
+    const f = m & 127, side = g.side, name = moveName(g, m, prev);
+    g.play(m); prev = m >> 7 & 127;
     return { side, text: (side > 0 ? '▲' : '△') + name, kif: name + (f > 80 ? '' : `(${9 - f % 9}${(f / 9 | 0) + 1})`) };
   });
 }
@@ -178,15 +188,63 @@ const clock = ms => {
 /* ---- 振り返り ---- */
 // 形勢(点)を、その側の勝ちやすさ 0〜1 に直す
 const chance = v => 1 / (1 + Math.exp(-v / 600));
+// 印の付いた手の、どこが悪かったか。g は指す前の局面、a と b は指す前と後の { v, best }。短く読んだ結果から分かることだけを言う
+const WON = 900000; // これより大きい点は、詰みが見えている
+const full = t => ({ 2: '香車', 3: '桂馬', 7: '飛車', 8: '玉' })[t] || KNAME[t];
+function reason(g, m, a, b) {
+  if (!g || !g.pseudo().includes(m)) return '';
+  const s = g.side, was = a.v * s, now = b.v * s, bestOk = a.best && g.pseudo().includes(a.best), bestName = bestOk ? moveName(g, a.best) : '';
+  if (was > WON && now <= WON) return `${bestName}からの詰みがありました`;
+  const loose = risky(g, s), at = m & 127, to = m >> 7 & 127, gain = PRICE[Math.abs(g.board[to])];
+  g.make(m);
+  let out = '';
+  if (b.best && g.pseudo().includes(b.best)) {
+    const r = b.best, t = r >> 7 & 127, hit = Math.abs(g.board[t]), from = r & 127, mover = from > 80 ? from - 81 : Math.abs(g.board[from]), name = moveName(g, r);
+    g.make(r);
+    if (now < -WON) out = `このあと${name}から、玉が詰まされそうです`;
+    else {
+      const back = captures(g, s).some(x => (x >> 7 & 127) === t), lost = PRICE[hit] - (back ? PRICE[mover] : 0);
+      const aim = [...new Set(captures(g, -s).filter(x => (x & 127) === t).map(x => x >> 7 & 127))].filter(x => PRICE[Math.abs(g.board[x])] >= 5).map(x => full(Math.abs(g.board[x])));
+      if (hit && lost > 0 && lost > gain) out = `このあと${name}で、${full(hit)}を${back ? '' : 'ただで'}取られてしまいます` + (loose.includes(t) && t !== to ? '。前から取られそうだった駒です' : '');
+      else if (!back && g.inCheck() && aim.length) out = `このあと${name}が、王手と${aim[0]}取りになります`;
+      else if (!back && aim.length > 1) out = `このあと${name}で、${aim[0]}と${aim[1]}を同時にねらわれます`;
+      else if (r >> 14 && (mover === 6 || mover === 7)) out = `このあと${name}で、${mover === 7 ? '飛車' : '角'}に成りこまれます`;
+    }
+    g.unmake();
+  } else if (now < -WON) out = '玉が詰んでしまいました';
+  g.unmake();
+  if (out) return out;
+  if (bestOk) {
+    const f = a.best & 127, hit = Math.abs(g.board[a.best >> 7 & 127]), type = f > 80 ? 0 : Math.abs(g.board[f]);
+    if (PRICE[hit] >= 3 && a.best >> 7 !== m >> 7) return `${bestName}で、${full(hit)}を取る手がありました`;
+    if (a.best >> 14 && (type === 6 || type === 7)) return `${bestName}で、${type === 7 ? '龍' : '馬'}を作る手がありました`;
+    if (loose.includes(f) && f !== at) return `取られそうな${full(type)}を、先に動かすところでした`;
+  }
+  return '駒をすぐに損する手ではありませんが、形勢が相手にかたむきました';
+}
+const last = g => g.stack.length ? g.stack[g.stack.length - 1][0] >> 7 & 127 : -1;
+// 1局のまとめ。match = おすすめと同じ手の数、total = 調べた手の数、turning = 形勢がいちばん動いた手(手数の順)
+function digest(moves, rates, marks, handicap, me) {
+  let match = 0, total = 0;
+  const big = [];
+  moves.forEach((m, i) => {
+    const side = (handicap ? -1 : 1) * (i % 2 ? -1 : 1);
+    if (side === me && rates[i] && rates[i].best) { total++; if (rates[i].best === m) match++; }
+    if (marks[i]) big.push({ n: i + 1, drop: marks[i].drop, side: marks[i].side, mark: marks[i].mark });
+  });
+  return { match, total, turning: big.sort((a, b) => b.drop - a.drop).slice(0, 4).sort((a, b) => a.n - b.n) };
+}
+
 // rates[i] = i手目のあとの { v: 先手から見た形勢, best: おすすめの手 }。勝ちやすさが大きく下がった手に印を付ける
 function judge(moves, rates, handicap = 0) {
   let side = handicap ? -1 : 1;
+  const g0 = i => { const g = new Game(handicap); try { for (const x of moves.slice(0, i)) { if (!g.pseudo().includes(x)) return null; g.play(x); } } catch (e) { return null; } return g; };
   return moves.map((m, i) => {
     const a = rates[i], b = rates[i + 1], s = side;
     side = -side;
     if (!a || !b || !a.best || a.best === m) return null;
     const drop = chance(a.v * s) - chance(b.v * s);
-    return drop < .15 ? null : { mark: drop < .3 ? '？' : '×', name: drop < .3 ? '疑問手' : '悪手', best: a.best, side: s };
+    return drop < .15 ? null : { mark: drop < .3 ? '？' : '×', name: drop < .3 ? '疑問手' : '悪手', best: a.best, side: s, drop, why: reason(g0(i), m, a, b) };
   });
 }
 
@@ -232,7 +290,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -370,13 +428,13 @@ function guide() {
 const LKEY = 'shogi-look';
 const CHOICES = {
   board: ['盤の色', [['wood', '木（標準）'], ['cream', 'クリーム'], ['sky', '空色'], ['sakura', 'さくら色']]],
-  piece: ['駒の見た目', [['plain', 'ふつう'], ['bold', 'はっきりした太字'], ['move', '動ける向きの印つき']]]
+  piece: ['駒の見た目', [['plain', 'ふつう'], ['bold', 'はっきりした太字'], ['move', '動ける向きの印つき'], ['big', '大きい文字']]]
 };
-const opt = { board: 'wood', piece: 'plain', danger: false, take: false };
+const opt = { board: 'wood', piece: 'plain', danger: false, take: false, voice: false };
 try {
   const o = JSON.parse(localStorage.getItem(LKEY)) || {};
   for (const k in CHOICES) if (CHOICES[k][1].some(c => c[0] === o[k])) opt[k] = o[k];
-  opt.danger = o.danger === true; opt.take = o.take === true;
+  opt.danger = o.danger === true; opt.take = o.take === true; opt.voice = o.voice === true;
 } catch (e) {}
 const wear = () => { document.documentElement.dataset.board = opt.board; document.documentElement.dataset.piece = opt.piece; };
 wear();
@@ -398,11 +456,12 @@ function lookButton(el, changed, assist) {
       l.append(make('span', '', name), s);
       return l;
     });
-    if (assist) for (const [k, name, text] of [
+    const voice = ['voice', '指した手を読み上げる', '「ななろく ふ」のように声で知らせます。声が出ない端末もあります。'];
+    for (const [k, name, text] of !assist ? [voice] : [voice,
       ['danger', '危ない駒を知らせる', '取られると損になりそうな自分の駒に、オレンジの三角を付けます。動かすと取られそうな行き先は、オレンジの丸になります。'],
       ['take', '取れる駒を知らせる', '今すぐ取れる相手の駒に、緑の三角を付けます。取ると得になりそうな駒は、濃い緑です。']]) {
       const b = make('button'), show = () => { b.textContent = `${name}：${opt[k] ? 'オン' : 'オフ'}`; b.setAttribute('aria-pressed', opt[k]); };
-      b.onclick = () => { set(k, !opt[k]); show(); }; show();
+      b.onclick = () => { set(k, !opt[k]); show(); if (k === 'voice') { if (opt.voice) speak('読み上げます'); else hush(); } }; show();
       rows.push(b, make('p', 'note', text));
     }
     if (assist) rows.push(make('p', 'note', '次の1回の取り合いだけを見た目安です。'));
@@ -427,9 +486,10 @@ function stash() {
 }
 const loadRecord = () => { let t = null; try { t = localStorage.getItem(RKEY); } catch (e) {} return readRecord(t); };
 function addRecord(x) { try { localStorage.setItem(RKEY, JSON.stringify(putRecord(loadRecord(), x))); } catch (e) {} }
-function showRecord() {
+// extra: 続けた日数やバッジなど、下に足して見せるもの
+function showRecord(extra = []) {
   const list = loadRecord(), s = summary(list);
-  if (!list.length) { sheet('戦績', make('p', 'note', 'まだ記録がありません。コンピュータとの対局が終わると、ここに残ります。')); return; }
+  if (!list.length) { sheet('戦績', make('p', 'note', 'まだ対局の記録がありません。コンピュータとの対局が終わると、ここに残ります。'), ...extra); return; }
   const table = (head, rows) => {
     const t = make('table', 'rec'), line = (tag, cells) => { const tr = make('tr'); cells.forEach(c => tr.append(make(tag, '', c))); t.append(tr); };
     line('th', [head, '勝', '負', '分']); rows.forEach(r => line('td', [r.name, r.win, r.lose, r.draw]));
@@ -439,21 +499,131 @@ function showRecord() {
   const recent = make('div', 'recent');
   list.slice(-10).reverse().forEach(x => recent.append(make('div', '', `${day(x.t)}　${x.r > 0 ? '勝ち' : x.r < 0 ? '負け' : '引き分け'}　強さ${x.lv}・${HANDICAPS[x.h].name}　${x.n}手（${x.why}）`)));
   sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), table('駒落ち', s.rows), table('相手の強さ', s.levels),
-    make('b', 'sub', '最近の対局'), recent, make('p', 'note', 'この端末の中だけに保存しています。'));
+    make('b', 'sub', '最近の対局'), recent, ...extra, make('p', 'note', 'この端末の中だけに保存しています。'));
 }
 // 形勢のグラフ。上に行くほど me の側が有利。押すとその手の局面へ
 function graph(el, rates, total, me, at, marks, onPick, who = 'あなた') {
-  const W = 340, H = 96, NS = 'http://www.w3.org/2000/svg', x = i => 6 + (W - 12) * i / Math.max(1, total), y = v => 6 + (H - 12) * (1 - chance(v * me));
+  const W = 340, H = 120, NS = 'http://www.w3.org/2000/svg', x = i => 6 + (W - 12) * i / Math.max(1, total), y = v => 6 + (H - 12) * (1 - chance(v * me));
   const svg = document.createElementNS(NS, 'svg'), add = (tag, o) => { const e = document.createElementNS(NS, tag); for (const k in o) e.setAttribute(k, o[k]); svg.append(e); };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', '形勢のグラフ。上に行くほど' + who + 'が有利');
   const pts = rates.map((r, i) => `${x(i).toFixed(1)},${y(r.v).toFixed(1)}`);
   if (pts.length > 1) add('polygon', { points: `${x(0)},${H / 2} ${pts.join(' ')} ${x(pts.length - 1)},${H / 2}`, class: 'ga' });
+  for (const q of [.25, .75]) add('line', { x1: 0, x2: W, y1: 6 + (H - 12) * q, y2: 6 + (H - 12) * q, class: 'gm gh' });
   add('line', { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: 'gm' });
   add('line', { x1: x(at), x2: x(at), y1: 0, y2: H, class: 'gc' });
   add('polyline', { points: pts.join(' '), class: 'gl' });
-  marks.forEach((m, i) => { if (m && m.side === me && rates[i + 1]) add('circle', { cx: x(i + 1), cy: y(rates[i + 1].v), r: 4, class: m.mark === '×' ? 'gx' : 'gq' }); });
+  marks.forEach((m, i) => { if (m && rates[i + 1]) add('circle', { cx: x(i + 1), cy: y(rates[i + 1].v), r: m.side === me ? 4 : 3, class: (m.mark === '×' ? 'gx' : 'gq') + (m.side === me ? '' : ' op') }); });
+  if (rates[at]) add('circle', { cx: x(at), cy: y(rates[at].v), r: 5, class: 'gn' });
   svg.onclick = e => { const b = svg.getBoundingClientRect(); onPick(Math.max(0, Math.min(total, Math.round(((e.clientX - b.left) / b.width * W - 6) / (W - 12) * total)))); };
   el.replaceChildren(svg);
 }
-root.ShogiUI = { opt, dress, lookButton, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, chance, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
+// グラフの下のくわしい説明。押すと onPick(手数) へ。redo を渡すと「この手の前から指し直す」を出す
+function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた', onPick, redo }) {
+  const out = [], m = marks[at - 1], d = digest(moves, rates, marks, handicap, me), pct = v => Math.round(chance(v * me) * 100);
+  if (rates[at]) out.push(make('p', 'pct', `${at ? at + '手目のあと' : '開始の局面'}：${who}の勝ちやすさ 約${pct(rates[at].v)}%` + (at && rates[at - 1] ? `（前の局面は ${pct(rates[at - 1].v)}%）` : '')));
+  if (m) {
+    const g = new Game(handicap); moves.slice(0, at - 1).forEach(x => g.play(x));
+    const box = make('div', 'why');
+    box.append(make('b', '', `${m.mark} ${at}手目 ${m.side > 0 ? '▲' : '△'}${moveName(g, moves[at - 1], last(g))}：${m.name}かもしれません`));
+    if (m.why) box.append(make('span', '', m.why + '。'));
+    box.append(make('span', '', `おすすめは ${moveName(g, m.best, last(g))}`));
+    if (redo && m.side === me) { const b = make('button', '', 'この手の前から指し直す'); b.onclick = () => redo(at - 1); box.append(b); }
+    out.push(box);
+  }
+  if (d.turning.length) {
+    const row = make('div', 'turns'); row.append(make('span', '', '形勢が動いた手'));
+    d.turning.forEach(t => { const b = make('button', t.n === at ? 'now' : '', `${t.n}手目 ${t.mark}`); b.setAttribute('aria-label', `${t.n}手目、${t.side === me ? who : '相手'}の${t.mark === '×' ? '悪手' : '疑問手'}`); b.onclick = () => onPick(t.n); row.append(b); });
+    out.push(row);
+  }
+  if (d.total) out.push(make('p', 'note', `${who}の手がコンピュータのおすすめと同じだった数：${d.match}/${d.total}手。短く読んだ目安です。`));
+  el.replaceChildren(...out);
+}
+
+/* ---- 読み上げ ---- */
+const hush = () => { try { speechSynthesis.cancel(); } catch (e) {} };
+function speak(text) {
+  if (!opt.voice) return;
+  try { if (speechSynthesis.pending) hush(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; speechSynthesis.speak(u); } catch (e) {}
+}
+// 最後の手を読む
+function sayMove(moves, handicap = 0, more = '') {
+  if (!opt.voice || !moves.length) return;
+  const k = kifu(moves, handicap).pop();
+  speak((handicap ? ['したて', 'うわて'] : ['せんて', 'ごて'])[k.side > 0 ? 0 : 1] + '、' + yomi(k.text.slice(1)) + (more ? '。' + more : ''));
+}
+
+/* ---- キーボードと画面読み上げ(VoiceOver など) ---- */
+// 盤を描いたあとに呼ぶ。マスに名前を付け、矢印キーで動けるようにする。names は [手前の側, 向こうの側] の呼び方
+let cell = 40, byKey = false;
+document.addEventListener('pointerdown', () => { byKey = false; }, true);
+function label(board, g, view, names = ['自分の', '相手の']) {
+  board.setAttribute('role', 'group'); board.setAttribute('aria-label', '将棋盤。矢印キーで動けます');
+  [...board.children].forEach((d, i) => {
+    const sq = view > 0 ? i : 80 - i, p = g.board[sq], has = c => d.classList.contains(c);
+    d.setAttribute('role', 'button'); d.tabIndex = i === cell ? 0 : -1;
+    d.setAttribute('aria-label', square(sq) + ' ' + (p ? names[p * view > 0 ? 0 : 1] + KNAME[Math.abs(p)] : '空き') + (has('sel') ? '、選択中' : '') + (has('can') ? '、ここに動かせます' : '') + (has('chk') ? '、王手' : '') + (has('last') ? '、いま動いた所' : ''));
+  });
+  document.querySelectorAll('.stand .h').forEach(h => {
+    const n = h.querySelector('b'), pc = h.querySelector('.pc');
+    h.setAttribute('role', 'button'); h.tabIndex = 0;
+    h.setAttribute('aria-label', `持ち駒 ${KNAME[FACE.indexOf(pc.firstChild.textContent)] || ''} ${n ? n.textContent : 1}枚` + (h.classList.contains('sel') ? '、選択中' : ''));
+  });
+  if (!board.dataset.keys) {
+    board.dataset.keys = '1';
+    board.addEventListener('keydown', e => {
+      const step = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault(); byKey = true;
+      if (Math.abs(step) === 1 ? cell % 9 + step < 0 || cell % 9 + step > 8 : cell + step < 0 || cell + step > 80) return;
+      board.children[cell].tabIndex = -1; cell += step; board.children[cell].tabIndex = 0; board.children[cell].focus();
+    });
+    board.addEventListener('focusin', e => { const i = [...board.children].indexOf(e.target); if (i >= 0) cell = i; });
+  }
+  // 描き直しで消えた目印を、キーで操作している時だけ元のマスへ戻す
+  if (byKey && (!document.activeElement || document.activeElement === document.body)) board.children[cell].focus({ preventScroll: true });
+}
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('.sq,.stand .h')) { e.preventDefault(); byKey = true; t.click(); }
+  if (e.key === 'Escape') { // いちばん上の窓を「やめる・閉じる」
+    const w = [...document.querySelectorAll('.over')].filter(x => !x.hidden).pop();
+    const b = w && w.querySelector('#pcancel,#rn,#close,.sheet>.go');
+    if (b) b.click();
+  }
+});
+
+/* ---- 盤の描画(定跡・2人対戦で共用) ---- */
+// o: { g, view, last, sel, pend, list, tip, handicap, names:[先手,後手], turn, onSq, onHand }
+function draw(o) {
+  const { g, view, last = null, sel = null, pend = null, list = [], tip = null, handicap = 0 } = o;
+  const face = p => {
+    const t = Math.abs(p), d = make('div', 'pc' + (t > 8 ? ' pro' : '') + (p * view > 0 ? '' : ' gote'), t === 8 ? ((handicap ? p < 0 : p > 0) ? '王' : '玉') : FACE[t]);
+    return dress(d, t);
+  };
+  const check = g.inCheck() ? g.king[g.side > 0 ? 0 : 1] : -1, attackers = checkers(g), on = (m, sq) => m !== null && ((m >> 7 & 127) === sq || (m & 127) === sq), board = document.getElementById('board');
+  board.replaceChildren(...Array.from({ length: 81 }, (_, i) => {
+    const sq = view > 0 ? i : 80 - i, p = g.board[sq], can = list.some(m => (m >> 7 & 127) === sq);
+    const d = make('div', ['sq', on(last, sq) && 'last', on(tip, sq) && 'hint', sel === sq && 'sel', check === sq && 'chk', attackers.includes(sq) && 'atk', can && 'can', can && p && 'cap', pend === sq && 'pend'].filter(Boolean).join(' '));
+    if (p) d.append(face(p));
+    d.onclick = () => o.onSq(sq);
+    return d;
+  }));
+  coords(view < 0);
+  for (const [id, side] of [['st-top', -view], ['st-bot', view]]) {
+    const el = document.getElementById(id), w = make('span', 'who', o.names[side > 0 ? 0 : 1]), c = make('time');
+    c.id = id + '-t'; w.append(c); el.replaceChildren(w); el.classList.toggle('turn', o.turn === side);
+    for (let t = 7; t >= 1; t--) {
+      const n = g.hand[side > 0 ? 0 : 1][t];
+      if (!n) continue;
+      const mine = side === g.side, h = make('div', 'h' + (mine && sel === 81 + t ? ' sel' : '') + (mine && tip !== null && (tip & 127) === 81 + t ? ' hint' : ''));
+      h.append(face(t * side)); if (n > 1) h.append(make('b', '', n));
+      h.onclick = () => { if (mine) o.onHand(81 + t); };
+      el.append(h);
+    }
+  }
+  const s = handicap ? ['下手の', '上手の'] : ['先手の', '後手の'];
+  label(board, g, view, view > 0 ? s : s.reverse());
+  return face;
+}
+root.ShogiUI = { loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, chance, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

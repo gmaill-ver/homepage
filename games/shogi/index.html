@@ -15,8 +15,9 @@
 <div id="msg" role="status"></div>
 <div class="row" id="end" hidden><button class="go" id="again">もう一局（同じ設定）</button><button id="rev">この対局を振り返る</button></div>
 <div class="row"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
-<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="record">戦績</button></div>
-<div class="row"><a class="btn" href="tsume.html">詰将棋</a><button id="tap2" class="wide"></button><button id="sound"></button></div>
+<div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="record">戦績とバッジ</button></div>
+<div class="row"><a class="btn" href="tsume.html">詰将棋</a><a class="btn" href="joseki.html">囲いと戦法</a><a class="btn" href="duo.html">2人で・観戦</a></div>
+<div class="row"><button id="tap2" class="wide"></button><button id="sound"></button></div>
 <div class="row"><button id="look">盤と補助</button><a class="btn" href="kifu.html">棋譜の再生・読み込み</a></div>
 <div id="kifu" hidden>
   <div id="review" hidden><div class="gcap"><span>▲ あなたが有利</span><span id="rstat"></span></div><div id="graph"></div><div class="gcap">▼ 相手が有利</div><div id="rnote"></div></div>
@@ -40,6 +41,8 @@
 
 <script src="engine.js"></script>
 <script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="badge.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const NAME = ['','歩','香','桂','銀','金','角','飛','玉','と','杏','圭','全','','馬','龍'];
@@ -86,9 +89,13 @@ function renderReview() {
   ShogiUI.graph($('graph'), rates, moves.length, me, at, marks, look);
   const mine = marks.filter(m => m && m.side === me), bad = mine.filter(m => m.mark === '×').length;
   $('rstat').textContent = reviewer ? `計算中 ${rates.length}/${moves.length + 1}` : `悪手× ${bad}・疑問手？ ${mine.length - bad}`;
-  const m = marks[at - 1];
-  $('rnote').textContent = reviewer ? '' : m ? `${at}手目は${m.name}かもしれません。おすすめ：${ShogiUI.kifu([...moves.slice(0, at - 1), m.best], cfg.handicap).pop().text}`
-    : 'グラフや手を押すと、その局面が見られます。短く読んだ目安です。';
+  if (reviewer) $('rnote').textContent = '調べています…';
+  else ShogiUI.details($('rnote'), { moves, rates, marks, handicap: cfg.handicap, me, at, onPick: look, redo });
+}
+// 振り返りで見つけた手の前から、もう一度指す。練習なので戦績には数えない(終わった対局は一覧に残っている)
+function redo(n) {
+  cfg.part = true; gid = Date.now(); moves = moves.slice(0, n); resigned = 0; why = ''; time = [0, 0]; used = turn = 0;
+  save(); openKifu(false); restore(); scrollTo({ top: 0 });
 }
 
 function newWorker() {
@@ -120,12 +127,14 @@ function apply(m) {
   if (over) finish();
   else if (game.inCheck()) { ShogiUI.play('check'); ShogiUI.flash('王手'); }
   else ShogiUI.play(take ? 'take' : 'move');
+  if (game.side === mySide()) ShogiUI.sayMove(moves, cfg.handicap, over ? over.reason : game.inCheck() ? '王手' : ''); // 相手の手だけ読む
   cpu();
 }
 function finish() {
   if (moves.length) ShogiUI.keepCpu({ cfg, moves, gid }, over);
   if (!cfg.part && moves.some((m, i) => moverAt(i) === mySide())) // 1手も指していない対局と、棋譜の途中から始めた対局は数えない
     ShogiUI.addRecord({ id: gid, t: Date.now(), lv: cfg.level, h: cfg.handicap, who: cfg.who, r: over.winner * mySide(), n: moves.length, why: over.reason });
+  if (moves.length) ShogiBadge.note();
   ShogiUI.play(over.winner === mySide() ? 'win' : 'lose');
   ShogiUI.flash(['詰み', '時間切れ'].includes(over.reason) ? over.reason : '終局');
 }
@@ -205,6 +214,7 @@ function render() {
       el.appendChild(h);
     }
   }
+  ShogiUI.label(board, g, me);
   showTime();
   $('info').textContent = `強さ${cfg.level}・${HANDICAPS[cfg.handicap].name}・${moves.length}手`;
   const checked = live && !res && check >= 0;
@@ -307,7 +317,7 @@ function openKifu(open) {
 $('kbtn').onclick = () => openKifu($('kifu').hidden);
 $('rev').onclick = review;
 $('guide').onclick = ShogiUI.guide;
-$('record').onclick = ShogiUI.showRecord;
+$('record').onclick = () => ShogiUI.showRecord(ShogiBadge.panel());
 ShogiUI.tapButton($('tap2'), () => { pend = null; render(); });
 $('k0').onclick = () => look(0);
 $('kp').onclick = () => look((viewAt === null ? moves.length : viewAt) - 1);
@@ -328,7 +338,7 @@ const showLevel = () => {
 $('level').oninput = showLevel;
 $('down').onclick = () => { $('level').value = +$('level').value - 1; showLevel(); };
 $('up').onclick = () => { $('level').value = +$('level').value + 1; showLevel(); };
-HANDICAPS.forEach((h, i) => $('handicap').add(new Option(i ? h.name + '（ハンデ）' : '平手（駒落ちなし）', i)));
+ShogiUI.HORDER.forEach(i => $('handicap').add(new Option(i ? HANDICAPS[i].name + '（ハンデ）' : '平手（駒落ちなし）', i)));
 ShogiUI.LIMITS.forEach((l, i) => $('limit').add(new Option(l.name, i)));
 const sync = () => { const h = +$('handicap').value > 0; $('who-row').style.display = h ? '' : 'none'; $('me').disabled = h; };
 $('handicap').onchange = sync;

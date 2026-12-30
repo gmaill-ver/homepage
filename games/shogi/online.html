@@ -16,7 +16,7 @@
 <div id="msg" role="status">接続しています…</div>
 <div id="offer" role="alertdialog" aria-label="相手からのお願い" hidden><span id="otext"></span><div class="row"><button class="go" id="oyes">はい</button><button id="ono">いいえ</button></div></div>
 <div class="row" id="seats" hidden><button class="go" id="sit1">先手で座る</button><button class="go" id="sit2">後手で座る</button></div>
-<div class="row" id="end" hidden><button class="go" id="again"></button></div>
+<div class="row" id="end" hidden><button class="go" id="again"></button><a class="btn" href="kifu.html">この対局を振り返る</a></div>
 <div class="row"><button id="undo">待った</button><button id="draw">引き分け</button><button id="resign">投了</button><button id="new">新しい対局</button></div>
 <div class="row"><button id="kbtn" aria-expanded="false">棋譜を見る</button><button id="guide">駒の動き</button><button id="sound"></button></div>
 <div class="row"><button id="tap2"></button><button id="share">観戦リンクをコピー</button><button id="flip" hidden>盤の向き</button></div>
@@ -237,6 +237,7 @@ function render() {
       el.appendChild(h);
     }
   }
+  ShogiUI.label(board, game, v, mine ? undefined : ['手前の', '向こうの']);
   $('info').textContent = `${HANDICAPS[data.handicap].name}・${data.moves.length}手`;
   $('seats').hidden = WATCH || !!mine || (!!data.sente && !!data.gote);
   $('sit1').disabled = !!data.sente; $('sit2').disabled = !!data.gote;
@@ -337,7 +338,8 @@ ShogiUI.lookButton($('look'), () => { if (data) render(); }, false);
 ShogiUI.tapButton($('tap2'), () => { pend = null; if (data) render(); });
 $('share').onclick = () => ShogiUI.copyButton($('share'), location.origin + location.pathname + '?watch=1', '観戦リンクをコピー');
 $('flip').onclick = () => { flip = !flip; if (data) render(); };
-HANDICAPS.forEach((h, i) => $('handicap').add(new Option(h.name + (i ? '（後手の駒を落とす）' : ''), i)));
+// 後から足した駒落ち(8番から)は、古い画面を開いたままの相手の端末で読めないので、まだ選べないようにしておく
+HANDICAPS.slice(0, 8).forEach((h, i) => $('handicap').add(new Option(h.name + (i ? '（後手の駒を落とす）' : ''), i)));
 $('new').onclick = () => { if (data && synced) $('setup').hidden = false; };
 $('close').onclick = () => { $('setup').hidden = true; };
 $('start').onclick = () => { $('setup').hidden = true; const h = +$('handicap').value; change(() => fresh(h)); };

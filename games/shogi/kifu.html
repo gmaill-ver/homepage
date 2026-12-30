@@ -17,7 +17,7 @@
 <div class="row"><button id="auto">自動で進める</button><button id="flip">盤の向き</button><button id="look">盤と駒</button></div>
 <div class="row"><button class="go" id="from">この局面からコンピュータと指す</button></div>
 <div id="kifu">
-  <div id="review" hidden><div class="gcap"><span id="gtop"></span><span id="rstat"></span></div><div id="graph"></div><div class="gcap" id="gbot"></div></div>
+  <div id="review" hidden><div class="gcap"><span id="gtop"></span><span id="rstat"></span></div><div id="graph"></div><div class="gcap" id="gbot"></div><div id="rnote"></div></div>
   <div id="klist"></div>
   <div class="row"><button id="rev">形勢を調べる</button><button id="kcopy">棋譜をコピー</button></div>
 </div>
@@ -79,10 +79,11 @@ function render() {
       $(id).append(h);
     }
   }
+  ShogiUI.label($('board'), g, view, [sideName(view) + 'の', sideName(-view) + 'の']);
   $('info').textContent = cur ? `${HANDICAPS[cur.h].name}・${at}/${n}手` : '';
   const m = marks[at - 1];
   $('msg').textContent = !cur ? '下の一覧から選ぶか、棋譜を貼り付けてください'
-    : m ? `${m.name}かも。おすすめ：${ShogiUI.kifu([...cur.moves.slice(0, at - 1), m.best], cur.h).pop().text}`
+    : m ? `${at}手目：${ShogiUI.kifu(cur.moves.slice(0, at), cur.h).pop().text}（${m.name}かも）`
     : at === n ? outcome(cur.r) : at === 0 ? '開始の局面です' : `${at}手目：${ShogiUI.kifu(cur.moves.slice(0, at), cur.h).pop().text}`;
   if (cur) ShogiUI.kifuList($('klist'), cur.moves, cur.h, at, look, marks); else $('klist').textContent = '';
   $('k0').disabled = $('kp').disabled = at === 0;
@@ -98,6 +99,8 @@ function renderReview() {
   $('gtop').textContent = `▲ ${sideName(view)}が有利`; $('gbot').textContent = `▼ ${sideName(-view)}が有利`;
   $('rstat').textContent = worker ? `計算中 ${rates.length}/${cur.moves.length + 1}` : '×＝悪手　？＝疑問手';
   ShogiUI.graph($('graph'), rates, cur.moves.length, view, at, marks, look, sideName(view));
+  if (worker) $('rnote').textContent = '';
+  else ShogiUI.details($('rnote'), { moves: cur.moves, rates, marks, handicap: cur.h, me: view, at, who: sideName(view), onPick: look });
 }
 function renderGames() {
   const list = ShogiUI.loadGames();
