@@ -282,3 +282,9 @@ details.panel[open] summary{margin-bottom:8px}
 .why.nice{background:#eaf4e6;border-color:#a9cda9}.turns.nice button{background:#eaf4e6;border-color:#a9cda9}.turns.nice .now{border:2px solid #2f8a52}
 :root[data-text=large] :is(#why p,.rank span,#rknote){font-size:16px}
 @media (max-width:340px){:root[data-text=large] :is(.tabs button,#_){font-size:13px}}
+
+/* バッチ19: 次の一手のタブ6つ・対局のまとめ・今日の練習を全部終えた日・駒落ちの指し方への案内 */
+.tabs.six{gap:4px}.tabs.six button{flex:1 1 auto;padding:10px 0}
+.why.sum span{margin-top:3px;line-height:1.6}
+.cal .full{background:#a9d3af}
+.hbook{display:block;padding:8px 0;font-size:14px;color:#2f6a9a;text-align:center}.hbook[hidden]{display:none}

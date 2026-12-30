@@ -166,7 +166,7 @@ function renderReview() {
   $('rstat').textContent = worker ? `計算中 ${rates.length}/${cur.moves.length + 1}` : (learned ? `復習ノートへ${learned}問　` : '') + '×悪手　？疑問手';
   ShogiUI.graph($('graph'), rates, cur.moves.length, view, at, marks, look, sideName(view));
   if (worker) $('rnote').textContent = '';
-  else ShogiUI.details($('rnote'), { moves: cur.moves, rates, marks, handicap: cur.h, me: view, at, who: sideName(view), onPick: look, onLine });
+  else ShogiUI.details($('rnote'), { moves: cur.moves, rates, marks, handicap: cur.h, me: view, at, who: sideName(view), onPick: look, onLine, res: cur.r });
   $('deep').disabled = !!worker;
 }
 function renderGames() {

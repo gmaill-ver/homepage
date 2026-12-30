@@ -1,9 +1,9 @@
 // 「次の一手」の問題。自動対局に出てきた局面から、いい手がほとんど1つだけの所を選び、長く読み直して確かめたもの。next.html とテスト(node)で使う。
 (function (root) {
 'use strict';
-const KINDS = ['やさしい', 'ふつう', 'むずかしい'];
+const KINDS = ['やさしい', 'ふつう', 'むずかしい', '受け', '詰み'], SAVE = 3, MATE = 4; // SAVE: 詰まされるのを防ぐ / MATE: 決まった手数で詰ませる(手数は読みの長さ)
 // [番号, むずかしさ, 平手の始めからその局面までの手, おすすめの手と、そのあとの読み, ヒント, 説明]
-// 手は engine.js の数を36進数の3文字にしたもの。番号は「解けた」の保存に使うので、変えない。足す時は最後に足し、badge.js の NEXT と daily も見る
+// 手は engine.js の数を36進数の3文字にしたもの。番号は「解けた」の保存に使うので、変えない。足す時は最後に足し、badge.js の NEXT・NKIND と daily も見る
 const LIST = [
   ['n01', 0, '4oo2s356l3oc5kw3a06dm1hh6h7i6o5kw1dy4472xj6ry36f3ah2dr49t3dl3sf49u', '2w62vo1nb1oodg0', '相手の駒で、すぐに取れるものがあります',
     '７四の角を、歩で取れます。歩１枚で角が手に入る、大きな得です。相手が指した手に気を取られず、まず「取れる駒はないか」を見ましょう。'],
@@ -77,15 +77,64 @@ const LIST = [
     '７六の歩を金で取ると、３二の角に金を取られてしまいます。６六へよけるのが安全です。遠くにいる角の道に、気をつけましょう。'],
   ['n36', 2, '4oo2s36kq3a05ky16q56l1dy6ry1hh6h732u3sf2dj4l34695a60lr6kh0hy4dx3z37gi2oi4zf3oc6k84kl2w6i3yen11z51xu6d3dn779c0601s0', '13e09e0az0as0ra', '香車を守るより、玉の近くを攻めましょう',
     'と金を玉のほうへ寄せて、６一の金をねらいます。９九の香車を取られても、玉のそばを攻めるほうが速い場面です。'],
+  // ここから下はバッチ19で足した分。u=受け(ほかの手は、王手をかける手のほかは全部、9手以内に詰まされる) t=実戦の詰み(読みは詰みまで。とどめの1手のほかは、正解は1つだけ)
+  ['u01', 3, '56l2s34ac3oc6h71hh3e33dl3eu2j66xu4kl4l34ju5hu3ou6kq16q4hi1dy5e12sl6ry4lu4l34kc5hu2su5a64lu4l34kc5hu2su66n4lu4l34kc3l92oi5hu59q2p02o00yahzv5ds4hh11v6aa6a03pw6d2iwdcqyi055ds5drcnd5ar3f6it166o3dl3eu75i7cx2j62si6duejgjwg7gq5ef1ua4b87v8j06djm6a03pwisr66n3ir4am3dl2j62hb47o3a12j749ue8p4690sw4lu4l33x04pj5k769bk3c7gs69s0p45hz6obgjb1sj1xy3ki2qa6906933fb3aif8iisjeg52s33pv3rwejp4pg4vu5hu2oij736jej072sb7dh7gi36f1l31ac1zn4km1xu34o17816r2xg4v35s433ldul1712xg2vz2vw5lg7kb40j21i1ak15k2a51cl32v23142ne17ieg5s33x0', '6re5sl7r815e13p', '王手です。攻めている駒が少ないのは、どちらでしょう',
+    '４八へ逃げるのが正解です。５八だと５七に銀を打たれて詰み、６六だと７六へ馬が来て詰みです。相手の駒が少ないほうへ逃げましょう。'],
+  ['u02', 3, '4vu2s34oo3oc5kw16q6o61dw3zl1hq6kq1ab6ry1e55a63h64s92z94zf36f56l2kn4dx4df4eo72q3iqklj66n0ek4hi7v44ac3a05e12dsf8j4d433c32u2hm2hb25016s34328jeu726k4wj40i3zl4wo6ob3zlcut1i15oi56403m03u4wi33c3w0it03zl5si5s47rj6rx6vi6v84wj4vt3vi3f80pb33c32u2jc1l2emx56m2j7irs13o2rl3rf2os3l92xe2zq2hc2p062m6rp2anefv1s03p2jrm75k5z13vi6aa6dk6rg6re53o2w75sj5s3jeb6ks4ac63757656l5636z763662u62c4b67kl6gy56leg54ac1n6', '1l36377fv79d6hi', '逃げる前に、王手をしている駒をよく見ましょう',
+    '打たれた歩を、玉で取ります。３一や１一へ逃げると、２一に飛車を打たれて詰みです。取れる駒は、取るのがいちばんいいことがあります。'],
+  ['u03', 3, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w00ebe9s1l26va4696ob1dw5l526k7kd2dj6ry1ai56l2vo5a63dl66n3z34hi32u1xz3rx3sf4pj6dm42gcyb26l16r3oc26k26m1201dxcqy4kl5oj3vj4op4o74jl5p33bo1ame8x1lb6oci7j5kejw921j4pe4l40w0cno2qc4oe3104z36hi5oi6dd4364ph6kyib35oi5hc0w036e4yx7611s94434s24so4s94kb4ac76g7k3h542qaj3i3w04ny3e3j73f4y2hc0k71js3f93dle4lii15vo6396rp3aa5044z13fc42p4zf33d4453vj36x7k261u1g60pb57656l3boe9g4yp7k46ol6rw0ya0wi3s70sw36f5fr5w55u1iir', '5vo3x33w73vqefv', '逃げる前に、王手をしている駒をよく見ましょう',
+    '４七の成銀を、玉で取ります。下の段へ逃げると、４六の桂馬が成りこんできて詰みです。'],
+  ['u04', 3, '4oo3a056l36f6ry1e24vu16s6ks13g6gy0zv3zl1726kh1373sf1ad5s42dj4zf2oi6od1dy5l51s14hi03u3l93kr3m04ia2qa0zmefv1s0eg41sa4es4pf3p4102f580ls1jni0d5ds4ia4l2jzj7d742g4367rp6vajf26rp2s3en91zfd8v3oc3la0lq2w62vodus4pg7k21710go0w105x1vt0yf1znd8k5lj6kagmw3tej736kq3rx4wl33c0smi0d2xe2w64t02zj2wg02a15i13gdq92s44pg2os2zz0w0dnh2z91xz3krdjn5h236x6386z97rp7rake56ys6vp72t63662vkhx72e4es5a56za4dx72e4ia4kk5ky5kn5hu5da76b6aa6a069i6rw7o65s47dj6kz02a00a7yfexs6vs5v5jb9', '6nvj7u4vu6o226v', '龍を取れる駒は、２つあります。どちらで取りましょう',
+    '龍は、玉ではなく銀で取ります。玉で取ると、角が６八へ成りこんで詰みです。何で取るかで、勝ち負けが変わります。'],
+  ['u05', 3, '4oo2s36kq3a05ky16q56l1dy6ry1hh6h732u6kh0lr4hi0hy5e13dl4ac49u4au1hh2j62ds5631n6e8p1lb3f636g4vo6z633l26m36n36ff4y2hc1n61ll7rhkhy7v263c7rjhtp4l36z663662c6vr56l72o444530ill5z85ys7gs6396ry5307np7253x01ee6v85hvenb1z55zm56b7cwjw73ou7d57d7khy63762v62t2ic2sl2ru6d47rj3md7ny2sk61l1y05hu5hc4lu4l35hw79mjsn76140n5ky3puen0208emr1zg3p217821g7ko79uifgcyc0as5074ze4zf1ab34k665dun17112015ecqy0ye135', '26k1cm32u1e55z2', '龍を取ると、どうなるでしょう',
+    '５三へ逃げます。龍はただで取れそうに見えますが、取ると７三に銀を打たれて詰みです。大きな駒を捨ててきた時は、わながないか確かめましょう。'],
+  ['u06', 3, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u6vh1e73sf0em4l31dy6o22oi6gz4695a61s16o13dl6h62dj5hd3z34dx49u4vu4vc3w00ls6h73kr72o13e4w31ad3zl5si34i2vo2w62vf4zf2z92zr1l24362zh3wy23i2xe6ky2zr2z9eu726men11zg3s82xe3l2jay3wy23i66n7nn2zr2z94am7rh7r91ee3wy33240i2732ej2ds1xw104cnn00a34j1zqdy71ab6kh5w43121w42vy26r33cizceu726meg4ke300i0cy0rc0k57ra5072502311ci1dw0ao4sg6z253o', '66e0nqd1p0p20hw', '下の段へ逃げるのと、上へ逃げるのでは、どちらが安全でしょう',
+    '１七へ上がって逃げます。１九や２九だと、２八に金を打たれて詰み。３八も、馬が４八へ来て詰まされます。'],
+  ['u07', 3, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w03z34si46953036846r1ad3ai0i76vh0eb6ob3dl6rn1dy5zj3h67uu2oi43g1s15l52vo4vu4vc4vk40i52p3kr4hi4h04i01jm2qa3o2efvi795kw13e34k1zfdun17111x13o00a3rx1ci0as1w22vf3sf3rx6dm3vq2j72kndcpiav2s34pe4s8i7j5kw4pe6d4i7j5kw4vc37436ff1d2dr2eh1ad6d44470k72a546riep6ky6k95s46de1l30nmg3p2dq0sw5hc42y5rr3l549mdk45zo', '5z95yj72n7va47o', '王手をしている桂馬は、取れます',
+    '３七の桂馬を、金で取ります。金は取り返されますが、そのあと１八へ逃げられます。先に玉が逃げると、相手の持ち駒の銀と桂馬で詰まされます。'],
+  ['u08', 3, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w03z36vh1e72zr1ab3sf26leqm2305l52z94hi4695a60ed5ds4vc3w832u4vujrk4sy2qb6dm4gr4l279k5ea5oy6rm6oi7d73oc3la7d57cw2oi5k4i0d09j1vugsi4pi75k69i52i36n14j2s30ya0w06dm4rz2071zy6o45si6gz75r75s7h369ti4r1xu33r24y68v6a06oo5driwz03v5dr0012z80w0j7d40j0hw34k33433c3krdn7jaydud7o51cm1hqeu71ad1ak3ry0k71lb2ae1ow1hz1l21lb1ld0np', '2ds1jq36g0pb6vh', '銀を取ると、どうなるでしょう',
+    '３三へ上がります。銀を取ると３二に、１二へ逃げると２二に、金を打たれて詰みです。上のほうが広いので、つかまりにくくなります。'],
+  ['u09', 3, '4oo3a03sf2s36h23oc6rw16q4ox1dw4s91hq6kq3yo4vu36w5s21l25l51ab6ob2z94ze2e87cw36f3w03vi3zm32u33c26keu726l3w82ae4zu3dk3zm1ai4sy4de5a61f02w634i4yw42o5rm3th4hb2vo4pe2zq2510wd2vp2dq4dx6he6v80lr6rn3dl4zf4yx4ze3vi3vh4rc1xx16xcoi3v05ozje86ryiav03k2qb6ky6k9fbn2oi7kd0ci21g16r5031zgeya5046yt2ac5vo3mb38236f07528l4zf4h04462e84t32ag4hik013ah39z26a1g536e2ht33428i23j34k3zk6hk6l04yn4ywj0h3zm5le2c22a647o3a1e941l22j90ls26t', '1dx1n90hyfx526m', '駒を打って受けるより、動かしたい駒があります',
+    '４一の金を上がって受けます。持ち駒を打って受けると、２二に銀を打たれて詰みです。金が動くと４一が空くので、玉の逃げ道ができます。'],
+  ['u10', 3, '4oo3a04s92s36km16q6rw1dw6v81hq6yt3oc3w0iz46de5p36ongqh3sf3zd6rx3vs5oj4693ax2ru5nl3s76kq1ab6gw3vq6dd3zb5l50ek79c4rs6v81dw4zf3zk4362dj3p46du7d532u15ejwg79m6du7d542w43d42g4l352icujilv5zjill5z95hw4p6jsn03m04c15j0752fm2dq20f171eq31zgen953m53040n72e1z632t0gj04f1w41354k35p04pk3zt14f25316zey02a747o', '1hzf562hbd5h1ho', '相手の持ち駒は金です。打たれると困る所は、どこでしょう',
+    '３二へ引きます。４二だと、４三に金を打たれてすぐ詰みです。ほかへ逃げても、金と角に追われて詰まされます。'],
+  ['u11', 3, '4oo3a056l36f6ry1dy4zf2a65vo2s34vv1hh6ks3oc6od16q43642oe9s1lb4352ds1nb1oodg03824vd1hz1oo4691n72c70sx3a0dcg0pb4s91hj5o12xf6dm4kl5kyi3y5hc6du6d41ac6gw3h64b849t1xu1vu2tu2s33pu3oc4ac3tg4hjiau5oj42t11y4nx4op4nr03u6du6s37rp43o6z26l0jwg4oy6e05kxcsg0ns6bl5o83tg4vt0k63br2c6ext', '2a7gsm5p35v5gqh', '馬を取れる駒は、２つあります。どちらで取りましょう',
+    '４三の馬は、銀で取ります。玉で取ると、飛車が４一へ成りこんで、そこから詰まされます。玉を前に引っぱり出されないようにしましょう。'],
+  ['u12', 3, '4oo2s356l3oc5kw3a06dm1hh6h7i6o5kw1dy4472xj6ry4693sf3vheqx33b2z916y4ym2dj2w6136en11zf2xe2z86k83vj46q2w75a60hw66n4pe5lei7j5kx1ab3ai1z54am49k4ac3v86go4pe4s92fm5nli7j5l5i7b5kp3ry5oh2oi21e2sm3x00lh4hi3rw4zf36f4dx3a053032u4vu0zw3e33dl3eu30y2j81l2dg90swdqs13e4pe2dq3sf3dk2w63vi3w02vf4pf3te37c2ea5k04o64op3tf3sf3rx4ph2066oc2ac0d31924433821ab1ak3ho7vcf8j', '0p41p60ljf9s42o', 'まだ王手ではありませんが、次に、と金が１二へ来ると詰みです',
+    '２一へ先に逃げておきます。「玉の早逃げ」です。１二にと金が来ても、もう詰みません。王手をされてからでは、間に合わないことがあります。'],
+  ['t01', 4, '4oo3a056l36f6ry1dy4zf2a65vo2s34vv1hh6ks16q6od4696rq3oc43642oe9s1lb43o2ds5lj6zbf202djey11g22dzkli2c20k30m01ab2fo0ase1j1e5d5k0i60hy0ek1xv1vu1cl1370ed7v409i0zv', '16s15f13g', '龍を動かして、横から王手をしましょう',
+    '龍が６二へ入って王手です。間に駒を打たれても、龍で取って詰み。７一の金が、玉の逃げる８一をおさえています。'],
+  ['t02', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt3oc3w01e7e9s1l26ob0em6va2ds6rn3h66h66dz4t3k006o22oi6z22vo5l532u6a06dm5oh5hc5304kl5zj3dl43g36g4vu1z55za3z34zf7g73sfi3y2w65knen15o81046nt6od6hk00aiwx5vn5dregg49u3zl3z44wj4vc1ci1ad4vv5w56yt5as5a6jej6rg0hw3rm7va7uu62e6z65vv5vo28j62u6oi34i2xe27d26k27a26leu75zo6z30eb2j80nn2ae3tj', 'd950lh1jq', '桂馬を捨てて、玉を呼びよせましょう',
+    '桂馬が３一へ成って、玉を呼びます。取ったら、３二に金を打って詰み。４三のと金が、打った金を支えています。'],
+  ['t03', 4, '56l2s34ac3oc6h71hh3e33dl3eu2j66xu4kl4l34ju5hu10u4hi32u6ks1e25ds1am7kd16q4vu3h66o62kw7gi2tu3sm3oc2sm26k4b60zx5r01dy6ksie25s363b7jugql5e13ah53r0hw3zl0w033c17a4s936p4wc2kn6ry4683zl36y3vs4kl6dm0eb4l34ju11u10u3p22z93s74rkeg51s11xu1vu3l26r47d738471v5vo24y07g3z81ci42w4aj3l94v45oi3e379m3bp5ux4k35hd49u5rv2su4vu4dn2p04lu4l36aa6a05eaefviwm6a11s95ea49m3pu2os5a63e457666r4acjpa3e33x34oe4vb4vt7uvf4y2ht72o6hk75r5hu7djj076dm', 'hzv5ds6ad', '９八に銀を打つと詰む形を、作りましょう',
+    '飛車で９七の歩を取って王手。角で取ると、９八に銀を打って詰みです。角が動いたので、７八の飛車が横から銀を支えます。'],
+  ['t04', 4, '4vu2s34oo3oc5kw16q6o61dw3zl1hq6kq1ab3lk2oi5k40ek5a61dx33c32u3430i76n32ru66n3do6yr2w24am4nx6ob3dl15e5si5s24wi6ka49ucuj3x003m5rl5s35k75ky3sf00140n6ry5k65l5i7c6oc4pg7h46hh28k26l6a0', '7gh7gjj73', '飛車を取りながら、玉を呼びよせましょう',
+    '銀で飛車を取って王手。玉で取ると、桂馬が６八へ成って詰みです。７七の馬が、桂馬を支えています。'],
+  ['t05', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u6ob1ab4hi26k6va1e76rn3h63sf4df5kw3oc3w02dj6z236f7r913e4zf49k56lisr66n1oo1xw0w0cnn0zv4am3dl0w00wa2j70swdcp4pg7gi1l20sn49u1oo2hc1ld3h53fb2fof8i4kl7jsi3y3h6izz1jp0ed', '0lr2a61ib', '銀が動くと、馬の通り道が開きます',
+    '銀を３一へ、成らずに進めます。玉が４三へ上がったら、３二へ馬が入って詰み。銀が成ると、ななめうしろに動けなくなり、王手になりません。'],
+  ['t06', 4, '4oo3a04s92s36kq3oc5kw16q5oi1ab6h732u6kh1dy6ry2dj3w02vo4s84kl4l34ju6du3ou6nt5hu6gy3vp5kgj076d43on5hu1z55l52sl4zf4lu4l34kc5oj5hu7cw3h66duj076dd5hu6gw3z36duj076dm5hu7cw2kw5vo3rx4hi4o65e2i7j4l26go6h26dy6rl2xg3se75s06009ecn530z4op3v82sm0as3ov5k73wy3vi6ky4kdefwj3i1w20eb72cj6v6rwj0734jk3c2o026k27326m3a31dw3hd5ea18y1712xe13g1sjiwm1xu1lm2hv1hh3a102b2s22za21h57656l1zfen1639dn7jp972o6zc7r8jpi6za7yf00airs66e6z66vikhy62m72o6z74es529ip86rp6yv6vp6v16uz6om5vo47m3bo0i67ut', '6rn6rx6ol6o46o6', '守りの金を、５八へ引っぱり出しましょう',
+    '金を４八へ寄せて捨て、次に５八へ銀も打って捨てます。相手の金が５八へ動いたら、龍で取って詰み。２八の龍が、横に大きく働きます。'],
+  ['t07', 4, '4vu2s34oo3oc5kw16q6o61dw3zl1hq6kq1ab6ry0ek4zf1e75a61hh66n0i64dx3h633c32u4hi3z34034df5e159o28iit11au1ac3p262m1qq3a03vs5jk5ky2z93s72vo2w63876kr2313rx1ai7gs3x0dg15k75ky5k00860gi1g31dy6l2jsocqq6vp7kd28j6oi5z15z86dk7dgj9y6oc6he6gy', 'j9p6ob5w66kj6om', '飛車を切って、金を手に入れましょう',
+    '飛車で５八の金を取ります。取り返されたら、４七と５八に、金を続けて打って詰み。飛車を捨てても、金が２枚あれば詰ませられます。'],
+  ['t08', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt3oc3w0iz46dm1e76va0em6ob46940n3875k81dy37c36f2zr2z930i6hj4wn4w14vu6hj5p324y36mibl5oj6hj5rtjwh40n3x04ze5rb6rxk3e3a82djf1d32u1eg1dxdgo6l45lhgjm1oo3h62hd3z34434vce211dw3bo1am1i12z93v33vi1qw231g4113pe1t2fr24y23030y2vp0i66dl6d4izc6ae4sg44707f4vm2mq2lf1m81lm1l6387174eqm23heqx6z66z272q0gl0eb0ed28jeu80zm1790wa', '11y0zt2tv0wa120', '金を捨てて、玉を８二へ呼びましょう',
+    '８二に金を捨て、８四に香車を打って王手。玉が９二へ戻ったら、８二に飛車を打って詰みです。香車が、下から飛車を支えています。'],
+  ['t09', 4, '56l2s34ac3oc6h71hh3e33dl3eu2j66xu4kl4l34ju5hu2su7gs3do4oojky6z257c6vh4ok62t16q1y007715e11ugb7j3j6h71365301e74vu0i66kq1oo7cx2oi2sl3h65zj1vu3rw2kn4ak1dy4zf49m49y4pg5kwj736kq2kw5z14ph3zs3x26co4vb7k25gv5kwj3r2i35kx1ci1ac5l56dz1p50m24pk5o11jn5kpd8v4oo0hy5p06rwhfk5sl6hk6ok5rk5s46l15ve0i51jq0ed1e70as0pd0gj1cl0770el0ek0ef0zm3x13sf4vbk6x2a6if66uzjb562t4vu2dz5v55a65yz5za6vp56l63a4ac5z13hn5301dw4034442mq2hvkhx0d109h13713672v0k20i61jm', '09j0wa1ub1s111y', '最後は８二に金を打ちます。玉の逃げ道の９三を、どうふさぎましょう',
+    '７一に角を打ち、９二へ逃げたら９三に香車を捨てます。桂馬で取らせると、逃げ道がふさがって、８二の金で詰みです。角が、その金を支えています。'],
+  ['t10', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w03z36vh1e76o226k3sf32u5l54697kb2dj6ry0eb7ra1hq7ny3oc4vu4vc4w340i59t1dw4dx52i5303h646k4kl4l34ju4hii3y3ai6d3f1d2ds6dm5p36oij3t1207a003uj0piyp6dd4b836g4t042n4zf3ah43642p5023ah43642p5024yx3bs1lb33k5kwe1r1dx4462fm36p36f4yx75k5v64435055p07gs4yx4zf7a06hjh8p46q5lg6krjzt5ohk3c7gi7gq36y2c2f1n2dq2e82ds3bn1eg34k26md9d32uf5l52m2fm3vje543s76ft7km7k47kb7rh', '6s66ry7o85s44s3', '金を捨てて、玉を４八へ呼びましょう',
+    '４八に金を捨てて玉を呼び、４九に飛車を打ちます。玉が５七へ上がったら、龍が６六へ動いて詰み。９九の馬が、遠くから龍を支えています。'],
+  ['t11', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w026ke9s1l26va0eb6ob4696rn3z36z21oo7r91ee09j16y16q16s1203br6de4t35l55kgdu2iap69s79513g7d56hijso75r6h603v79y79k79d0015lk1s0hbs2s23vz3bo2zre8x1lb2zg2z90d40lhflv3pv4ph060253001gb9hz43z23bp18y43t2zs6du3s54ia5d2i0d2qgjwgcy45h23a63ah3a36l4469czm5gv2dq3bn36g4a22fm6gn6ky3or13705x1e378l3a0ekp172dq93v0503k3m5hz4pj4on4o77gh11u1034431zf2ds1oq4yx', '3fb3dk4b749u2hd46j53q', '角と香車を捨てて、玉を上へ引っぱり出しましょう',
+    '２四の角、２五の香車を続けて捨てます。龍が２三へ入って王手をしたら、最後は３六に金を打って詰み。３七の歩が、金を支えています。'],
+  ['t12', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w0iz46de5p36ongqh6rx3zd69s26k5oj3vs56l4696gv4rr5kx0eb3ax2eo42p36f5nt4d46v856462t4dw3ax3e44v549u6ob1dw3w12z94vb3dl6dm1l26va3z36gh2vo6rn1z57np3o45o81bf6v839p5a65nl5oh6l46hj4vc4vu6oi56l3vi7gyj426gp4t36agieo6rp4sa46s4og4dx6vm6vi0lr57649u5le3sf4ac6z666n3h63e34df6o459o4oo4o62huit11ll1l25oh4rz09h13e1qq07f2j61ow66o2mq6kr5si7k36ol6ocjay6od6s67gj6v84l35rk53p2c43ai5z915e1364ab5ve6nt6nv6ob5w75ojgxn2ap4rr6gp7h15hd2az4hj', '3md3l92oi2sk1xu1wc21i', '銀を捨てて玉を呼び、歩で追いかけましょう',
+    '９五に銀を捨て、９四の歩、８三の歩で追いかけます。最後は７三に金を打って詰み。７二の飛車が、金を支えています。安い歩が、よく働きました。'],
 ];
 const read = s => (s.match(/.{3}/g) || []).map(x => parseInt(x, 36));
 const PROBLEMS = LIST.map(([id, kind, moves, pv, hint, why]) => ({ id, kind, moves, pv: read(pv), best: read(pv)[0], hint, why }));
 const movesOf = p => read(p.moves);
-// 今日の1問: 同じ日なら家族みんな同じ問題。とびとびの順で、36日で全部をひとまわり
+// 今日の1問: 同じ日なら家族みんな同じ問題。2026年のうちは前の版と同じ36問から、2027年からは足した分も入れて、とびとびの順で60日で全部をひとまわり
 function daily(day) { // day は 2026-12-30 の形
   const [y, m, d] = day.split('-').map(Number);
-  return Math.floor(Date.UTC(y, m - 1, d) / 864e5) * 13 % PROBLEMS.length;
+  return Math.floor(Date.UTC(y, m - 1, d) / 864e5) * 13 % (day < '2027-01-01' ? 36 : PROBLEMS.length); // 13は、36とも60とも割り切り合わない数
 }
-const api = { KINDS, PROBLEMS, movesOf, daily };
+const api = { KINDS, SAVE, MATE, PROBLEMS, movesOf, daily };
 if (typeof module !== 'undefined') module.exports = api; else root.Next = api;
 })(this);

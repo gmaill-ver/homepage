@@ -9,14 +9,14 @@
 </head>
 <body>
 <nav><a href="./">← 将棋</a><h1>次の一手</h1><span id="info"></span></nav>
-<div class="row tabs" id="kinds"></div>
+<div class="row tabs six" id="kinds"></div>
 <div class="stand" id="st-top"></div>
 <div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
 <div class="stand" id="st-bot"></div>
 <div id="msg" role="status"></div>
 <div class="row ops"><button class="go" id="next">次の問題</button><button id="retry">やり直す</button><button id="hint">ヒント</button><button id="answer">答え</button></div>
 <div class="panel" id="why" role="status" hidden><b id="wtitle"></b><p id="wtext"></p><div class="row"><button id="pv">そのあとの読みを盤で見る</button></div></div>
-<div class="panel"><b id="ltitle"></b><div id="nums"></div><p class="note">コンピュータ同士の対局に出てきた局面から、いい手がほとんど1つだけの所を集めました。あなたは手前の側です。黄色いマスは、相手が指したばかりの手です。おすすめとちがう手も、読んで形勢がほとんど変わらなければ正解にします。詰む手とはかぎりません。</p></div>
+<div class="panel"><b id="ltitle"></b><div id="nums"></div><p class="note" id="about"></p><p class="note">あなたは手前の側です。黄色いマスは、相手が指したばかりの手です。</p></div>
 <div class="row"><button id="look">設定（音・盤・文字の大きさ）</button></div>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 
@@ -28,7 +28,7 @@
 <script src="next.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const { PROBLEMS, KINDS, movesOf, daily } = Next, { make } = ShogiUI, { today } = Tsume;
+const { PROBLEMS, KINDS, SAVE, MATE, movesOf, daily } = Next, { make } = ShogiUI, { today } = Tsume;
 // x: 見ている問題 / past: その局面までの手 / state: play=考え中 wait=調べ中 ok=正解 ng=ちがう show=答え / clean: まちがい・ヒント・答えなし
 let x = null, past = [], g, sel, pend, last, tip, state, note, clean, tries = 0, job = 0, worker = null, face = null;
 const log = () => ShogiBadge.load(), base = () => { const h = new Shogi.Game(); past.forEach(m => h.play(m)); return h; };
@@ -38,7 +38,7 @@ function stop() { if (worker) worker.terminate(); worker = null; }
 let shown = false, hinted = 0; // 答えを見たあとか(見たあとに指した正解は、解けた数に入れない) / ヒントを見た回数
 function open(p, keep = false) {
   job++; stop(); if (!keep) { clean = true; shown = false; tries = hinted = 0; }
-  x = p; past = movesOf(p); g = base(); last = past[past.length - 1]; sel = pend = tip = null; state = 'play'; note = 'あなたの番です。いちばんいい手は？';
+  x = p; past = movesOf(p); g = base(); last = past[past.length - 1]; sel = pend = tip = null; state = 'play'; note = p.kind === MATE ? `${p.pv.length}手で詰みます。はじめの1手は？` : p.kind === SAVE ? (g.inCheck() ? '王手です。詰まされない受けは？' : '詰まされそうです。どう受けますか？') : 'あなたの番です。いちばんいい手は？';
   $('promo').hidden = true; $('flash').classList.remove('go'); render();
 }
 const targets = () => sel === null || state !== 'play' ? [] : g.legal().filter(m => (m & 127) === sel);
@@ -49,6 +49,8 @@ function render() {
   $('msg').className = state === 'ok' ? 'fin' : state === 'ng' ? 'warn' : ''; $('msg').textContent = pend !== null ? '同じマスをもう一度押すと指します' : note;
   $('hint').disabled = $('answer').disabled = state !== 'play' && state !== 'ng'; $('retry').disabled = state === 'play' || state === 'wait';
   $('why').hidden = state !== 'ok' && state !== 'show';
+  $('about').textContent = x.kind === MATE ? 'コンピュータ同士の対局に出てきた、本物の詰みです。王手を続けて、決まった手数で詰ませます。正解の手は1つだけです。答えると、詰みまでの手順を盤で見られます。' : x.kind === SAVE ? '正しく受けないと、すぐに詰まされる局面です。逃げる・取る・間に駒を入れる、のどれがよいか考えましょう。' : 'コンピュータ同士の対局に出てきた局面から、いい手がほとんど1つだけの所を集めました。おすすめとちがう手も、読んで形勢がほとんど変わらなければ正解にします。詰む手とはかぎりません。';
+  $('pv').textContent = x.kind === MATE ? '詰みまでを盤で見る' : 'そのあとの読みを盤で見る';
   $('wtitle').textContent = 'おすすめは ' + nameOf(x.best); $('wtext').textContent = x.why;
   $('kinds').replaceChildren(...KINDS.map((name, k) => { const b = make('button', '', name); b.setAttribute('aria-pressed', x.kind === k && x !== day); b.onclick = () => { const a = PROBLEMS.filter(p => p.kind === k); open(a.find(p => !done(p) && p !== day) || a.find(p => !done(p)) || a[0]); }; return b; }),
     (() => { const b = make('button', '', '今日' + (dayOk ? ' ○' : '')); b.setAttribute('aria-label', '今日の1問' + (dayOk ? '（解けた）' : '')); b.setAttribute('aria-pressed', x === day); b.onclick = () => open(day); return b; })());
@@ -69,6 +71,7 @@ function finish(right, text) {
 function play(m) {
   const name = nameOf(m); sel = pend = tip = null; g.play(m); last = m; ShogiUI.play('move');
   if (m === x.best) { finish(true, clean ? '正解です' : '正解です。おすすめの手です'); return; }
+  if (x.kind === MATE) { finish(false, g.inCheck() ? `${name}は王手ですが、${x.pv.length}手では詰みません` : `${name}は、王手になっていません`); return; } // 正解は1つだけなので、読まなくても分かる
   const end = g.result(); if (end) { finish(end.winner === -g.side, end.winner === -g.side ? '詰みました' : '勝ちにはなりません'); return; }
   state = 'wait'; note = '調べています…'; render();
   const id = ++job, got = [], w = worker = new Worker('engine.js'), params = { ms: 700, plus: true, pv: true };

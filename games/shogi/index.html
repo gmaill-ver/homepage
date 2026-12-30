@@ -31,6 +31,7 @@
   <label><span>手番</span><select id="me"><option value="1">先手</option><option value="-1">後手</option></select></label>
   <label><span>駒落ち</span><select id="handicap"></select></label>
   <label id="who-row"><span>落とす側</span><select id="who"><option value="cpu">コンピュータの駒を落とす</option><option value="me">自分の駒を落とす</option></select></label>
+  <a id="hbook" class="hbook" hidden></a>
   <label><span>持ち時間</span><select id="limit"></select></label>
   <button class="go" id="start">対局開始</button><button id="close">閉じる</button>
 </div></div>
@@ -93,7 +94,7 @@ function renderReview() {
   const mine = marks.filter(m => m && m.side === me), bad = mine.filter(m => m.mark === '×').length;
   $('rstat').textContent = reviewer ? `計算中 ${rates.length}/${moves.length + 1}` : `悪手× ${bad}・疑問手？ ${mine.length - bad}`;
   if (reviewer) $('rnote').textContent = '調べています…';
-  else ShogiUI.details($('rnote'), { moves, rates, marks, handicap: cfg.handicap, me, at, onPick: look, redo, onLine });
+  else ShogiUI.details($('rnote'), { moves, rates, marks, handicap: cfg.handicap, me, at, onPick: look, redo, onLine, res: over });
   $('deep').disabled = !!reviewer;
   const mineNotes = reviewer ? 0 : ShogiUI.loadNotes().filter(x => x.id.startsWith(gid + '-')).length; // この対局から入った問題
   $('tonote').hidden = !mineNotes; $('tonote').textContent = `直したい手${mineNotes}つを復習ノートで解く`;
@@ -110,9 +111,13 @@ function redo(n) {
   save(); openKifu(false); restore(); scrollTo({ top: 0 });
 }
 
+// 思考を読みこめなかった時に「考えています」のまま止まらないように。失敗は1回しか知らされないので、broken に覚えておく
+let broken = false;
+function giveUp() { settle(); render(); $('msg').innerHTML = '計算できませんでした。<a href="">ここを押して開き直す</a>'; }
 function newWorker() {
   if (worker) worker.terminate();
-  worker = new Worker('engine.js');
+  const w = worker = new Worker('engine.js'); broken = false;
+  worker.onerror = () => { if (w !== worker) return; broken = true; if (thinking || hinting) giveUp(); };
   worker.onmessage = e => {
     if (e.data.id !== job) return;
     if (hinting) { hinting = false; hint = e.data.move || null; render(); return; }
@@ -166,7 +171,7 @@ function finish() {
 function cpu() {
   if (over || game.side === mySide()) return;
   thinking = true; const id = ++job; asked = Date.now(); render();
-  setTimeout(() => { if (id === job) worker.postMessage({ id, moves, level: cfg.level, handicap: cfg.handicap }); }, 50);
+  setTimeout(() => { if (id !== job) return; if (broken) giveUp(); else worker.postMessage({ id, moves, level: cfg.level, handicap: cfg.handicap }); }, 50);
 }
 
 function piece(p) {
@@ -334,6 +339,7 @@ $('ry').onclick = () => {
 // ヒント: 相手と同じ思考を短い時間だけ使う
 $('hint').onclick = () => {
   if (viewAt !== null || thinking || hinting || over || game.side !== mySide()) return;
+  if (broken) { giveUp(); return; }
   settle(); hinting = true; render();
   worker.postMessage({ id: job, moves, handicap: cfg.handicap, params: { ms: 700, plus: true } });
 };
@@ -356,9 +362,9 @@ ShogiUI.menuButton($('menu'), () => { const due = dueNow(); return [
     { label: 'はじめての練習', text: '駒の動きから1局の流れまで', href: 'learn.html' },
     { label: '駒の動き', text: '動かし方の図', run: ShogiUI.guide },
     { label: fest && fest.open ? '詰将棋（お正月）' : '詰将棋', text: '1手詰めから11手詰めまで', href: 'tsume.html' },
-    { label: '次の一手', text: '対局の途中の、いちばんいい手をさがす', href: 'next.html' },
+    { label: '次の一手', text: '対局の途中の、いい手・受け・詰みをさがす', href: 'next.html' },
     { label: '3分チャレンジ', text: '3分で何問解けるか', href: 'rush.html' },
-    { label: '戦法と手筋', text: '囲い・攻め方・いい手の形', href: 'joseki.html' },
+    { label: '戦法と手筋', text: '囲い・攻め方・駒落ち・いい手の形', href: 'joseki.html' },
     { label: '復習ノート' + (due ? `（今日${due}問）` : ''), text: '自分の悪手をもう一度考える', href: 'note.html' }] },
   { name: '記録', items: [
     { label: 'この対局の棋譜', text: '前の局面を見る・コピーする', run: showKifu },
@@ -392,8 +398,9 @@ $('down').onclick = () => { $('level').value = +$('level').value - 1; showLevel(
 $('up').onclick = () => { $('level').value = +$('level').value + 1; showLevel(); };
 ShogiUI.HORDER.forEach(i => $('handicap').add(new Option(i ? HANDICAPS[i].name + '（ハンデ）' : '平手（駒落ちなし）', i)));
 ShogiUI.LIMITS.forEach((l, i) => $('limit').add(new Option(l.name, i)));
-const sync = () => { const h = +$('handicap').value > 0; $('who-row').style.display = h ? '' : 'none'; $('me').disabled = h; };
-$('handicap').onchange = sync;
+const sync = () => { const h = +$('handicap').value > 0; $('who-row').style.display = h ? '' : 'none'; $('me').disabled = h;
+  const l = Joseki.LESSONS.find(x => x.h && x.h === +$('handicap').value); $('hbook').hidden = !l || $('who').value !== 'cpu'; if (l) { $('hbook').textContent = `指し方を見る（${l.name}）`; $('hbook').href = 'joseki.html?id=' + l.id; } };
+$('handicap').onchange = $('who').onchange = sync;
 function openSetup() {
   for (const k of ['level', 'me', 'handicap', 'who', 'limit']) $(k).value = cfg[k];
   const a = ShogiUI.advise(ShogiUI.loadRecord()); // 最近の成績から

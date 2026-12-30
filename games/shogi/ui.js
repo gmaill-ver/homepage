@@ -256,6 +256,26 @@ function goods(moves, rates, marks, me, handicap = 0) {
   return out.sort((a, b) => b.size - a.size).slice(0, 3).sort((a, b) => a.n - b.n);
 }
 
+// この対局のまとめ: 序盤の形勢・いちばん大きな分かれ目・逆転・次に気をつけること を、短い文で。res は勝ち負け(無ければ null)
+function story(moves, rates, marks, me, handicap = 0, res = null, who = 'あなた') {
+  if (moves.length < 20 || rates.length <= moves.length) return []; // 短い対局は、まとめるほどのことがない
+  const pct = i => Math.round(chance(rates[i].v * me) * 100), out = [], n = moves.length, won = res ? res.winner * me : 0;
+  if (n >= 40) { const c = pct(30); out.push(`30手目の形勢は、${c >= 62 ? who + 'が有利' : c <= 38 ? '相手が有利' : 'ほぼ互角'}でした`); }
+  // 分かれ目: 負けた側(引き分けや途中なら両方)の、いちばん大きく落とした手
+  const key = marks.map((m, i) => m ? { ...m, n: i + 1 } : null).filter(m => m && (!won || (m.side === me) === (won < 0))).sort((a, b) => b.drop - a.drop)[0];
+  if (key) out.push(`大きな分かれ目は、${key.n}手目の${kifu(moves.slice(0, key.n), handicap).pop().text}（${key.side === me ? who : '相手'}の${key.name}）。${who}の勝ちやすさが、約${pct(key.n - 1)}%から${pct(key.n)}%に変わりました`);
+  else if (won && !marks.some(Boolean) && pct(n) * won >= (won > 0 ? 62 : -38)) out.push('大きな悪手はなく、少しずつ差がつきました'); // 互角のままの時間切れや投了では言わない
+  const mid = rates.slice(30, n).map((r, i) => i + 30);
+  if (won && mid.length) {
+    const k = mid.reduce((a, i) => (won < 0 ? pct(i) > pct(a) : pct(i) < pct(a)) ? i : a, mid[0]), c = pct(k);
+    if (won < 0 && c >= 75) out.push(`${k}手目のあとは約${c}%で、勝てそうな所もありました`);
+    if (won > 0 && c <= 25) out.push(`${k}手目のあとは約${c}%。苦しい所から逆転しました`);
+  }
+  const k = Object.entries(countHabits(marks, me)).filter(x => x[0] !== 'other').sort((a, b) => b[1] - a[1])[0], h = k && HABITS.find(x => x[0] === k[0]);
+  if (h) out.push(`次に気をつけること：${h[1]}（この対局で${k[1]}回）。${h[3].replace(/。$/, '')}`);
+  return out;
+}
+
 // rates[i] = i手目のあとの { v: 先手から見た形勢, best: おすすめの手 }。勝ちやすさが大きく下がった手に印を付ける
 function judge(moves, rates, handicap = 0) {
   let side = handicap ? -1 : 1;
@@ -302,7 +322,7 @@ const HABITS = [
   ['mate', '詰みの見のがし', /からの詰みがありました/, '詰将棋で、詰みの形にたくさんふれるのがおすすめです。', 'tsume.html', '詰将棋へ'],
   ['mated', '自分の玉の詰み', /詰まされそう|詰んでしまい/, '「戦法と手筋」の終盤の受けを見ておくと、あぶない形に気づけます。', 'joseki.html', '戦法と手筋へ'],
   ['fork', '両取り', /取りになります|同時にねらわれ/, '「戦法と手筋」の中盤の手筋で、両取りの形を覚えるのがおすすめです。', 'joseki.html', '戦法と手筋へ'],
-  ['hang', '駒を損する手', /取られてしまいます|先に動かすところ/, '指す前に「その駒は取られないか」を見ましょう。対局の「盤と補助」で、危ない駒に印を付けられます。', './', '対局へ'],
+  ['hang', '駒を損する手', /取られてしまいます|先に動かすところ/, '指す前に「その駒は取られないか」を見ましょう。メニューの「設定」で、危ない駒に印を付けられます。', './', '対局へ'],
   ['promo', '飛車や角の成りこみ', /成りこまれます/, '相手の飛車と角の通り道を、ときどき見ましょう。', 'joseki.html', '戦法と手筋へ'],
   ['miss', '駒を取る手の見のがし', /取る手がありました|作る手がありました/, '相手が指したら、まず「取れる駒はないか」を見ましょう。', './', '対局へ'],
   ['other', '形勢をそこねた手', /./, 'おすすめの手を、盤で1手ずつ見てみましょう。', 'kifu.html', '棋譜の再生へ']
@@ -410,7 +430,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { grade, DAN, goods, GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { story, grade, DAN, goods, GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -701,8 +721,9 @@ function graph(el, rates, total, me, at, marks, onPick, who = 'あなた') {
   el.replaceChildren(svg);
 }
 // グラフの下のくわしい説明。押すと onPick(手数) へ。redo を渡すと「この手の前から指し直す」を出す
-function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた', onPick, redo, onLine }) {
-  const out = [], m = marks[at - 1], fine = goods(moves, rates, marks, me, handicap), hit = fine.find(x => x.n === at), d = digest(moves, rates, marks, handicap, me), pct = v => Math.round(chance(v * me) * 100);
+function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた', onPick, redo, onLine, res = null }) {
+  const out = [], sum = at === moves.length ? story(moves, rates, marks, me, handicap, res, who) : [], m = marks[at - 1], fine = goods(moves, rates, marks, me, handicap), hit = fine.find(x => x.n === at), d = digest(moves, rates, marks, handicap, me), pct = v => Math.round(chance(v * me) * 100);
+  if (sum.length) { const box = make('div', 'why sum'); box.append(make('b', '', 'この対局のまとめ'), ...sum.map(t => make('span', '', t + '。'))); out.push(box); }
   if (rates[at]) out.push(make('p', 'pct', `${at ? at + '手目のあと' : '開始の局面'}：${who}の勝ちやすさ 約${pct(rates[at].v)}%` + (at && rates[at - 1] ? `（前の局面は ${pct(rates[at - 1].v)}%）` : '')));
   if (m) {
     const g = new Game(handicap); moves.slice(0, at - 1).forEach(x => g.play(x));
@@ -839,5 +860,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { grade, DAN, goods, HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { story, grade, DAN, goods, HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

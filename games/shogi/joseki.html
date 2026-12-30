@@ -30,26 +30,26 @@
 <script>
 const $ = id => document.getElementById(id);
 const { Game } = Shogi, { LESSONS, movesOf, noteAt } = Joseki;
-const KEY = 'shogi-book', KINDS = [['囲い', '囲い（玉を守る形）'], ['戦法', '戦法（攻め方）'], ['中盤', '中盤の手筋（駒を得する）'], ['手筋', '終盤の手筋（詰み・必至・受け）'], ['囲いくずし', '囲いくずし（囲いの玉を詰ます）']];
+const KEY = 'shogi-book', KINDS = [['囲い', '囲い（玉を守る形）'], ['戦法', '戦法（攻め方）'], ['駒落ち', '駒落ちの指し方（相手の駒が少ない時）'], ['中盤', '中盤の手筋（駒を得する）'], ['手筋', '終盤の手筋（詰み・必至・受け）'], ['囲いくずし', '囲いくずし（囲いの玉を詰ます）']];
 let cur = 0, moves = [], at = 0, timer = 0, job = 0;      // cur: 見ている手順 / at: 何手目か
 let drill = false, sel = null, pend = null, say = '', miss = 0, clean = true; // 自分で指す練習 / 同じ手でまちがえた回数 / 最初から自分で指しているか
 const open = i => { stop(); cur = i; moves = movesOf(LESSONS[i]); at = 0; drill = false; reset(); try { localStorage.setItem(KEY, LESSONS[i].id); } catch (e) {} render(); };
 const reset = () => { job++; sel = pend = null; say = ''; miss = 0; };
 function stop() { clearInterval(timer); timer = 0; $('auto').textContent = '自動で進める'; }
-// 中盤・終盤の手筋は途中の局面から始まる
-const base = () => LESSONS[cur].start ? Tsume.load([0, ...LESSONS[cur].start]) : new Game(), names = n => ShogiUI.kifu(moves.slice(0, n), 0, base());
+// 中盤・終盤の手筋は途中の局面から、駒落ちは駒を落とした形から始まる(先に指すのは相手)
+const base = () => LESSONS[cur].start ? Tsume.load([0, ...LESSONS[cur].start]) : new Game(LESSONS[cur].h || 0), names = n => ShogiUI.kifu(moves.slice(0, n), 0, base());
 const position = () => { const g = base(); moves.slice(0, at).forEach(m => g.play(m)); return g; };
 function look(n) {
   const go = n > at; reset(); at = Math.max(0, Math.min(moves.length, n));
   if (go && at === moves.length) ShogiBadge.note({ joseki: LESSONS[cur].id });
   render();
-  if (go) { ShogiUI.play('move'); ShogiUI.speak((at % 2 ? 'せんて、' : 'ごて、') + ShogiUI.yomi(names(at).pop().text.slice(1))); }
+  if (go) { const k = names(at).pop(); ShogiUI.play('move'); ShogiUI.speak((LESSONS[cur].h ? ['したて、', 'うわて、'] : ['せんて、', 'ごて、'])[k.side > 0 ? 0 : 1] + ShogiUI.yomi(k.text.slice(1))); }
 }
 const targets = g => sel === null || !drill || g.side < 0 ? [] : g.legal().filter(m => (m & 127) === sel);
 function render() {
   const g = position(), l = LESSONS[cur], end = at === moves.length, next = end ? null : moves[at];
   const name = names(moves.length);
-  ShogiUI.draw({ g, view: 1, last: at ? moves[at - 1] : null, sel, pend, list: targets(g), tip: drill && miss > 1 && g.side > 0 ? next : null, names: ['あなた', '相手'], turn: end ? 0 : g.side, onSq: tap, onHand: f => { if (drill && g.side > 0) { sel = sel === f ? null : f; pend = null; render(); } } });
+  ShogiUI.draw({ g, view: 1, last: at ? moves[at - 1] : null, sel, pend, list: targets(g), tip: drill && miss > 1 && g.side > 0 ? next : null, handicap: l.h || 0, names: ['あなた', '相手'], turn: end ? 0 : g.side, onSq: tap, onHand: f => { if (drill && g.side > 0) { sel = sel === f ? null : f; pend = null; render(); } } });
   const log = ShogiBadge.load();
   $('info').textContent = `${at}/${moves.length}手`;
   $('msg').textContent = pend !== null ? '同じマスをもう一度押すと指します' : drill && !end ? (g.side > 0 ? say || `${at + 1}手目：どこへ指しますか？` : '相手の番です…') : at ? `${at}手目：${name[at - 1].text}` : '「次」を押すと1手ずつ進みます';
@@ -59,7 +59,7 @@ function render() {
   $('pick').value = cur;
   $('k0').disabled = $('kp').disabled = at === 0; $('kn').disabled = $('ke').disabled = end || drill; $('auto').disabled = drill;
   $('drill').textContent = drill ? '練習をやめる' : '自分で指してみる'; $('drill').setAttribute('aria-pressed', drill);
-  $('fromrow').hidden = !!l.start; $('ke').textContent = l.start ? '最後' : '完成形';
+  $('fromrow').hidden = !!l.start; $('ke').textContent = l.start || l.h ? '最後' : '完成形';
   $('lessons').replaceChildren(...KINDS.flatMap(([k, title]) => [ShogiUI.make('b', 'sub', title), ...LESSONS.map((x, i) => {
     if (x.kind !== k) return '';
     const b = ShogiUI.make('button', i === cur ? 'now' : '', x.name);
@@ -92,9 +92,11 @@ function done() {
   ShogiBadge.note(clean ? { drill: LESSONS[cur].id, joseki: LESSONS[cur].id } : { joseki: LESSONS[cur].id });
   render(); $('msg').textContent = (LESSONS[cur].start ? '正解です。' : '完成です。') + (clean ? '全部自分で指せました' : '次は、まちがえずに指してみましょう');
 }
-$('drill').onclick = () => { stop(); reset(); drill = !drill; if (drill) { at = 0; clean = true; } render(); };
-$('k0').onclick = () => { stop(); if (drill) clean = true; look(0); };
-$('kp').onclick = () => { stop(); look(at - (drill ? (at % 2 ? 1 : 2) : 1)); };
+$('drill').onclick = () => { stop(); reset(); drill = !drill; if (drill) { at = 0; clean = true; } render(); lead(); };
+// 自分で指す練習で相手の番なら、相手の手を進める(駒落ちは相手が先に指す)
+const lead = () => { if (drill && at < moves.length && position().side < 0) reply(); };
+$('k0').onclick = () => { stop(); if (drill) clean = true; look(0); lead(); };
+$('kp').onclick = () => { stop(); look(at - (drill && position().side > 0 ? 2 : 1)); lead(); };
 $('kn').onclick = () => { stop(); look(at + 1); };
 $('ke').onclick = () => { stop(); look(moves.length); };
 $('auto').onclick = () => {
@@ -109,7 +111,7 @@ $('pick').onchange = () => open(+$('pick').value);
 $('from').onclick = () => {
   stop();
   let t = null; try { t = localStorage.getItem(ShogiUI.SAVE); } catch (e) {}
-  const cfg = { ...ShogiUI.readSave(t).cfg, me: 1, handicap: 0, part: true };
+  const cfg = { ...ShogiUI.readSave(t).cfg, me: 1, handicap: LESSONS[cur].h || 0, who: 'cpu', part: true };
   ShogiUI.stash();
   try { localStorage.setItem(ShogiUI.SAVE, JSON.stringify({ cfg, moves: moves.slice(0, at), resigned: 0, why: '', time: [0, 0], used: 0, turn: 0, gid: Date.now() })); }
   catch (e) { $('msg').textContent = 'この端末に保存できないため、始められませんでした'; return; }
@@ -117,7 +119,7 @@ $('from').onclick = () => {
 };
 for (const [k, title] of KINDS) { const o = document.createElement('optgroup'); o.label = title; LESSONS.forEach((l, i) => { if (l.kind === k) o.append(new Option(l.name, i)); }); $('pick').add(o); }
 ShogiUI.settingButton($('look'), () => { pend = null; render(); });
-{ let id = null; try { id = localStorage.getItem(KEY); } catch (e) {} cur = Math.max(0, LESSONS.findIndex(l => l.id === id)); }
+{ let id = new URLSearchParams(location.search).get('id'); if (id) history.replaceState(null, '', 'joseki.html'); else try { id = localStorage.getItem(KEY); } catch (e) {} cur = Math.max(0, LESSONS.findIndex(l => l.id === id)); }
 open(cur);
 </script>
 </body>
