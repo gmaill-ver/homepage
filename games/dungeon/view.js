@@ -12,10 +12,11 @@ const THEME = [
   { f: ['#464a72', '#3a3d62', '#535882'], h: ['#353858', '#2b2d49', '#414569'], c: ['#131329', '#1d1d3a'], a: ['#5d58a0', '#403c78', '#7873ba'], rim: '#978fe0' }, // うら: 石だたみ
   { f: ['#7d7499', '#6f668b', '#8b82a8'], h: ['#665f83', '#595274', '#736b91'], c: ['#2c2a46', '#3a3759'], a: ['#a58fbe', '#8973a5', '#bfaad4'], rim: '#f0cfe0' }, // ゆめの我が家: ふわふわの雲
   { f: ['#a09a72', '#8d8862', '#aea880'], h: ['#8a7660', '#7a6753', '#98836b'], c: ['#33291f', '#40342a'], a: ['#c8b08c', '#a68e6c', '#dcc6a2'], rim: '#f0dcb8' }, // おもいでの我が家: たたみと しっくい
+  { f: ['#93aabb', '#869dae', '#a3b9c9'], h: ['#7f94a6', '#738899', '#8da2b3'], c: ['#2b3742', '#384754'], a: ['#c3d3e0', '#a3b7c7', '#dce8f1'], rim: '#f4f9fc' }, // これからの我が家: せっけい図の青い紙
 ];
 const DARK = '#0b0d10', FAKE = ['🌿', '📜', '🍙', '🪄', '🏹'];
 const FEAT = { shop: '🐻', forge: '⚒️', spring: '⛲', chest: '🎁' };
-const featIcon = f => f.k === 'npc' ? (QUEST[f.q] || QUEST[0]).e : EVENT[f.k] ? EVENT[f.k].e : FEAT[f.k] || '🎁', itemIcon = i => i.memo ? 'かけら' : i.medal ? '🏅' : i.gold ? '🪙' : i.grave ? '🪦' : ITEM[i.id].e;
+const featIcon = f => f.k === 'npc' ? (QUEST[f.q] || QUEST[0]).e : EVENT[f.k] ? EVENT[f.k].e : FEAT[f.k] || '🎁', itemIcon = i => i.memo ? 'かけら' : i.sea ? 'きせつ' : i.medal ? '🏅' : i.gold ? '🪙' : i.grave ? '🪦' : ITEM[i.id].e;
 const BIG = new Set(Object.values(MON).filter(m => m.boss).map(m => m.e));
 // 小さな印のドット絵
 const INK = { k: '#1a1420', w: '#fffaf0', r: '#e0402e', b: '#3f86e0', c: '#a9d4ff', o: '#ff9a3c', y: '#ffe08a', g: '#c9c2cc', p: '#7c5aa8', P: '#b48ae0' };
@@ -24,6 +25,7 @@ const MARK = {
   done: ['.kkkkk.', 'kwrrrwk', 'kwwwrwk', 'kwwrwwk', 'kwwwwwk', 'kwwrwwk', '.kkwkk.', '...k...'],
   guard: ['kkkkk', 'kcbbk', 'kcbbk', 'kbbbk', '.kbk.', '..k..'],
   cheer: ['..k..', '.kok.', 'koyok', 'kkokk', '.kok.', '.kkk.'],
+  note: ['..kkkkk', '..kyyyk', '..kykyk', '.kkykyk', 'kyykyyk', 'kyykyyk', '.kk.kk.'], // つぎは4拍め
   // ワナ(8×8)
   pit: ['..gggg..', '.gkkkkg.', 'gkkkkkkg', 'gkkkkkkg', 'gkkkkkkg', 'gkkkkkkg', '.gkkkkg.', '..gggg..'],
   mine: ['...y....', '.y.oo.y.', '..orro..', 'oorwwro.', '.orwwroo', '..orro..', '.y.oo.y.', '....y...'],
@@ -49,12 +51,14 @@ function floorArt(q, z, p, v, hall) { // v: 0〜3=模様ちがい 4,5=小物つ�
   } else if (z === 3 && !hall) {
     const m = [6, 9, 5, 10, 7, 8][v]; r(0, 7, 16, 1, d); r(0, 15, 16, 1, d); r(m, 0, 1, 7, d); r((m + 7) % 16, 8, 1, 7, d); r(m + 1, 0, 4, 1, l); r(0, 8, 4, 1, l); r((m + 2) % 14, 11, 2, 1, l);
   } else if (z === 5 && !hall) { for (let i = 1; i < 16; i += 2) r(0, i, 16, 1, i % 4 === 1 ? d : l); if (v % 2) { r(0, 0, 1, 16, '#6f7f5a'); r(1, 0, 1, 16, '#8b9a70'); } else if (v === 2) r(0, 0, 16, 1, '#6f7f5a'); // たたみ
+  } else if (z === 6 && !hall) { r(0, 0, 16, 1, l); r(0, 0, 1, 16, l); r(8, 0, 1, 16, d); r(0, 8, 16, 1, d); if (v === 1) { r(3, 3, 4, 1, '#c9dbe8'); r(3, 3, 1, 3, '#c9dbe8'); } if (v === 2) for (let i = 0; i < 5; i++) r(10 + i, 14 - i, 1, 1, '#c9dbe8'); // せっけい図の方眼
   } else for (let i = 0; i < 9; i++) { const x = Math.floor(n(i) * 15), y = Math.floor(n(i + 20) * 15), t = i % 3; r(x, y, t ? 1 : 2, 1, t === 1 ? l : d); }
   if (v < 4 || hall) return;
   if (z === 0) { if (v === 4) { r(10, 10, 3, 2, l); r(10, 12, 4, 1, d); r(5, 4, 2, 1, l); r(5, 5, 2, 1, d); } else { r(4, 9, 1, 3, '#8d9a5a'); r(6, 8, 1, 4, '#7a874b'); r(8, 10, 1, 2, '#8d9a5a'); r(3, 12, 7, 1, d); } } // 小石・草
   else if (z === 1) { if (v === 4) { r(4, 4, 8, 8, d); for (let i = 0; i < 3; i++) r(5, 5 + i * 2, 6, 1, p.c[0]); } else { r(4, 10, 2, 1, '#a59a78'); r(8, 6, 1, 1, '#a59a78'); r(10, 11, 1, 1, '#a59a78'); } } // 排水口・パンくず
   else if (z === 2) { if (v === 4) { r(0, 0, 6, 1, '#8f7d76'); r(0, 0, 1, 6, '#8f7d76'); r(1, 3, 2, 1, '#8f7d76'); r(3, 1, 1, 2, '#8f7d76'); r(2, 2, 1, 1, '#8f7d76'); } else { r(9, 9, 3, 3, '#8d7a4e'); r(10, 10, 1, 1, d); } } // くもの巣・ボタン
   else if (z === 5) { if (v === 4) { r(6, 7, 4, 4, '#ffb0a0'); r(6, 7, 4, 1, '#fff0b8'); r(7, 11, 2, 1, d); } else { r(5, 9, 3, 3, '#9cc4f0'); r(8, 8, 3, 3, '#ffd77a'); r(6, 6, 3, 2, '#a5da80'); } } // おはじき・積み木
+  else if (z === 6) { if (v === 4) { for (let i = 0; i < 6; i++) r(4 + i, 11 - i, 2, 2, i < 1 ? '#5a6b7a' : i > 4 ? '#ffb3c4' : '#ffd77a'); } else { r(5, 6, 6, 5, '#f4f9fc'); r(6, 5, 4, 1, '#f4f9fc'); r(7, 8, 2, 3, '#9cc4f0'); } } // えんぴつ・家の下書き
   else if (v === 4) { r(5, 10, 1, 3, '#7f86d8'); r(6, 9, 1, 4, '#9aa2ee'); r(8, 11, 1, 2, '#7f86d8'); } else { r(11, 4, 1, 3, '#6a70b8'); r(10, 5, 3, 1, '#6a70b8'); } // 結晶・星のきず
 }
 function wallArt(q, z, p, v, face) { // face=前面が見える壁(上6段が上面)
@@ -79,10 +83,11 @@ function stairArt(q) { // 下り階段: 奥ほど暗い
   ['#d6c39a', '#a4926f', '#6f624c', '#3f382f'].forEach((c, i) => { r(2 + i, 2 + i * 3, 12 - i * 2, 2, c); r(2 + i, 4 + i * 3, 12 - i * 2, 1, 'rgba(0,0,0,.45)'); });
 }
 function trapArt(q) { const r = (x, y, w, h, c) => { q.fillStyle = c; q.fillRect(x, y, w, h); }; r(2, 2, 12, 12, '#c07a62'); r(3, 3, 11, 11, '#6b3b36'); r(3, 3, 10, 10, '#2a1c24'); for (const [x, y] of [[4, 4], [11, 4], [4, 11], [11, 11]]) r(x, y, 1, 1, '#c07a62'); }
-function landArt(q, k, f, v) { // 3=水 4=ようがん 5=しげみ 6=お花 7=こおり。床の上にかさねる。f=足ぶみのコマ v=模様ちがい
+function landArt(q, k, f, v) { // 3=水 4=ようがん 5=しげみ 6=お花 7=こおり 8=砂。床の上にかさねる。f=足ぶみのコマ v=模様ちがい
   const r = (x, y, w, h, c) => { q.fillStyle = c; q.fillRect(x, y, w, h); }, s = v * 3;
   if (k === 3) { r(0, 0, 16, 16, '#7cc4e4'); r(0, 0, 16, 1, '#93d2ec'); r((2 + s + f) % 12, 4, 4, 1, '#d4f1fb'); r((9 + s - f + 12) % 12, 10, 4, 1, '#d4f1fb'); r((6 + s + f) % 13, 13, 2, 1, '#5fb0d6'); r((11 + s) % 13, 7, 2, 1, '#5fb0d6'); }
   else if (k === 4) { r(0, 0, 16, 16, '#ffa25c'); r((1 + s) % 11, 3, 5, 2, '#ffd27a'); r((8 + s) % 11, 9, 4, 2, '#ffd27a'); r((3 + s) % 13, 12, 2, 1, '#f27a4a'); r((12 + s) % 14, 5, 2, 1, '#f27a4a'); r((5 + s + f * 3) % 14, 7 - f, 2, 2, '#fff0b8'); }
+  else if (k === 8) { r(0, 0, 16, 16, '#ecd9a8'); r(0, 0, 16, 1, '#f8ebc6'); for (const [x, y] of [[2, 4], [9, 3], [5, 9], [12, 8], [3, 13], [10, 13]]) { r((x + s) % 13, y, 3, 1, '#d9c088'); r((x + s) % 13 + 1, y - 1, 2, 1, '#f8ebc6'); } if (v === 2) { r(7, 6, 3, 2, '#fff6e6'); r(8, 5, 1, 1, '#fff6e6'); } } // 砂(たまに貝がら)
   else if (k === 7) { r(0, 0, 16, 16, '#cfeaf7'); r(0, 0, 16, 1, '#f4fcff'); r(0, 15, 16, 1, '#a9d3e8'); for (let i = 0; i < 4; i++) r((3 + s + i) % 14, 6 - i, 2, 1, '#ffffff'); for (let i = 0; i < 3; i++) r((8 + s + i) % 14, 12 - i, 2, 1, '#ffffff'); if (f) r((12 + s) % 15, 4, 1, 1, '#ffffff'); }
   else if (k === 6) { for (const [x, y, c] of [[2, 4, '#ffb3d0'], [10, 3, '#fff0a8'], [6, 9, '#cdb6f5'], [12, 11, '#ffb3d0'], [2, 12, '#fff0a8']]) { const X = (x + v) % 13 + 1, Y = y - (f && x % 4 ? 1 : 0); r(X, Y + 2, 1, 2, '#7cbf62'); r(X - 1, Y, 3, 1, c); r(X, Y - 1, 1, 3, c); r(X, Y, 1, 1, '#ffffff'); } }
   else { for (const [x, y] of [[1, 5], [6, 3], [11, 5], [3, 10], [9, 9], [13, 11]]) { const X = (x + v) % 14, o = f && x % 2 ? 1 : 0; r(X, y, 1, 5, '#7cbf62'); r(X + 1 - o, y - 2, 1, 6, '#a5da80'); r(X + 2, y + 1, 1, 4, '#66a94f'); } if (v === 3) { r(8, 7, 2, 2, '#fff3b0'); } }
@@ -232,7 +237,7 @@ class View {
     ox = this.dot(ox); oy = this.dot(oy); this.beat = calm && calm.matches ? 0 : Math.floor(now / STEP) & 1;
     const X = x => this.dot(ox + x * T), Y = y => this.dot(oy + y * T);
     const x0 = clamp(Math.floor(-ox / T), 0, W - 1), x1 = clamp(Math.ceil((this.w - ox) / T), 0, W - 1), y0 = clamp(Math.floor(-oy / T), 0, H - 1), y1 = clamp(Math.ceil((this.h - oy) / T), 0, H - 1);
-    const z = s.floor > 30 && s.ext > 3 ? 5 : clamp(Math.floor((s.floor - 1) / 5), 0, 4), lit = s.lit === s.floor;
+    const z = s.floor > 40 && s.ext > 4 ? 6 : s.floor > 30 && s.ext > 3 ? 5 : clamp(Math.floor((s.floor - 1) / 5), 0, 4), lit = s.lit === s.floor;
     const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s.map[y * W + x] > 0, seen = (x, y) => !!s.seen[y * W + x];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       if (!seen(x, y)) continue;
@@ -299,13 +304,13 @@ class View {
     c.fillStyle = '#ffecb4'; const px = (a, b) => c.fillRect(this.dot(tx + (a - .5) * u), this.dot(ty + (b - .5) * u), u, u);
     for (let i = 0; i < 3; i++) if (dx && dy) for (let j = 0; j < 3 - i; j++) px(-dx * i, -dy * j); else for (let j = -i; j <= i; j++) px(-dx * i + (dx ? 0 : j), -dy * i + (dy ? 0 : j));
     if (f < 2) this.emoji(this._avatar, x, y - u, T, veil, { step: this.beat && !(p.sleep > 0), white: f === 1 });
-    if (p.guard > 0) this.mark('guard', x + u * 4, y + u * 2); if (p.cheer > 0) this.mark('cheer', x - u * 9, y + u * 2);
+    if (p.guard > 0) this.mark('guard', x + u * 4, y + u * 2); if (p.cheer > 0) this.mark('cheer', x - u * 9, y + u * 2); if (this.g.onBeat && this.g.onBeat()) this.mark('note', x + u * 4, y - u * 10);
     this.marks(p, x, y, T);
   }
   mon(m, now, mid, T) {
     const c = this.c, d = MON[m.id], b = this.bumped(m.u, this.sp.get(m.u) || { x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0 }, now), [x, y] = mid(b.x, b.y);
     if (m.hide) { this.oval(x, y + T * .32, 4, 1, '#000', 0, .3); this.emoji(FAKE[m.u % FAKE.length], x, y, T * .7); return; }
-    const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0;
+    const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : m.puff > 0 ? 1 + m.puff * .09 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0;
     this.oval(x, y + u * 6.5, d.boss ? 11 : 6, d.boss ? 3 : 2, '#000', 0, .34);
     if (m.ally) this.oval(x, y + u * 6.5, 8, 3, '#6fe08a', 1);
     this.emoji(d.e, x, y - up, T * k, d.ab === 'wall' ? .8 : undefined, { step: !still && (this.beat ^ m.u & 1), white: f === 1 });
@@ -344,7 +349,7 @@ class View {
   // ---- 地図 ----
   plot(x0, y0, k) {
     const c = this.c, g = this.g, s = g.s, lit = s.lit === s.floor, dot = (x, y, col, r) => { c.beginPath(); c.arc(x0 + (x + .5) * k, y0 + (y + .5) * k, r, 0, 7); c.fillStyle = col; c.fill(); };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = s.map[y * W + x]; if (v && s.seen[y * W + x]) { c.fillStyle = v === 2 ? 'rgba(150,175,190,.6)' : v === 3 ? 'rgba(124,196,228,.9)' : v === 4 ? 'rgba(255,162,92,.9)' : v === 5 ? 'rgba(150,205,120,.85)' : v === 7 ? 'rgba(226,246,255,.95)' : v === 6 ? 'rgba(245,185,212,.9)' : 'rgba(186,208,220,.8)'; c.fillRect(x0 + x * k, y0 + y * k, k + .3, k + .3); } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = s.map[y * W + x]; if (v && s.seen[y * W + x]) { c.fillStyle = v === 2 ? 'rgba(150,175,190,.6)' : v === 3 ? 'rgba(124,196,228,.9)' : v === 4 ? 'rgba(255,162,92,.9)' : v === 5 ? 'rgba(150,205,120,.85)' : v === 7 ? 'rgba(226,246,255,.95)' : v === 8 ? 'rgba(240,222,170,.9)' : v === 6 ? 'rgba(245,185,212,.9)' : 'rgba(186,208,220,.8)'; c.fillRect(x0 + x * k, y0 + y * k, k + .3, k + .3); } }
     const r = Math.max(1.5, k * .42);
     for (const i of s.items) if (s.seen[i.y * W + i.x] || lit) dot(i.x, i.y, '#ffd34d', r);
     for (const f of s.feats) if (s.seen[f.y * W + f.x] && !f.used) dot(f.x, f.y, f.k === 'chest' ? '#ff9f43' : f.k === 'npc' ? '#4fe0cf' : '#c79bff', r);

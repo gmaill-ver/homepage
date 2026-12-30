@@ -1,8 +1,8 @@
 // 我が家ダンジョン: 冒険の村(歩いてまわれる準備の場所)
 (function (root) {
 'use strict';
-const T = 16, W = 12, H = 15;
-// #木 .草 ,花 =道 ~池 a我が家 bメダルの小屋 c図書館 i宿屋 rなかま牧場 k掲示板 s鍛冶屋 u占いの館 o いずみ (大文字は入口)
+const T = 16, W = 12, H = 18;
+// #木 .草 ,花 =道 ~池 a我が家 bメダルの小屋 c図書館 i宿屋 rなかま牧場 k掲示板 s鍛冶屋 u占いの館 gあそび小屋 h畑 o いずみ (大文字は入口)
 const MAP = [
   '############',
   '#..,aaaa..,#',
@@ -18,13 +18,17 @@ const MAP = [
   '#sss.uuu.~~#',
   '#sSs.uUu...#',
   '#,=======.,#',
+  '#.ggg.=hHhh#',
+  '#.gGg.=hhhh#',
+  '#,====.,...#',
   '############'];
-const SPOT = [[10, 4], [3, 8], [7, 10], [9, 12], [10, 13], [9, 8]], PLACE = { a: 'home', b: 'medal', c: 'book', k: 'board', o: 'spring', i: 'inn', r: 'ranch', s: 'smith', u: 'luck', '~': 'pond' };
+const SPOT = [[10, 4], [3, 8], [7, 10], [9, 12], [10, 13], [9, 8]], PLACE = { a: 'home', b: 'medal', c: 'book', k: 'board', o: 'spring', i: 'inn', r: 'ranch', s: 'smith', u: 'luck', '~': 'pond', g: 'toy', h: 'farm' };
 const at = (x, y) => (MAP[y] || '')[x] || '#', open = (x, y) => '.,='.includes(at(x, y));
 const D = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 class Village {
   // on.place(名前) / on.talk(人) を呼び出す
   constructor(cv, on) { this.cv = cv; this.on = on; this.x = 6; this.y = 4; this.people = []; this.path = []; this.timer = 0; this.beat = 0; this.run = false; cv.width = W * T; cv.height = H * T; }
+  crops(list) { this.plots = list; this.bg = null; } // 畑の3つの うね: 0=からっぽ 1=芽 2=育ち中 3=みのった [育ち, 絵の名前]
   start(av, people, lv, season) { // season=季節の名前。かざりが変わる
     if (this.season !== season) { this.season = season; this.bg = null; }
     // lv=家族みんなの目標をいくつ達成したか
@@ -73,7 +77,11 @@ class Village {
       for (let i = 0; i < w; i++) if (x + i !== door) { R(X + i * T + 4, Y + rh + 3, 8, 7, '#2b1d22'); R(X + i * T + 5, Y + rh + 4, 6, 5, '#ffe9a0'); R(X + i * T + 7, Y + rh + 4, 1, 5, '#2b1d22'); }
       if (sign) { const s = root.DungeonSprites.canvasOf(sign); g.drawImage(s, dx + 2, Y + 3, 12, 12); } };
     house(4, 1, 4, 3, '#d5573f', '#a83c2c', 6); R(7 * T + 2, T - 4, 6, 9, '#8d8f9c'); R(7 * T + 2, T - 4, 6, 1, '#2b1d22');
-    house(1, 5, 3, 2, '#d9a02c', '#ab7a18', 2, 'i_medal'); house(8, 5, 3, 2, '#4a7fd6', '#345ea8', 9, 'i_scroll');
+    house(1, 5, 3, 2, '#d9a02c', '#ab7a18', 2, 'i_medal'); house(8, 5, 3, 2, '#4a7fd6', '#345ea8', 9, 'i_scroll'); house(2, 14, 3, 2, '#7cc4c0', '#5a9c9a', 3, 'balloon');
+    { const X = 7 * T, Y = 14 * T; R(X, Y, 4 * T, 2 * T, '#b98a5a'); R(X, Y, 4 * T, 1, '#e0b87c'); R(X, Y + 2 * T - 1, 4 * T, 1, '#8a6238'); // 畑
+      [0, 1, 2].forEach(i => { const x = X + 2 + i * 21, p = (this.plots || [])[i] || [0]; R(x, Y + 5, 18, 24, '#a07446'); for (let j = 0; j < 4; j++) R(x + 1, Y + 9 + j * 5, 16, 1, '#c79a68');
+        for (const [a, b] of p[0] ? [[2, 13], [10, 13], [2, 24], [10, 24]] : []) { R(x + a + 2, Y + b - 3, 1, 4, '#7cbf62'); R(x + a, Y + b - 4, 2, 2, '#a5da80'); R(x + a + 3, Y + b - 4, 2, 2, '#a5da80'); if (p[0] > 1) R(x + a + 1, Y + b - 6, 3, 3, '#8fd07c'); }
+        if (p[0] > 2 && p[1]) g.drawImage(root.DungeonSprites.canvasOf(p[1]), x + 1, Y + 9); }); }
     house(1, 2, 3, 2, '#e58a9a', '#c0687a', 2, 'i_bento'); house(8, 2, 3, 2, '#7dbb6c', '#5c9a4e', 9, 'dog');
     house(1, 11, 3, 2, '#8d97ab', '#6b758c', 2, 'forge'); R(1 * T + 4, 11 * T - 3, 5, 6, '#a5604a'); house(5, 11, 3, 2, '#a58fd6', '#8570b8', 6, 'v_card');
     // みんなで目標を達成するたびに、村がにぎやかになる
@@ -90,7 +98,7 @@ class Village {
   deco(R, flower) { // 季節のかざり。歩く道の上には 背の高い物を置かない
     const s = this.season, dots = (list, n, skip) => { for (let i = 0; i < n; i++) { const x = (i * 47 + 9) % (W * T - 6), y = (i * 83 + 21) % (H * T - 6); if (!skip || !skip(Math.floor(x / T), Math.floor(y / T))) R(x, y, i % 3 ? 2 : 1, 1, list[i % list.length]); } };
     const tops = (a, b) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === '#') { R(x * T + 5, y * T + 2, 6, 2, a); R(x * T + 3, y * T + 5, 4, 1, b); R(x * T + 9, y * T + 7, 3, 1, b); } }; // まわりの木
-    const roofs = f => { for (const [x, y, w] of [[4, 1, 4], [1, 5, 3], [8, 5, 3], [1, 2, 3], [8, 2, 3], [1, 11, 3], [5, 11, 3]]) { const h = w === 4 ? 12 : 8; R(x * T + h - 1, y * T, w * T - h * 2 + 2, 2, f); R(x * T + h - 3, y * T + 2, 5, 1, f); R(x * T + w * T - h - 2, y * T + 2, 5, 1, f); } };
+    const roofs = f => { for (const [x, y, w] of [[4, 1, 4], [1, 5, 3], [8, 5, 3], [1, 2, 3], [8, 2, 3], [1, 11, 3], [5, 11, 3], [2, 14, 3]]) { const h = w === 4 ? 12 : 8; R(x * T + h - 1, y * T, w * T - h * 2 + 2, 2, f); R(x * T + h - 3, y * T + 2, 5, 1, f); R(x * T + w * T - h - 2, y * T + 2, 5, 1, f); } };
     const spot = [[4 * T, 4 * T], [8 * T, 4 * T]]; // 我が家の両わき(入口の前はあける)
     if (s === 'newyear' || s === 'yearend') { roofs('#ffffff'); for (const [X, Y] of spot) { R(X + 5, Y - 2, 2, 9, '#7dbb6c'); R(X + 8, Y - 5, 2, 12, '#8fd07c'); R(X + 11, Y, 2, 7, '#7dbb6c'); R(X + 4, Y + 7, 10, 5, '#e0b87c'); R(X + 4, Y + 9, 10, 1, '#ff9f8a'); } R(6 * T + 1, 2 * T + 4, 14, 1, '#f0d3a0'); for (const i of [3, 7, 11]) R(6 * T + i, 2 * T + 5, 2, 3, '#ffffff'); }
     if (s === 'snow' || s === 'xmas') { roofs('#ffffff'); tops('#ffffff', '#eef6ff'); dots(['#ffffff', '#eef6ff'], 70); }

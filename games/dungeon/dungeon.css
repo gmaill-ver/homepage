@@ -138,7 +138,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #bVillage small{display:block;font-size:12px;font-weight:400;opacity:.82;margin-top:3px}
 #village{height:100dvh;width:min(100%,520px);margin:0 auto;padding:max(4px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center}
 #village .line{width:100%}#village .line span{flex:1}
-#vcv{width:min(100%,calc((100dvh - 230px)*12/15));aspect-ratio:12/15;image-rendering:pixelated;border:3px solid #fff;border-radius:4px;touch-action:none}
+#vcv{width:min(100%,calc((100dvh - 230px)*12/18));aspect-ratio:12/18;image-rendering:pixelated;border:3px solid #fff;border-radius:4px;touch-action:none}
 .hint{font-size:13px;color:var(--dim);margin:8px 0}
 #vpad{display:grid;grid-template-columns:repeat(3,56px);gap:4px}#vpad button{height:52px;font-size:18px}#vpad button:first-child{grid-column:2}#vpad button:nth-child(2){grid-column:1}
 /* ひらめき・なつき・記録 */
@@ -162,3 +162,16 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .nibble .uki{animation:none;transform:translateY(7px)}.bite .uki{animation:none;transform:translateY(30px);opacity:.45}.bite{border-color:var(--gold)}.bite span{font-size:22px}
 @keyframes uki{50%{transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){.uki{animation:none}}
+@media(max-height:640px){#vcv{width:min(100%,calc((100dvh - 172px)*12/18))}#vpad{grid-template-columns:repeat(4,1fr);width:100%}#vpad button{height:44px}#vpad button:first-child,#vpad button:nth-child(2){grid-column:auto}.hint{margin:4px 0;font-size:12px}}
+/* はじめての練習・つぎのおすすめ・あそび小屋・畑 */
+#guide{display:flex;align-items:center;gap:8px;margin:0 10px 6px;padding:7px 10px;background:#e4f6dc;color:#2f4a28;border:2px solid #7fc46b;border-radius:4px;font-size:14px;line-height:1.5}
+#guide b{flex:none;font-weight:400;font-size:12px;color:#4c7a3e}
+.hot{border-color:#7fc46b!important;box-shadow:0 0 0 2px #a5da80}
+#title .next{font-size:13px;line-height:1.6;color:var(--dim);margin:0 0 10px;padding:8px 10px;border:1px dashed var(--line);border-radius:4px}.next b{color:#a5da80;font-weight:400}
+#bLesson{width:100%;margin-bottom:8px;padding:13px 14px;text-align:left;font-size:16px;font-weight:700;border-color:#7fc46b}#bLesson small{display:block;font-size:12px;font-weight:400;opacity:.82;margin-top:3px}
+.cells{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.cells.three{grid-template-columns:repeat(3,1fr)}
+.cells button{aspect-ratio:1;min-width:0;display:flex;align-items:center;justify-content:center;background:#e9f1f7;border-color:#b9cbd8;color:#5a6b7a}.cells .dot{width:70%;height:70%}
+.cells .open{background:#fff6e6;border-color:#ffd77a}.cells .done{opacity:.45}
+.cells.three button{background:#d9c39a;border-color:#b98a5a;border-radius:50%}.cells .hit{background:#fff3b0}
+.meter{height:10px;background:#3a4054;border-radius:5px;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:#a5da80}
+.plot{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:10px 0;font-size:14px;line-height:1.5}.plot .dot{width:40px;height:40px;flex:none}.plot>span{flex:1;min-width:0}.plot button{padding:10px 12px;min-height:44px;flex:none}.plot small{display:block;color:var(--dim);font-size:12px}

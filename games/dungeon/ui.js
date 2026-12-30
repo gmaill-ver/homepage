@@ -1,7 +1,7 @@
 // 我が家ダンジョン: 画面と操作
 (function () {
 'use strict';
-const { MON, ITEM, ABN, CLS, SPELL, QUEST, EVENT, LAND, landAt, brewOf, MEAL, teamLv, palOf, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, PERK, heartOf, HEART, PALSAY, scoreParts, seasonOf, QUIZ, COMBO, COMBO_K, combosOf, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, goalOf = () => null } = DungeonData, { Game, D } = Dungeon;
+const { MON, ITEM, ABN, CLS, SPELL, QUEST, EVENT, LAND, landAt, brewOf, MEAL, teamLv, palOf, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, PERK, heartOf, HEART, PALSAY, scoreParts, seasonOf, QUIZ, COMBO, COMBO_K, combosOf, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, CROP, cropAge, JOB, jobLv, JOBGET, SEAITEM, seaKeys, SEASON, goalOf = () => null } = DungeonData, { Game, D } = Dungeon;
 const Net = DungeonNet, Snd = DungeonSound;
 const $ = id => document.getElementById(id);
 const h = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
@@ -53,9 +53,9 @@ function talk(e, name, pages, then, last) {
 const ask = (text, yes, fn) => open([h('p', {}, text), btns(btn(yes, () => { close(); fn(); }, 'go'), btn('やめる', close))]);
 
 // ---- タイトル ----
-const unlocked = c => { const m = Net.meta; return c === 'hero' || (c === 'ninja' && m.best >= 5) || (c === 'mage' && m.magic >= 20) || (c === 'tamer' && m.friends >= 3) || (c === 'cook' && Object.keys(m.got || {}).length >= 20); };
+const unlocked = c => { const m = Net.meta; return c === 'hero' || (c === 'ninja' && m.best >= 5) || (c === 'mage' && m.magic >= 20) || (c === 'tamer' && m.friends >= 3) || (c === 'cook' && Object.keys(m.got || {}).length >= 20) || (c === 'bard' && m.runs >= 10); };
 const buzz = p => { if (pref.vib !== false && navigator.vibrate) navigator.vibrate(p); }, pace = n => pref.quick ? Math.round(n * .55) : n; // 振動・歩く速さ(メニューで変えられる)
-function progress(c) { const m = Net.meta; return c === 'ninja' ? `（最高${m.best || 0}階）` : c === 'mage' ? `（いま${m.magic || 0}回）` : c === 'cook' ? `（いま${Object.keys(m.got || {}).length}種類）` : `（いま${m.friends || 0}匹）`; }
+function progress(c) { const m = Net.meta; return c === 'ninja' ? `（最高${m.best || 0}階）` : c === 'mage' ? `（いま${m.magic || 0}回）` : c === 'cook' ? `（いま${Object.keys(m.got || {}).length}種類）` : c === 'bard' ? `（いま${m.runs || 0}回）` : `（いま${m.friends || 0}匹）`; }
 const SLOTS = ['dg.save.adv', 'dg.save.daily', 'dg.save.sp'], slot = mode => mode === 'daily' ? SLOTS[1] : mode === 'week' || mode === 'month' ? SLOTS[2] : SLOTS[0]; // 特別ダンジョンは べつに保存する
 const ruleNow = mode => RULES[ruleOf(mode, today())], md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 function readSave(k) { const v = store.get(k); return v && v.s && v.s.v === 1 && v.s.p && CLS[v.s.cls] && !v.s.over ? v : null; }
@@ -68,15 +68,25 @@ const treatNow = () => typeof pref.treat === 'string' && Object.hasOwn(ITEM, pre
 const luckNow = () => pref.luck && !pref.luck.used && typeof pref.luck.id === 'string' && Object.hasOwn(LUCK, pref.luck.id) ? pref.luck.id : ''; // 占いのカード(つぎの冒険に1回だけ)
 const uraOpen = () => !!Net.meta.cleared;
 const gifts = () => GIFT.filter(g => (Net.meta.medals || 0) >= g[0]).map(g => g[1]);
+const jobPt = c => (Net.meta.job || {})[c] || 0;
+function nextTip() { // つぎに何をするとよいか。いまの記録から1つだけ
+  const m = Net.meta; if (!m.runs) return ['はじめての人へ', 'まずは下の「はじめての練習」。そのあとは「やさしい冒険」が おすすめです。'];
+  if (m.best < 5) return ['つぎの目標', '5階の「ほこり大王」に会いにいこう。むずかしければ「やさしい冒険」で だいじょうぶ。'];
+  const near = [['ninja', m.best / 5], ['mage', m.magic / 20], ['tamer', m.friends / 3], ['cook', Object.keys(m.got || {}).length / 20], ['bard', m.runs / 10]].filter(a => !unlocked(a[0])).sort((a, b) => b[1] - a[1])[0];
+  if (near) return ['つぎの目標', `${CLS[near[0]].un}と、「${CLS[near[0]].n}」で遊べます${progress(near[0])}`];
+  if (!m.cleared) return ['つぎの目標', '15階の大魔王をたおそう。5階ごとの主をたおすと「ひらめき」で強くなれます。'];
+  const a = stampsOf(m).filter(a => !a.ok).sort((a, b) => b.now / b.v - a.now / a.v)[0]; return a ? ['もうすぐスタンプ', `「${a.n}」：${a.d}（${a.now} / ${a.v}）`] : null;
+}
 function title() {
   if (!$('village').hidden) return village.meet(folk()); // 村にいる間に届いた家族の記録
   if (!$('play').hidden) return;
   const mt = Net.meta; $('stat').replaceChildren(h('b', {}, styled()), h('span', {}, `最高 ${mt.best || 0}階`), h('span', {}, `メダル ${mt.medals || 0}`));
   const gl = goalOf(today()), ge = $('goal'); if (ge) { ge.hidden = !gl; ge.textContent = gl ? `今日のお題：${gl.n}` : ''; }
   if (!unlocked(pref.cls)) pref.cls = 'hero';
+  $('bLesson').hidden = mt.runs > 0; const tip = nextTip(); $('next').hidden = !tip; if (tip) $('next').replaceChildren(h('b', {}, tip[0] + '：'), tip[1]);
   $('sound').textContent = Snd.on ? '🔊' : '🔇';
   $('avatars').replaceChildren(...AV.map(a => h('button', { className: a === pref.av ? 'sel' : '', onclick: () => { pref.av = a; store.set('dg.pref', pref); title(); } }, face(a))));
-  $('classes').replaceChildren(...Object.keys(CLS).map(c => { const ok = unlocked(c), d = CLS[c]; return h('button', { className: c === pref.cls ? 'sel' : '', disabled: !ok, onclick: () => { pref.cls = c; store.set('dg.pref', pref); title(); } }, face(ok ? d.e : '🔒'), ` ${d.n}`, h('small', {}, ok ? d.d : `${d.un}と使える${progress(c)}`)); }));
+  $('classes').replaceChildren(...Object.keys(CLS).map(c => { const ok = unlocked(c), d = CLS[c]; return h('button', { className: c === pref.cls ? 'sel' : '', disabled: !ok, onclick: () => { pref.cls = c; store.set('dg.pref', pref); title(); } }, face(ok ? d.e : '🔒'), ` ${d.n}`, h('small', {}, ok ? d.d : `${d.un}と使える${progress(c)}`), ok && jobLv(jobPt(c)) ? h('small', { className: 'job' }, `うでまえ ${jobLv(jobPt(c))}`) : ''); }));
   $('resume').replaceChildren(...SLOTS.map(k => { const v = readSave(k); return v && h('button', { className: 'go', onclick: () => resume(k) }, `つづきから　${v.s.floor}階 Lv${v.s.p.lv}`, h('small', {}, `${MODE[v.s.mode]}${v.practice ? '（練習）' : ''}・${CLS[v.s.cls].n}`)); }).filter(Boolean));
   const t = today(), done = Net.dailyDone(t), has = !!$('resume').children.length;
   $('modes').replaceChildren(
@@ -84,7 +94,7 @@ function title() {
     h('button', { onclick: () => begin('easy') }, 'やさしい冒険', h('small', {}, '敵が弱めで、道具の名前がはじめからわかる')),
     h('button', { onclick: () => begin('daily') }, `今日のダンジョン${done ? '（練習）' : ''}`, h('small', {}, done ? '今日の記録はもうつきました。何度でも練習できます' : '家族みんな同じ地形で勝負。記録は1日1回')),
     ...['week', 'month'].map(k => { const r = ruleNow(k); return h('button', { className: 'sp', onclick: () => ruleBox(k) }, `${MODE[k]}：${r.n}`, h('small', {}, `${CLS[r.cls].n}で挑戦。${r.d}`)); }),
-    uraOpen() ? h('button', { onclick: () => begin('ura') }, 'うらの冒険', h('small', {}, '強い装備とレベル25で、16階から出発。30階、そして40階の主をめざそう')) : '');
+    uraOpen() ? h('button', { onclick: () => begin('ura') }, 'うらの冒険', h('small', {}, '強い装備とレベル25で、16階から出発。30階、40階、そして50階の主をめざそう')) : '');
   const st = Net.status, n = $('net');
   if (st === 'signedout') n.replaceChildren(h('a', { href: '../../' }, '我が家'), 'でログインすると、家族ランキングに参加できます');
   else n.textContent = st === 'online' ? `${Net.me ? Net.me.name : ''}さんの記録を家族と共有中` : st === 'denied' ? 'このアカウントは家族に登録されていないため、記録は端末の中だけに残ります' : st === 'offline' ? '通信できないため、記録はあとで送ります' : '接続しています…';
@@ -112,8 +122,9 @@ function begin(mode) {
     if (mode === 'daily' && !practice) Net.startDaily(t);
     const m = Net.meta, sp = mode === 'week' || mode === 'month', from = sp ? startOf(mode, t) : '', rule = sp ? ruleOf(mode, t) : '';
     run = { id, practice, av: pref.av };
-    start(new Game({ mode, cls: sp ? RULES[rule].cls : mode === 'daily' ? 'hero' : pref.cls, seed: sp ? `${mode}-${from}` : mode === 'daily' ? 'daily-' + t : id, date: sp ? from : t, rule, memo: m.memo, coin: (m.tally || {}).coin, mark: pref.mark, luck: luckNow(), graves: f => Net.grave(f), gift: gifts().includes(pref.gift) ? pref.gift : '', meal: mealOf(), pal: palNow(), treat: treatNow(), lunch: pref.lunch ? 'fish' : '' }));
-    if (!isFair(mode)) { pref.treat = ''; pref.lunch = 0; if (pref.luck) pref.luck.used = 1; store.set('dg.pref', pref); }
+    start(new Game({ mode, cls: sp ? RULES[rule].cls : mode === 'daily' ? 'hero' : pref.cls, seed: sp ? `${mode}-${from}` : mode === 'daily' ? 'daily-' + t : id, date: sp ? from : t, rule, memo: m.memo, coin: (m.tally || {}).coin, mark: pref.mark, luck: luckNow(), graves: f => Net.grave(f), gift: gifts().includes(pref.gift) ? pref.gift : '', meal: mealOf(), pal: palNow(), treat: treatNow(), lunch: pref.lunch ? 'fish' : '',
+      job: jobPt(pref.cls), crop: isFair(mode) ? '' : takeCrop(), prize: pref.prize ? 1 : 0, season: (seasonOf(t) || {}).id, sea: m.sea }));
+    if (!isFair(mode)) { pref.treat = ''; pref.lunch = 0; pref.prize = 0; if (pref.luck) pref.luck.used = 1; store.set('dg.pref', pref); }
     const first = () => { if (!Net.meta.runs && !store.get('dg.helped')) { store.set('dg.helped', 1); help(); } };
     if (!isFair(mode) && !store.get('dg.story')) { store.set('dg.story', 1); talk(pref.av, '', STORY0, first); } else first();
   };
@@ -122,22 +133,46 @@ function begin(mode) {
 function settle(v) { const g = new Game({}, v.s); g.act({ t: 'quit' }); report(g, v, ''); store.del(slot(v.s.mode)); }
 function resume(k) { const v = readSave(k); if (!v) return title(); run = { id: v.id, practice: v.practice, av: v.av }; start(new Game({ graves: f => Net.grave(f) }, v.s)); }
 // 倒れた瞬間も保存する(閉じて開き直しても、倒れる前には戻れない)
-function save() { if (game && run) store.set(slot(game.s.mode), { id: run.id, practice: run.practice, av: run.av, s: game.s }); }
+function save() { if (game && run && !run.lesson) store.set(slot(game.s.mode), { id: run.id, practice: run.practice, av: run.av, s: game.s }); }
 
 const side = () => $('pad').classList.toggle('left', pref.side !== 'right');
 function start(g) {
-  side();
+  side(); $('guide').hidden = !run.lesson; glow('');
   game = g; aim = null; Snd.unlock();
   leaveVillage(); $('title').hidden = true; $('play').hidden = false; window.scrollTo(0, 0);
   view.avatar = run.av; view.map = false; view.aim = false; $('aim').hidden = true; view.resize(); view.setGame(g);
   $('banner').hidden = true; noteMet(new Set()); g.ev = []; save(); hud(); music();
   if (g.s.pick && !g.s.over) perkBox(); // えらぶ前に閉じた冒険
 }
-function toTitle() { stopAuto(); if (game && game.s.over) settleFallen(slot(game.s.mode)); // 結果を見る前に出ても記録する
+// ---- はじめての練習 ---- 決まった部屋で、操作を1つずつ ためす。記録も保存もしない
+const LESSON = [
+  { t: '矢印ボタンで、右に見える お金まで 歩いてみよう。', hot: 'dpad', set: s => { s.items.push({ x: 9, y: 13, gold: 30 }); }, ok: s => !s.items.length },
+  { t: '敵が いた！ 敵のいるほうへ 進むと、こうげきします。自分が うごくまで、敵も うごきません。', hot: 'dpad', set: (s, g) => { const c = [[2, 0], [-2, 0]].map(a => ({ x: s.p.x + a[0], y: s.p.y })).find(c => g.walk(c.x, c.y)); s.mons.push(g.spawn('dust', c.x, c.y, { stop: 99, hp: 9, mhp: 9 })); }, ok: s => !s.mons.length },
+  { t: 'けがを してしまった。「もちもの」を ひらいて、「やくそう」で 回復しよう。', hot: 'aBag', set: s => { s.p.hp = 14; }, ok: s => !s.p.bag.some(i => i.id === 'heal') },
+  { t: 'はなれた敵には 矢。「うつ」を おしてから、敵のいる むきを えらぼう。', hot: 'aShoot', set: (s, g) => { s.p.bag.push(g.make('arrow', 0, 20)); const d = [2, 6, 0, 4].find(d => [1, 2, 3].every(i => g.walk(s.p.x + D[d][0] * i, s.p.y + D[d][1] * i))); s.mons.push(g.spawn('mouse', s.p.x + D[d][0] * 3, s.p.y + D[d][1] * 3, { stop: 99, hp: 8, mhp: 8 })); }, ok: s => !s.mons.length },
+  { t: '「たんけん」を おすと、自動で 見てまわって 道具も ひろいます。敵を見つけると 止まります。', hot: 'aAuto', set: (s, g) => { s.items.push(Object.assign(g.make('cookie'), { x: 21, y: 14 })); s.map[13 * 40 + 13] = 2; }, ok: s => s.p.bag.some(i => i.id === 'cookie') },
+  { t: '「かいだん」を おすと 階段まで歩きます。ついたら もう一度おして おりよう。', hot: 'aStairs', set: () => {}, ok: () => false },
+];
+function glow(id) { for (const e of document.querySelectorAll('.hot')) e.classList.remove('hot'); if (id) $(id).classList.add('hot'); }
+function lesson() {
+  stopAuto(); const g = new Game({ mode: 'easy', cls: 'hero', seed: 'lesson' }), s = g.s; run = { lesson: 1, step: -1, av: pref.av };
+  Object.assign(s, { map: Array(1200).fill(0), seen: Array(1200).fill(0), rooms: [{ x: 4, y: 10, w: 9, h: 7 }, { x: 18, y: 10, w: 8, h: 7 }], mons: [], items: [], traps: [], feats: [], stairs: { x: 23, y: 12 }, danger: null, twist: '', land: '', log: [] });
+  for (const r of s.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) s.map[y * 40 + x] = 1; for (let x = 14; x < 18; x++) s.map[13 * 40 + x] = 2; // 13 の道は「たんけん」の番で つながる
+  Object.assign(s.p, { x: 6, y: 13, face: 2 }); g.look(); start(g); lessonStep(); Snd.play('level');
+}
+function lessonStep() {
+  const s = game.s; s.ft = 1; if (s.p.hp < 10) s.p.hp = 10; if (run.step >= 0 && !LESSON[run.step].ok(s)) return;
+  const l = LESSON[++run.step]; l.set(s, game); game.look(); game.ev = []; if (run.step) Snd.play('level'); $('guide').replaceChildren(h('b', {}, `練習 ${run.step + 1}/${LESSON.length}`), h('span', {}, l.t)); glow(l.hot); view.resize(); view.refresh(); hud();
+}
+function lessonEnd() {
+  stopAuto(); release(); store.set('dg.helped', 1); Snd.play('win'); $('guide').hidden = true; const out = f => () => { toTitle(); if (f) f(); };
+  open([h('h2', {}, '練習おわり！'), h('p', {}, 'これで もう冒険に 出かけられます。5階ごとに主がいて、15階の大魔王をたおすと 我が家に平和がもどります。'), h('p', {}, 'わからない物は 長押しすると 説明が出ます。くわしくは「遊び方」で いつでも読めます。'), btns(btn('やさしい冒険に 出発する', out(() => begin('easy')), 'go'), btn('もう一度 練習する', out(lesson)), btn('タイトルへ', out()))], null); return true;
+}
+function toTitle() { stopAuto(); $('guide').hidden = true; glow(''); if (game && game.s.over) settleFallen(slot(game.s.mode)); // 結果を見る前に出ても記録する
   game = null; run = null; $('play').hidden = true; $('title').hidden = false; close(); title(); Snd.bgm('title'); }
-const zone = f => f > 30 ? 5 : f > 20 ? 4 : f > 15 ? 3 : f > 10 ? 2 : f > 5 ? 1 : 0, ZONE = ['床下', '台所の裏', '屋根裏', 'うらの我が家', 'ゆめの我が家', 'おもいでの我が家'];
-const zoneNow = () => zone(game.s.ext > 3 ? game.s.floor : Math.min(30, game.s.floor)); // 前の版で始めた冒険は、30階から先も「ゆめの我が家」のまま
-const music = () => Snd.bgm(game.s.mons.some(m => MON[m.id].boss && !m.ally) ? game.s.mons.some(m => m.mad && !m.ally) ? 'boss2' : 'boss' : ['area1', 'area2', 'area3', 'ura', 'dream', 'memory'][zoneNow()]);
+const zone = f => f > 40 ? 6 : f > 30 ? 5 : f > 20 ? 4 : f > 15 ? 3 : f > 10 ? 2 : f > 5 ? 1 : 0, ZONE = ['床下', '台所の裏', '屋根裏', 'うらの我が家', 'ゆめの我が家', 'おもいでの我が家', 'これからの我が家'];
+const zoneNow = () => zone(Math.min(game.s.ext > 4 ? 999 : game.s.ext > 3 ? 40 : 30, game.s.floor)); // 前の版で始めた冒険は、30階から先も「ゆめの我が家」のまま
+const music = () => Snd.bgm(game.s.mons.some(m => MON[m.id].boss && !m.ally) ? game.s.mons.some(m => m.mad && !m.ally) ? 'boss2' : 'boss' : ['area1', 'area2', 'area3', 'ura', 'dream', 'memory', 'future'][zoneNow()]);
 // 階についたときに、場所の名前を少しだけ出す(操作はとめない)
 function card() { const c = $('card'), f = game.s.floor; c.replaceChildren(h('small', {}, ZONE[zoneNow()]), h('b', {}, f + '階'), ...(f % 5 ? [] : [h('small', {}, '階の主が まちかまえている…')])); c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; clearTimeout(card.t); card.t = setTimeout(() => { c.hidden = true; }, 1100); }
 // 大きなできごとを帯で知らせる(操作はとめない)
@@ -151,6 +186,7 @@ function bossHud() {
 const whoami = () => Net.me ? Net.me.uid : 'guest';
 function firstMet(id) { const o = store.get('dg.first', {}) || {}; const v = (o[whoami()] || {})[id] || (o.guest || {})[id]; return Number.isInteger(v) ? v : 0; }
 function noteMet(old) {
+  if (run && run.lesson) return;
   const l = Object.keys(game.s.met).filter(id => !old.has(id) && !Net.meta.met[id]); if (!l.length) return;
   const o = store.get('dg.first', {}), all = o && typeof o === 'object' && !Array.isArray(o) ? o : {}, me = all[whoami()] || (all[whoami()] = {});
   for (const id of l) if (!me[id]) me[id] = game.s.floor; store.set('dg.first', all);
@@ -164,21 +200,23 @@ const BOSS = {
   b6: ['おかえり…。ずっと 待っていたよ。', 'ここにいれば、だれも なくならない。だから、帰らないで！'],
   b7: ['とまれ！ ここから先は、おもちゃ箱である！', '「また あとで」と言われて 何年…。遊ぶ日まで、だれも通すわけには いかんのだ！'],
   b8: ['…だれ？ もう ずっと、だれも わたしを ひらかなかったのに。', 'どうせ また わすれるんでしょう。それなら いっそ、まっ白に してしまおう！'],
+  b9: ['ちがう、ちがう！ 窓は もっと大きく。いや、やっぱり 小さく…。', 'まだ 完成していないのに、だれも 入れるわけには いかない！'],
+  b10: ['…はじめまして。わたしは、まだ だれも 見たことのない「明日」。', 'こわいでしょう？ だって、なにが おきるか わからないもの。それでも、ここを 通りたい？'],
 };
 function bossTalk(then) { const m = game.s.rpg && game.s.mons.find(m => MON[m.id].boss && !m.ally); if (!m || !BOSS[m.id]) return then && then(); talk(MON[m.id].e, m.n, BOSS[m.id], then); }
 
 // ---- 冒険中の表示 ----
 function hud() {
-  const s = game.s, p = s.p, st = [];
+  const s = game.s, p = s.p, st = []; if (s.cls === 'bard') st.push(game.onBeat() ? '♪つぎは強い！' : '♪'.repeat((p.beat || 0) + 1));
   $('hFloor').textContent = s.floor + '階'; $('hLv').textContent = 'Lv' + p.lv; $('hGold').textContent = p.gold + '円';
   $('mpBox').hidden = !s.rpg; $('mpBar').style.width = (p.mmp ? p.mp / p.mmp * 100 : 0) + '%'; $('mpText').textContent = `MP ${p.mp || 0} / ${p.mmp || 0}`; $('aLog').textContent = s.rpg ? 'じゅもん' : 'きろく'; $('aLog').disabled = !!s.rpg && !game.spells().length;
   document.querySelector('.hp').classList.toggle('low', p.hp <= p.mhp * .25);
   bossHud();
-  if (p.bless) st.push('おまもり'); if (p.guard > 0) st.push('守りアップ'); if (p.cheer > 0) st.push('応援中'); if (p.zest > 0) st.push('もりもり'); if (p.veil > 0) st.push('かくれみの'); if (p.poison) st.push('毒'); if (p.conf) st.push('混乱'); if (p.fast) st.push('すばやい'); if (p.slow) st.push('のろのろ'); if (p.str < p.mstr) st.push('ちから低下'); const land = landAt(game.ground(p)); if (land) st.push(land.t);
+  if (p.bless) st.push('おまもり'); if (p.guard > 0) st.push('守りアップ'); if (p.cheer > 0) st.push('応援中'); if (p.zest > 0) st.push('もりもり'); if (p.regen > 0) st.push('ぽかぽか'); if (p.veil > 0) st.push('かくれみの'); if (p.poison) st.push('毒'); if (p.conf) st.push('混乱'); if (p.fast) st.push('すばやい'); if (p.slow) st.push('のろのろ'); if (p.str < p.mstr) st.push('ちから低下'); const land = landAt(game.ground(p)); if (land) st.push(land.t);
   $('hState').textContent = st.join('・');
   $('hpBar').style.width = Math.max(0, p.hp / p.mhp * 100) + '%'; $('hpText').textContent = `HP ${p.hp} / ${p.mhp}`;
   $('foodBar').style.width = p.food + '%'; $('foodText').textContent = `おなか ${p.food}`; document.querySelector('.food').classList.toggle('low', p.food <= 20);
-  const on = onStairs(); $('stairsT').textContent = on ? 'おりる' : 'かいだん'; $('aStairs').className = on ? 'go' : '';
+  const on = onStairs(); $('stairsT').textContent = on ? 'おりる' : 'かいだん'; $('aStairs').classList.toggle('go', !!on);
   $('aStairs').disabled = !on && !(s.stairs && (s.seen[s.stairs.y * Dungeon.W + s.stairs.x]));
   const a = ammo(); $('aShoot').disabled = !a; $('shootN').textContent = a ? `うつ ${a.n}` : 'うつ';
   const l = s.log.slice(-3); $('log').replaceChildren(...l.map((t, i) => h('p', { className: i === l.length - 1 ? 'new' : '' }, t)));
@@ -189,6 +227,7 @@ const ammo = () => game.s.p.bag.filter(i => ITEM[i.id].t === 'ammo').sort((a, b)
 // すべての行動はここを通る
 function act(a) {
   if (!game || game.s.over) return false;
+  if (run.lesson && a.t === 'stairs' && onStairs()) return lessonEnd();
   const hp0 = game.s.p.hp, low = game.s.p.mhp * .25, floor = game.s.floor, old = new Set(Object.keys(game.s.met)), used = game.act(a), ev = game.ev; game.ev = [];
   const moved = game.s.floor !== floor; if (moved) { view.setGame(game); music(); card(); }
   view.push(ev); view.refresh();
@@ -203,9 +242,9 @@ function act(a) {
   }
   if (game.s.p.hp > 0 && hp0 > low && game.s.p.hp <= low) { Snd.play('low'); buzz([40, 60, 40]); } // 体力が少なくなった合図
   else if (heard.has('boom')) buzz([30, 30, 50]); else if (heard.has('ouch')) buzz(20); else if (heard.has('warn')) buzz([15, 40, 15]); else if (heard.has('level') || heard.has('friend')) buzz([12, 30, 12]); else if (heard.has('crit')) buzz(12);
-  hud(); save();
+  hud(); save(); if (run.lesson) { if (game.s.over) { toTitle(); return used; } lessonStep(); return used; }
   if (game.s.over) { stopAuto(); release(); Snd.play(game.s.over.alive ? 'win' : 'over'); Snd.bgm(null); setTimeout(ending, 700); return used; }
-  const after = () => { if (dlg && game && !game.s.over) ({ shop, forge, clear: cleared, deep: deepEnd, last: lastEnd, goal: goalEnd, memo: id => memoTalk(id, perkTime), npc: quest, event })[dlg.w](dlg.f); else perkTime(); };
+  const after = () => { if (dlg && game && !game.s.over) ({ shop, forge, clear: cleared, deep: deepEnd, last: lastEnd, next: nextEnd, goal: goalEnd, memo: id => memoTalk(id, perkTime), npc: quest, event })[dlg.w](dlg.f); else perkTime(); };
   if (learn.length) { release(); talk(run.av, `レベル${game.s.p.lv}！`, learn, after); }
   else if (moved && game.s.floor % 5 === 0 && game.s.rpg) { release(); bossTalk(after); }
   else if (dlg || game.s.pick) { release(); after(); }
@@ -256,6 +295,7 @@ function peek(t) {
   else if (m && see && !m.hide) { const v = m.hp / m.mhp, w = [m.sleep > 0 && '眠っている', m.conf > 0 && '混乱', m.stop > 0 && '動けない', m.mad && '本気'].filter(Boolean); add(MON[m.id].e, (m.ally ? '仲間の' : '') + m.n + (m.ally ? `　Lv${m.lv}` : ''), MON[m.id].d, `体力は ${v > .99 ? '満タン' : v > .6 ? 'まだ多い' : v > .3 ? '半分くらい' : 'あと少し'}${w.length ? '・' + w.join('・') : ''}`); }
   const i = s.items.find(same), f = game.feat(t.x, t.y), tr = s.traps.find(o => same(o) && o.seen), g = landAt(s.map[k]);
   if (i && i.memo) add('かけら', 'おもいでのかけら', 'ひろうと、だれかの思い出が 1つ読める。');
+  else if (i && i.sea) add('きせつ', '季節の つつみ', 'ひろうと、いまの季節の「たからもの」が 見つかる。図鑑の「季節」に ならぶ。');
   else if (i && !i.grave) add(i.medal ? '🏅' : i.gold ? '🪙' : ITEM[i.id].e, i.medal ? '我が家のメダル' : i.gold ? `${i.gold}円` : game.nameOf(i), i.id ? info(i) : '');
   if (f) add(f.k === 'npc' ? QUEST[f.q].e : EVENT[f.k] ? EVENT[f.k].e : { shop: '🐻', forge: '⚒️', spring: '⛲', chest: '🎁' }[f.k], f.k === 'npc' ? QUEST[f.q].n : EVENT[f.k] ? EVENT[f.k].n : { shop: 'クマの店', forge: 'かじや', spring: 'いやしのいずみ', chest: '宝箱' }[f.k], '体当たりで 話したり 使ったりできる。');
   if (tr) l.push(h('h3', {}, `ワナ：${DungeonData.TRAP[tr.k].n}`));
@@ -292,6 +332,7 @@ $('cv').addEventListener('pointerup', e => {
   const near = game.feat(t.x, t.y) || game.mon(t.x, t.y);
   walk(() => game.route((x, y) => near ? Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 1 : x === t.x && y === t.y));
 });
+let toured = null; // 見てまわり終わった階
 function stopAuto() { clearTimeout(auto); auto = 0; $('aAuto').className = ''; }
 // 自動で歩く。next() が次の方向(-1で終わり)。何か起きたら止まる
 function walk(next, onEnd) {
@@ -313,7 +354,9 @@ function say(t) { game.msg(t); game.ev = []; hud(); }
 $('aAuto').onclick = () => {
   if (auto) return stopAuto(); if (!game || aim) return;
   if (game.foes().some(m => !m.sleep)) return say('敵が近くにいる！ たんけんは あとで。');
-  walk(() => game.explore(), () => say(game.s.stairs && !game.foes().length ? (e => e ? `この階は だいたい見た。「${EVENT[e.k].n}」が まだあるよ。` : 'この階は だいたい見てまわった。')(game.s.feats.find(f => EVENT[f.k] && !f.used && !f.st && game.s.seen[f.y * Dungeon.W + f.x])) : 'これ以上 進める場所がない。'));
+  const st = game.s.stairs, known = st && game.s.seen[st.y * Dungeon.W + st.x];
+  if (known && toured && toured.g === game && toured.f === game.s.floor && game.explore() < 0) { toured = null; return onStairs() ? say('階段の上にいる。「おりる」で つぎの階へ。') : $('aStairs').click(); } // 見おわった階で もう一度おすと、階段まで歩く
+  walk(() => game.explore(), () => (toured = { g: game, f: game.s.floor }) && say(game.s.stairs && !game.foes().length ? (e => e ? `この階は だいたい見た。「${EVENT[e.k].n}」が まだあるよ。` : 'この階は だいたい見てまわった。もう一度おすと 階段へ行くよ。')(game.s.feats.find(f => EVENT[f.k] && !f.used && !f.st && game.s.seen[f.y * Dungeon.W + f.x])) : 'これ以上 進める場所がない。'));
   if (auto) $('aAuto').className = 'go';
 };
 function goStairs() { act({ t: 'stairs' }); }
@@ -346,6 +389,9 @@ function event(n) { // イベント部屋
   if (f.k === 'well') return talk(v.e, v.n, [v.a, `${money}あと${3 - (f.n || 0)}回 投げられる。`], null, [pay('お金を 投げる'), no]);
   if (f.k === 'pot') return talk(v.e, v.n, [v.a, `あと${2 - (f.n || 0)}回 使えそうだ。`], null, [btn('まぜてみる', () => brew(n), 'go'), no]);
   if (f.k === 'quiz') { const z = QUIZ[f.q]; return talk(v.e, v.n, [v.a, z.q], null, [...f.o.map(o => btn(z.a[o], go(o))), no]); }
+  if (f.k === 'gacha') return talk(v.e, v.n, [v.a, `${money}あと${3 - (f.n || 0)}回 まわせる。`], null, [pay('まわす'), no]);
+  if (f.k === 'baby') { const l = game.s.p.bag.filter(i => ITEM[i.id].t === 'food').filter((i, n, a) => a.findIndex(x => x.id === i.id) === n).slice(0, 4), full = game.allies().length >= (game.s.cls === 'tamer' ? 3 : 2); return talk(v.e, v.n, [v.a, full ? '食べものを わけてあげる？（いまは 仲間が いっぱいなので、いっしょには行けない）' : '食べものを わけてあげれば、仲間になってくれるかもしれない。'], null, l.length ? [...l.map((i, n) => btn(`${game.nameOf(i)}を あげる`, go(i.u), n ? '' : 'go')), no] : [btn('いまは 食べものがない', close)]); }
+  if (f.k === 'wara') { const l = sorted().filter(i => ITEM[i.id].t === f.want), it = f.it; return talk(v.e, v.n, [v.a, `「きみの『${TYPE[f.want]}』を ひとつ くれたら、この『${ITEM[it.id].n}${it.plus > 0 ? '+' + it.plus : ''}』を あげよう」`], null, l.length ? [btn(`${TYPE[f.want]}を えらんで とりかえる`, () => open([head(v.e, 'なにを わたす？'), h('div', { className: 'list' }, ...l.map(i => row(ITEM[i.id].e, game.nameOf(i), info(i), '', go(i.u)))), btns(btn('やめる', close))]), 'go'), no] : [btn(`いまは ${TYPE[f.want]}を 持っていない`, close)]); }
   if (f.k === 'bell') return talk(v.e, v.n, [v.a], null, [btn('鐘を 鳴らす', go(), 'go'), no]);
   const it = game.s.p.bag.find(i => ITEM[i.id].t === 'food');
   talk(v.e, v.n, [v.a], null, it ? [btn(`${game.nameOf(it)}を おそなえする`, go(), 'go'), no] : [btn('いまは 食べものがない', close)]);
@@ -402,7 +448,8 @@ const ORDER = Object.keys(TYPE);
 const worn = i => [game.s.p.w, game.s.p.sh, game.s.p.rn].includes(i.u);
 function info(it) {
   const d = ITEM[it.id]; if (!game.isKnown(it.id)) return `${TYPE[d.t]}・使ってみるまで効果がわからない`;
-  if (it.ab) return [`${d.t === 'weapon' ? '強さ' : '守り'} ${d.v + it.plus}`, ...it.ab.map(a => ABN[a])].join('・');
+  const c = it.ab && !worn(it) && game.item(d.t === 'weapon' ? game.s.p.w : game.s.p.sh), n = c && d.v + it.plus - ITEM[c.id].v - c.plus; // いまの装備とくらべる
+  if (it.ab) return [`${d.t === 'weapon' ? '強さ' : '守り'} ${d.v + it.plus}${c ? `（いまより ${n > 0 ? '+' + n : n < 0 ? n : '±0'}）` : ''}`, ...it.ab.map(a => ABN[a])].join('・');
   return d.d || TYPE[d.t];
 }
 const sorted = () => game.s.p.bag.slice().sort((a, b) => worn(b) - worn(a) || ORDER.indexOf(ITEM[a.id].t) - ORDER.indexOf(ITEM[b.id].t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.u - b.u));
@@ -443,19 +490,23 @@ function forge(f, a) {
 function cleared() { talk(run.av, '', ['大魔王は けむりになって消えた。', '山のような靴下と、プリンの空き容器と、リモコン…。', 'なくしたものが 全部みつかった！'], home); }
 function deepEnd() { talk(MON.b6.e, 'あべこべハウス', ['…そうか。みんな、ちゃんと 帰る家が あるんだね。', 'ぼくは、だれも住まなくなった 部屋の ゆめ。', 'たまには あそびに来てよ。とびらは いつも 開けておくから。'], home); }
 function lastEnd() { talk(MON.b8.e, 'わすれんぼうアルバム', ['…めくってくれるの？ あ、これは はじめて歩いた日。これは みんなで笑った日。', 'わすれられたんじゃ なかった。いそがしくて、ちょっと お休みしていただけ なんだね。', 'さいごのページは、まだ まっ白。「ここは これからの分」って 書いてあるよ。', 'さあ、帰って つづきを つくっておいで。'], home); }
+function nextEnd() { talk(MON.b10.e, 'しらない明日', ['…まぶしい。きみたち、こわくないの？', '「わからない」って、「なんでも できる」って ことだったんだね。', 'じゃあ、わたしも 行ってみるよ。きみたちの ところへ。', 'また あした。かならず 会えるよ。'], home); }
 function goalEnd() { const r = RULES[game.s.rule], more = () => { close(); music(); perkTime(); }; Snd.play('win'); open([h('h2', {}, '目標たっせい！'), h('p', {}, `${MODE[r.kind]}「${r.n}」の 目標、${r.goal}階の主を たおした！ このまま帰ると 生還ボーナスがつきます。もっと先へ進んで、点をのばすこともできます。`), btns(btn('我が家に帰る', () => { close(); act({ t: 'home' }); }, 'go'), btn('まだまだ進む', more))], more); }
 function memoTalk(id, then) { const m = MEMO.find(m => m.id === id); if (!m) return then && then(); talk('かけら', `おもいで「${m.n}」`, m.p, then); }
-function home() { if (game.s.last && game.s.floor >= 40) { const more = () => { close(); music(); perkTime(); }; Snd.bgm('ending'); return open([h('h2', {}, 'おもいでの つづきへ'), h('p', {}, '40階の主と いっしょに、アルバムを さいごまで めくった。このまま我が家に帰る？ それとも、まだ先へ行ってみる？ 帰れば生還ボーナスがつきます。'), btns(btn('我が家に帰る', () => { close(); act({ t: 'home' }); }, 'go'), btn('まだまだ進む', more))], more); }
+function home() { if (game.s.next && game.s.floor >= 50) { const more = () => { close(); music(); perkTime(); }; Snd.bgm('ending'); return open([h('h2', {}, 'また あした！'), h('p', {}, '50階の主と いっしょに、朝を むかえた。ここまで来た冒険者は、ほんとうに すごい！ このまま我が家に帰れば、生還ボーナスがつきます。'), btns(btn('我が家に帰る', () => { close(); act({ t: 'home' }); }, 'go'), btn('まだまだ進む', more))], more); }
+  if (game.s.last && game.s.floor >= 40) { const more = () => { close(); music(); perkTime(); }; Snd.bgm('ending'); return open([h('h2', {}, 'おもいでの つづきへ'), h('p', {}, '40階の主と いっしょに、アルバムを さいごまで めくった。このまま我が家に帰る？ それとも、まだ先へ行ってみる？ 帰れば生還ボーナスがつきます。'), btns(btn('我が家に帰る', () => { close(); act({ t: 'home' }); }, 'go'), btn('まだまだ進む', more))], more); }
   const deep = game.s.deep && game.s.floor >= 30, more = () => { close(); music(); perkTime(); }; Snd.bgm('ending'); open([h('h2', {}, deep ? 'ゆめから さめた！' : '我が家に平和がもどった！'), h('p', {}, deep ? '30階の主と 友だちになった。このまま我が家に帰る？ それとも、まだ見ぬ ゆめの先へ行ってみる？ 帰れば生還ボーナスがつきます。' : '大魔王をたおした。このまま我が家に帰る？ それとも階段の先、うらの世界へ行ってみる？ 帰れば生還ボーナスがつきます。'), btns(btn('我が家に帰る', () => { close(); act({ t: 'home' }); }, 'go'), btn('まだまだ進む', more))], more); }
 
 // ---- おわり ----
 function report(g, r, word) {
-  const s = g.s, q = s.rule ? null : goalOf(String(s.date || '')), t = s.tally && { ...s.tally, goal: q && s.over[q.k] >= q.v ? 1 : 0, coin: s.over.coin || 0 }; Net.finish({ tally: t, pals: s.pals, bond: s.bond, combo: s.combos, memo: s.memos, id: r.id, mode: s.mode, date: s.date, cls: s.cls, avatar: r.av, over: s.over, relic: fell(g) ? g.relic() : null, word, met: s.met, got: s.got, magic: s.magic, friends: s.friends, medals: s.medals || 0, practice: !!r.practice });
+  const s = g.s, q = s.rule ? null : goalOf(String(s.date || '')), t = s.tally && { ...s.tally, goal: q && s.over[q.k] >= q.v ? 1 : 0, coin: s.over.coin || 0 }; Net.finish({ tally: t, pals: s.pals, bond: s.bond, combo: s.combos, memo: s.memos, more: s.more, sea: s.sea, id: r.id, mode: s.mode, date: s.date, cls: s.cls, avatar: r.av, over: s.over, relic: fell(g) ? g.relic() : null, word, met: s.met, got: s.got, magic: s.magic, friends: s.friends, medals: s.medals || 0, practice: !!r.practice });
 }
 const fell = g => !g.s.over.alive && g.s.over.cause.endsWith('やられた');
 function ending() {
   if (!game || !game.s.over) return;
   const g = game, o = g.s.over, r = run, grave = fell(g) && !isFair(g.s.mode), rl = RULES[g.s.rule], foe = fell(g) && Object.values(MON).find(m => o.cause === m.n + 'にやられた');
+  const jp = jobPt(g.s.cls), ju = jobLv(jp + Math.max(0, o.floor - (g.s.mode === 'ura' ? 15 : 0))), jobUp = ju > jobLv(jp) && h('p', { className: 'goal' }, `${CLS[g.s.cls].n}の うでまえが ${ju}に 上がった！`, h('span', {}, `　出発のとき：${JOBGET[ju - 1]}`)); // 記録をつける前の数で見る
+  const treasure = Object.keys(g.s.sea || {}).map(k => SEAITEM[k.slice(0, -1)][k.slice(-1) - 1]);
   let word = WORDS[0], sent = false;
   const done = then => () => { if (!sent) { sent = true; report(g, r, word); store.del(slot(g.s.mode)); } then(); };
   const words = h('div', { className: 'words' }), draw = () => words.replaceChildren(...WORDS.map(w => btn(w, () => { word = w; draw(); }, w === word ? 'sel' : '')));
@@ -464,14 +515,15 @@ function ending() {
   const gd = String(g.s.date || ''), gl = rl ? null : goalOf(gd), gday = gd === today() ? '今日' : `${+gd.slice(5, 7)}/${+gd.slice(8)}`;
   const goal = gl && h('p', { className: 'goal' }, `${gday}のお題「${gl.n}」`, h('span', {}, o[gl.k] >= gl.v ? '　達成！' : `　${o[gl.k] || 0}/${gl.v}`));
   const cheers = CHEER[cheerKind(o)], cheer = h('p', { className: 'cheer' }, cheers[Math.floor(Math.random() * cheers.length)]);
-  open([h('h2', {}, o.last ? 'おもいでの奥まで 制覇！' : o.deep ? 'ゆめの奥まで 制覇！' : o.clear ? 'ダンジョン制覇！' : o.goal ? '目標たっせい！' : o.alive ? 'おかえりなさい' : '冒険はここまで'), h('p', {}, `${o.floor}階で${o.cause}`), h('div', { className: 'score' }, o.score.toLocaleString() + '点'), goal, rl ? h('p', { className: 'goal' }, `${MODE[rl.kind]}「${rl.n}」`, h('span', {}, o.goal ? `　${rl.goal}階の主を たおした！` : `　目標は ${rl.goal}階の主`)) : null, cheer, foe ? h('p', { className: 'tip' }, h('b', {}, `${foe.n}の ひみつ：`), foe.d) : null,
-    h('p', { className: 'dim' }, `Lv${o.lv}・${o.kills}匹たおした・${o.gold}円・${o.turn}ターン${g.s.medals ? `・メダル${g.s.medals}枚` : ''}${r.practice ? '（練習なので記録なし）' : ''}`), partsBox(o), o.coin ? h('p', { className: 'dim' }, `持ち帰ったお金 ${o.coin.toLocaleString()}円は、村の鍛冶屋の うでを上げます。`) : null,
+  open([h('h2', {}, o.next ? 'これからの奥まで 制覇！' : o.last ? 'おもいでの奥まで 制覇！' : o.deep ? 'ゆめの奥まで 制覇！' : o.clear ? 'ダンジョン制覇！' : o.goal ? '目標たっせい！' : o.alive ? 'おかえりなさい' : '冒険はここまで'), h('p', {}, `${o.floor}階で${o.cause}`), h('div', { className: 'score' }, o.score.toLocaleString() + '点'), goal, rl ? h('p', { className: 'goal' }, `${MODE[rl.kind]}「${rl.n}」`, h('span', {}, o.goal ? `　${rl.goal}階の主を たおした！` : `　目標は ${rl.goal}階の主`)) : null, cheer, foe ? h('p', { className: 'tip' }, h('b', {}, `${foe.n}の ひみつ：`), foe.d) : null,
+    h('p', { className: 'dim' }, `Lv${o.lv}・${o.kills}匹たおした・${o.gold}円・${o.turn}ターン${g.s.medals ? `・メダル${g.s.medals}枚` : ''}${r.practice ? '（練習なので記録なし）' : ''}`), jobUp || null, treasure.length ? h('p', { className: 'goal' }, `見つけた季節のたからもの：${treasure.join('・')}`) : null, partsBox(o), o.coin ? h('p', { className: 'dim' }, `持ち帰ったお金 ${o.coin.toLocaleString()}円は、村の鍛冶屋の うでを上げます。`) : null,
     grave ? [h('h3', {}, 'お墓に残すひとこと'), h('p', { className: 'dim' }, '家族が同じ階に来ると、お墓が見つかることがあります。いちばん良い装備を形見に残します。'), words] : null,
     btns(btn('ランキングを見る', done(() => { const m = g.s.mode; toTitle(); rank(m, g.s.date); }), 'go'), btn('タイトルへ', done(toTitle)))].flat(), null);
 }
 $('menu').onclick = () => {
   if (!game || aim) return;
-  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), h('div', { className: 'btns two' }, ...soundBtns(() => $('menu').onclick()), btn(`振動：${pref.vib === false ? 'オフ' : 'オン'}`, () => { pref.vib = pref.vib === false; store.set('dg.pref', pref); buzz(30); $('menu').onclick(); }), btn(`歩く速さ：${pref.quick ? 'はやい' : 'ふつう'}`, () => { pref.quick = !pref.quick; store.set('dg.pref', pref); $('menu').onclick(); })), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', help), game.canHome() ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
+  if (run.lesson) return open([h('h2', {}, 'メニュー'), btns(btn('練習にもどる', close, 'go'), ...soundBtns(() => $('menu').onclick()), btn('練習を やめる', toTitle))]);
+  open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go'), h('div', { className: 'btns two' }, ...soundBtns(() => $('menu').onclick()), btn(`振動：${pref.vib === false ? 'オフ' : 'オン'}`, () => { pref.vib = pref.vib === false; store.set('dg.pref', pref); buzz(30); $('menu').onclick(); }), btn(`歩く速さ：${pref.quick ? 'はやい' : 'ふつう'}`, () => { pref.quick = !pref.quick; store.set('dg.pref', pref); $('menu').onclick(); })), btn(`矢印の場所：${pref.side === 'right' ? '右' : '左'}`, () => { pref.side = pref.side === 'right' ? 'left' : 'right'; store.set('dg.pref', pref); side(); $('menu').onclick(); }), btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', () => help()), game.canHome() ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
 };
 
 // ---- ランキング・図鑑・遊び方 ----
@@ -512,11 +564,17 @@ function records(tab) {
   const b = Net.records(), kills = Object.values(m.met).reduce((a, n) => a + Math.max(0, n - 1), 0), v = [['冒険した回数', `${m.runs}回`], ['いちばん深い階', `${m.best}階`], ['制覇した回数', `${m.clearCount}回`], ['たおした数', `${kills.toLocaleString()}匹`], ['仲間にした数', `${m.friends}匹`]];
   open([h('h2', {}, '冒険の記録'), tabs, h('dl', { className: 'facts' }, ...v.flatMap(([a, x]) => [h('dt', {}, a), h('dd', {}, x)])),
     h('h3', {}, '冒険ごとの最高記録'), h('div', { className: 'list' }, ...['normal', 'easy', 'daily', 'week', 'month', 'ura'].map(k => line({ normal: '🏏', easy: '🍙', daily: '🌟', week: '🏅', month: 'かがみのたて', ura: '👾' }[k], MODE[k], b.mode[k]))),
-    h('h3', {}, '職業ごとの最高記録'), h('div', { className: 'list' }, ...Object.keys(CLS).map(c => line(CLS[c].e, CLS[c].n, b.cls[c]))), btns(btn('とじる', close))]);
+    h('h3', {}, '職業ごとの最高記録'), h('div', { className: 'list' }, ...Object.keys(CLS).map(c => line(CLS[c].e, CLS[c].n, b.cls[c]))), h('h3', {}, '職業の うでまえ'), h('p', { className: 'dim' }, 'その職業で進んだ階の合計で 上がります。今回の更新（2026年12月30日）のあとの冒険から数えます。出発のときの とくてんは、今日・今週・今月のダンジョンでは つきません。'),
+    h('div', { className: 'list' }, ...Object.keys(CLS).map(c => { const n = jobPt(c), v = jobLv(n); return row(CLS[c].e, `${CLS[c].n}　うでまえ ${v}`, (v ? `出発のとき：${JOBGET.slice(0, v).join('・')}` : 'まだ これから') + (v < JOB.length ? `／つぎは「${JOBGET[v]}」` : ''), v < JOB.length ? `${n} / ${JOB[v]}階` : `${n}階`); })), btns(btn('とじる', close))]);
 }
 function dex(tab) {
   const m = Net.meta, s = game ? game.s : { met: {}, got: {} }, mon = tab !== 'item', now = (k, id) => !!((m[k] || {})[id] || (s[k + 's'] || {})[id]);
-  const tabs = h('div', { className: 'tabs five' }, btn('モンスター', () => dex(), !tab ? 'sel' : ''), btn('道具', () => dex('item'), tab === 'item' ? 'sel' : ''), btn('スタンプ', () => dex('stamp'), tab === 'stamp' ? 'sel' : ''), btn('コンビ', () => dex('combo'), tab === 'combo' ? 'sel' : ''), btn('おもいで', () => dex('memo'), tab === 'memo' ? 'sel' : ''));
+  const tabs = h('div', { className: 'tabs five' }, btn('モンスター', () => dex(), !tab ? 'sel' : ''), btn('道具', () => dex('item'), tab === 'item' ? 'sel' : ''), btn('スタンプ', () => dex('stamp'), tab === 'stamp' ? 'sel' : ''), btn('コンビ', () => dex('combo'), tab === 'combo' ? 'sel' : ''), btn('おもいで', () => dex('memo'), tab === 'memo' ? 'sel' : ''), btn('季節', () => dex('sea'), tab === 'sea' ? 'sel' : ''));
+  if (tab === 'sea') { // 季節のたからもの。いまの季節をいちばん上に
+    const sn = seasonOf(today()), got = k => !!((m.sea || {})[k] || (s.sea || {})[k]), all = SEASON.flatMap(a => seaKeys(a.id)), l = SEASON.slice().sort((a, b) => (b === sn) - (a === sn));
+    return open([h('h2', {}, `季節のたからもの　${all.filter(got).length} / ${all.length}`), tabs, h('p', { className: 'dim' }, 'その季節の間に「ふつう・やさしい・うら」の冒険をすると、ダンジョンの2階から先で つつみが見つかります。1つの季節に3つずつ。来年も また集められます。'),
+      h('div', { className: 'list' }, ...l.map(a => { const ks = seaKeys(a.id), n = ks.filter(got).length, d = v => +v.slice(0, 2) + '/' + +v.slice(3), r = row(n ? 'きせつ' : '❔', a.n + (a === sn ? '（いま）' : ''), ks.map((k, i) => got(k) ? SEAITEM[a.id][i] : '？？？').join('・'), `${n} / 3`); r.querySelector('.m').append(h('small', { className: 'where' }, `${d(a.from)}〜${d(a.to)}`)); if (!n) r.classList.add('yet'); return r; })), btns(btn('とじる', close))]);
+  }
   if (tab === 'combo') { // 見つけたコンビ。まだのものは ヒントだけ
     const ok = COMBO.filter(c => now('combo', c.id));
     return open([h('h2', {}, `仲間のコンビ　${ok.length} / ${COMBO.length}`), tabs, h('p', { className: 'dim' }, 'つぎの なかまのうち、ちがう2匹が いっしょにいると コンビになります。'),
@@ -546,34 +604,60 @@ function dex(tab) {
   open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs, mon ? h('p', { className: 'dim' }, `${spot}　名前をタップすると くわしく見られます。`) : null,
     h('div', { className: 'list' }, ...ids.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) return row('❔', '？？？', ''); const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '', mon ? () => page(id) : undefined); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}`)); return r; })), btns(btn('とじる', close))]);
 }
-function help() {
-  const p = t => h('p', {}, t), t = x => h('h3', {}, x);
-  open([h('h2', {}, '遊び方'), p('自分が1回動くと、敵も1回動きます。止まっている間は誰も動かないので、ゆっくり考えて大丈夫。'),
-    t('うごく・たたかう'), p('矢印ボタンか、地図をタップ。地図の上で指をすべらせても歩けます。矢印の場所はメニューで左右を選べます。敵のいる方向へ進むと攻撃します。遠くをタップするとそこまで歩きます。「たんけん」は自動で見てまわり、敵を見つけると止まります。'),
-    t('困ったら'), p('囲まれたら通路に下がって1匹ずつ。まんなかの●は足ぶみで、体力が少しずつ回復します。あやしい草や杖は、ピンチの前に試しておくと安心です。'),
-    t('じゅもん'), p('レベルが上がると覚えます。覚えるじゅもんは職業ごとにちがいます。MPは歩いていると少しずつ戻ります。'),
-    t('宝箱と旅人'), p('宝箱は、体当たりであけます。頭に「！」が出ている旅人は、たのみごとを聞くとお礼をくれます。ダンジョンで見つけた「我が家のメダル」は、ためると冒険に持っていけるおくりものが増えます。'),
-    t('ふしぎな部屋'), p('2階から先では、うらない師・ねがいの井戸・ためしの鐘・おじぞうさまに出会うことがあります。体当たりで話しかけて、どうするか選びましょう。'),
-    t('水・ようがん・しげみ'), p('水の中では炎が弱く、かみなりが強くなります。ようがんは ふむと熱いので、よけて歩きましょう。しげみに入ると、遠くの敵にねらわれません。気になる場所や敵は、長押しすると説明が出ます。'),
-    t('まぜまぜなべ'), p('草・巻物・食べものを2つまぜて、べつの物に変えられます。やくそうを2つで 大やくそう。ほかの組み合わせも ためしてみましょう。'),
-    t('こおりの床'), p('矢印で のると、まっすぐ すべります。「たんけん」や、行きたい場所のタップで歩くと すべりません。炎で とかすこともできます。'),
-    t('今週・今月のとくべつ'), p('週と月で 条件がかわるダンジョンです。家族みんな同じ地形・同じ職業で、何度でも挑戦できます。いちばん良い記録が 順位にのります。'),
-    t('おもいでのかけら'), p('写真の形をした おとしもの。ひろうと、この家の思い出が 1話ずつ読めます。集めた話は 図鑑で読みかえせます。'),
-    t('村の鍛冶屋・占い・つり'), p('冒険で持ち帰ったお金の合計がふえると、鍛冶屋が 出発のときの装備を強くしてくれます。占いの館では1日1回、つぎの冒険の運を占えます。池では つりが楽しめます。'),
-    t('なかま'), p('弱らせた敵に、なかまクッキーを投げると仲間になることがあります。仲間は、敵だったときの特技で助けてくれます。メニューの「仲間のようす」で見られ、見つけた「かざり」をもたせられます。1つの階で1回 なでられ、なつきがハート3つになると、村の牧場から いっしょに出発できます。相性のいい2匹は「コンビ」になって、いいことが起きます。'),
-    t('ボス'), p('5階ごとにボスがいます。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。たおすと「ひらめき」を3つの中から1つえらべます。'),
-    t('うらの冒険'), p('15階の大魔王をたおすと、16階から始まる「うらの冒険」で遊べます。21階から先は「ゆめの我が家」。31階から先は「おもいでの我が家」。5階ごとに 新しい主が まっています。'),
-    t('たおれたら'), p('レベルも道具もなくなり、最初からです。図鑑と新しい職業は残ります。とちゅうでやめても、続きから遊べます。'), btns(btn('とじる', close, 'go'))]);
+// 遊び方は章に分けて、知りたいところだけ読めるようにする
+const HELP = [
+  ['🌂', 'はじめに', '5つだけ おぼえれば 遊べます', [
+    ['順番にうごく', '自分が1回動くと、敵も1回動きます。止まっている間は誰も動かないので、ゆっくり考えて大丈夫。'],
+    ['歩く・たたかう', '矢印ボタンか、地図をタップ。敵のいる方向へ進むと攻撃します。遠くをタップするとそこまで歩き、地図の上で指をすべらせても歩けます。'],
+    ['たんけん', '自動で見てまわり、敵を見つけると止まります。見おわった階で もう一度おすと、階段まで歩きます。'],
+    ['困ったら', '囲まれたら通路に下がって1匹ずつ。まんなかの●は足ぶみで、体力が少しずつ回復します。体力が半分より少ないと、「もちもの」の一番上に「いそいで回復」が出ます。'],
+    ['たおれたら', 'レベルも道具もなくなり、最初からです。図鑑や新しい職業、村のものは残ります。とちゅうでやめても、続きから遊べます。']]],
+  ['⚔️', 'たたかいと道具', 'じゅもん・草・杖・ボス', [
+    ['じゅもん', 'レベルが上がると覚えます。覚えるじゅもんは職業ごとにちがいます。MPは歩いていると少しずつ戻ります。'],
+    ['正体のわからない道具', 'あやしい草や杖は、元気なうちに試しておくと安心です。巻物は「しきべつの巻物」で全部わかります。'],
+    ['装備', 'もちもので「いまより +3」のように、今の装備とくらべられます。'],
+    ['ボス', '5階ごとにボスがいます。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。たおすと「ひらめき」を3つの中から1つえらべます。'],
+    ['長押し', '気になる場所や敵を長押しすると、説明が出ます。']]],
+  ['⚔️', '職業', '6つの職業と うでまえ', [
+    ...Object.values(CLS).map(c => [c.n, c.d + '。' + (c.un ? `（${c.un}と使える）` : '')]),
+    ['おんがくかの 4拍子', '1回うごくたびに 拍が進みます。画面の上に「♪つぎは強い！」と出たときに たたくと、大きなダメージ。足ぶみや移動でも 拍は進むので、タイミングを合わせましょう。'],
+    ['うでまえ', 'その職業で進んだ階の合計で上がり、出発のときに とくをします。「冒険の記録」で見られます。']]],
+  ['🐶', 'なかま', '仲間にする・なでる・コンビ', [
+    ['仲間にする', '弱らせた敵に、なかまクッキーを投げると仲間になることがあります。敵だったときの特技で助けてくれます。'],
+    ['まいごの子', 'たまごのカラをかぶった子に 食べものをあげると、仲間になってくれます。'],
+    ['なつき', 'メニューの「仲間のようす」で、1つの階で1回なでられます。ハート3つになると、村の牧場から いっしょに出発できます。ときどき、道具を ひろってきてくれます。'],
+    ['かざりとコンビ', '見つけた「かざり」をもたせると強くなります。相性のいい2匹は「コンビ」になって、いいことが起きます。']]],
+  ['🎁', 'ダンジョンの中', '宝箱・ふしぎな部屋・地形', [
+    ['宝箱と旅人', '宝箱は、体当たりであけます。頭に「！」が出ている旅人は、たのみごとを聞くとお礼をくれます。'],
+    ['ふしぎな部屋', 'うらない師・ねがいの井戸・ためしの鐘・おじぞうさま・ものしり石像・ガチャガチャ・わらしべさん。体当たりで話しかけて、どうするか選びましょう。'],
+    ['まぜまぜなべ', '草・巻物・食べものを2つまぜて、べつの物に変えられます。やくそうを2つで 大やくそう。'],
+    ['水・ようがん・しげみ', '水の中では炎が弱く、かみなりが強くなります。ようがんは ふむと熱いので、よけて歩きましょう。しげみに入ると、遠くの敵にねらわれません。'],
+    ['こおりの床', '矢印で のると、まっすぐ すべります。「たんけん」や、行きたい場所のタップで歩くと すべりません。'],
+    ['砂ば', 'その場で 足ぶみ（●）すると ほれます。お金や道具が 出ることがあります。1つの砂で1回だけ。'],
+    ['おもいでのかけら・季節のつつみ', 'かけらを ひろうと、この家の思い出が 1話ずつ読めます。つつみからは、その季節だけの たからものが 出ます。どちらも図鑑で見られます。']]],
+  ['🏅', '冒険の種類と村', 'とくべつダンジョン・畑・あそび小屋', [
+    ['今日のダンジョン', '家族みんな同じ地形で勝負。記録は1日1回、そのあとは練習できます。'],
+    ['今週・今月のとくべつ', '週と月で 条件がかわります。何度でも挑戦でき、いちばん良い記録が 順位にのります。'],
+    ['うらの冒険', '15階の大魔王をたおすと、16階から始まる「うらの冒険」で遊べます。21階から「ゆめの我が家」、31階から「おもいでの我が家」、41階から「これからの我が家」。'],
+    ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
+    ['あそび小屋', '絵あわせと ほこりたたきが遊べます。1日1回、つぎの冒険の おこづかいが もらえます。'],
+    ['鍛冶屋・占い・つり・宿屋', '持ち帰ったお金の合計で、鍛冶屋が装備を強くしてくれます。占いは1日1回。つりは池で。宿屋のごちそうは スタンプの数で増えます。']]],
+];
+function help(n) {
+  const c = HELP[n], again = btn('はじめての練習をする', () => { close(); lesson(); });
+  if (!c) return open([h('h2', {}, '遊び方'), h('p', {}, '自分が1回動くと、敵も1回動きます。あわてなくて 大丈夫。知りたいところを えらんでください。'), h('div', { className: 'list' }, ...HELP.map((a, i) => row(a[0], a[1], a[2], '', () => help(i)))), btns(game ? null : again, btn('とじる', close, 'go'))]);
+  open([head(c[0], c[1]), ...c[3].flatMap(([a, b]) => [h('h3', {}, a), h('p', {}, b)]), btns(HELP[n + 1] ? btn(`つぎ：${HELP[n + 1][1]}`, () => help(n + 1)) : null, btn('遊び方の もくじ', () => help()), btn('とじる', close, 'go'))], () => help());
 }
 // ---- 冒険の村 ----
 let village = null;
-const TIPS = ['ほこり大王は 力をためると床が赤くなるの。赤くない床へ 逃げるのよ。', 'あやしい草は、元気なうちに飲んで たしかめておくと安心よ。', '囲まれたら 通路に下がりなさい。1匹ずつなら こわくないわ。', '店の人は、いらない装備も 買いとってくれるわよ。', '弱らせてから なかまクッキーを投げると、仲間になりやすいの。', 'かじやでは、のこしたい装備を さきに選ぶのよ。', 'おなかがすいたら 早めにおにぎりを食べなさいね。', 'じゅもんのMPは、歩いていると 少しずつ戻るのよ。', 'おじぞうさまに 食べものをおそなえすると、ピンチのとき まもってくれるわ。', 'ためしの鐘は、元気なときだけ 鳴らしなさいね。ほうびは いいものよ。', 'やくそうを2つ まぜまぜなべに入れると、大やくそうに なるのよ。', 'しげみに かくれると、遠くから ねらわれないの。', '水の中の敵には、かみなりが よく効くわ。', 'めざましガンガンが カチカチ言いだしたら、鳴る前に たおしなさいね。', '宿屋の ごちそうは、スタンプが増えると 種類も増えるのよ。', '仲間は 階ごとに なでてあげなさいね。なつくと、村から いっしょに出かけられるの。', '主をたおすと ひらめくことがあるの。いまの自分に 足りないものを えらぶのよ。', 'スリッパに けとばされたくなければ、かべを背にするの。', 'こおりの床で すべりたくないときは、行きたい場所を タップするのよ。', 'じしゃくまんに 矢は効かないわ。じゅもんか、直接たたくの。', '相性のいい仲間が2匹そろうと、コンビに なるそうよ。', '冒険で ひろったお金は むだにならないの。鍛冶屋さんの うでが上がるのよ。', '池で その日はじめて さかなをつると、やいて 持たせてくれるわ。'];
+const TIPS = ['ほこり大王は 力をためると床が赤くなるの。赤くない床へ 逃げるのよ。', 'あやしい草は、元気なうちに飲んで たしかめておくと安心よ。', '囲まれたら 通路に下がりなさい。1匹ずつなら こわくないわ。', '店の人は、いらない装備も 買いとってくれるわよ。', '弱らせてから なかまクッキーを投げると、仲間になりやすいの。', 'かじやでは、のこしたい装備を さきに選ぶのよ。', 'おなかがすいたら 早めにおにぎりを食べなさいね。', 'じゅもんのMPは、歩いていると 少しずつ戻るのよ。', 'おじぞうさまに 食べものをおそなえすると、ピンチのとき まもってくれるわ。', 'ためしの鐘は、元気なときだけ 鳴らしなさいね。ほうびは いいものよ。', 'やくそうを2つ まぜまぜなべに入れると、大やくそうに なるのよ。', 'しげみに かくれると、遠くから ねらわれないの。', '水の中の敵には、かみなりが よく効くわ。', 'めざましガンガンが カチカチ言いだしたら、鳴る前に たおしなさいね。', '宿屋の ごちそうは、スタンプが増えると 種類も増えるのよ。', '仲間は 階ごとに なでてあげなさいね。なつくと、村から いっしょに出かけられるの。', '主をたおすと ひらめくことがあるの。いまの自分に 足りないものを えらぶのよ。', 'スリッパに けとばされたくなければ、かべを背にするの。', 'こおりの床で すべりたくないときは、行きたい場所を タップするのよ。', 'じしゃくまんに 矢は効かないわ。じゅもんか、直接たたくの。', '相性のいい仲間が2匹そろうと、コンビに なるそうよ。', '冒険で ひろったお金は むだにならないの。鍛冶屋さんの うでが上がるのよ。', '池で その日はじめて さかなをつると、やいて 持たせてくれるわ。', '砂の上で 足ぶみすると、いいものが 出てくることがあるの。', 'ゆきだるまんには 炎が よく効くのよ。', 'まねっこインコの前では、じゅもんを となえないこと。', '畑の作物は、冒険に1つ 持っていけるわ。水やりを わすれずにね。', 'ふくらみフーセンは、小さいうちに たたくのよ。', '同じ職業で たくさん歩くと、うでまえが上がるの。出発が 楽になるわ。'];
 // 村に住んでいる人。立つ場所は決まっている
-const LIVE = [{ e: '👨', n: 'つりびと', x: 8, y: 11, live: 'fish' }, { e: '👧', n: 'むらの子', x: 1, y: 4, live: 'kid' }, { e: '🧙', n: 'たびの本屋', x: 10, y: 8, live: 'sage' }];
+const LIVE = [{ e: '👨', n: 'つりびと', x: 8, y: 11, live: 'fish' }, { e: '👧', n: 'むらの子', x: 1, y: 4, live: 'kid' }, { e: '🧙', n: 'たびの本屋', x: 10, y: 8, live: 'sage' }, { e: '👨', n: 'はたけの人', x: 5, y: 15, live: 'farm' }];
 function lines(k) { // いまの記録と季節で、話すことが変わる
   const m = Net.meta, md = today().slice(5), pick = a => a[Math.floor(Math.random() * a.length)];
   const sn = seasonOf(today()); if (md === '12-31') return ['今日は おおみそか。', 'ほこり大王を たおせば、これが ほんとうの大そうじだね。'];
   if (sn && (sn.id === 'newyear' || Math.random() < .35)) return pick(sn.say);
+  if (k === 'farm') { const now = Object.keys(CROP).filter(c => CROP[c].m.includes(+today().slice(5, 7))); return pick([[`いまが旬なのは ${now.map(c => ITEM[c].n).join('と ')}だよ。`, '旬のものは、1度に2つ とれるんだ。'], ['水をやった日は、1日ぶん はやく育つ。', '毎日 少しずつが いちばんさ。'], ['たくさん収穫すると、新しいたねを わけてあげるよ。', 'メロンは とっておきだ。']]); }
   if (k === 'fish') return pick([['つれないなあ…。', '水の中にいる敵には、かみなりが よく効くんだ。つりには使わないけどね。'], ['この池には、なくした長ぐつが すんでいるらしい。'], [`きみは 最高${m.best || 0}階まで行ったのか。`, m.best >= 10 ? 'もう りっぱな冒険者だね。' : '5階ごとに 主がいる。元気なうちに いどむんだよ。']]);
   if (k === 'kid') { const n = Object.keys(m.pals || {}).length; return pick([[n ? `牧場に ${n}種類も お友だちがいるんだね！ いいなあ。` : '仲間を見つけたら、なかま牧場に あそびに来るんだよ。'], ['大きくなったら、床下の勇者になるんだ！'], [m.medals ? `メダル ${m.medals}枚！ ぴかぴかだ！` : 'メダルって 見たことある？ ダンジョンに落ちてるんだって。']]); }
   const all = DungeonData.RECIPE, r = all[Math.floor(Math.random() * all.length)];
@@ -587,7 +671,7 @@ function folk() {
 function enterVillage() {
   Snd.unlock(); Snd.bgm('village'); if (!village) village = new DungeonVillage($('vcv'), { place, talk: chat });
   $('title').hidden = true; $('village').hidden = false; window.scrollTo(0, 0);
-  const sn = seasonOf(today()); $('season').textContent = sn ? `いまの村：${sn.n}` : ''; village.start(pref.av, folk(), teamLv(Net.family()), sn ? sn.id : '');
+  farmDraw(); const sn = seasonOf(today()); $('season').textContent = sn ? `いまの村：${sn.n}` : ''; village.start(pref.av, folk(), teamLv(Net.family()), sn ? sn.id : '');
 }
 function leaveVillage() { if (village) village.stop(); $('village').hidden = true; }
 function chat(p) {
@@ -601,7 +685,7 @@ function chat(p) {
   const r = p.r; talk(p.e, p.n, [r.clear ? `大魔王を たおしたよ！ ${r.score.toLocaleString()}点だった。` : r.alive ? `${r.floor}階から 生きて帰ってきたよ。${r.score.toLocaleString()}点！` : `${r.floor}階で ${r.cause}…。きみなら もっと先へ行ける！`]);
 }
 function place(k) {
-  if (k === 'medal') return medals(); if (k === 'book') return dex(); if (k === 'board') return rank(); if (k === 'inn') return inn(); if (k === 'ranch') return ranch(); if (k === 'smith') return smith(); if (k === 'luck') return fortune(); if (k === 'pond') return pond();
+  if (k === 'medal') return medals(); if (k === 'book') return dex(); if (k === 'board') return rank(); if (k === 'inn') return inn(); if (k === 'ranch') return ranch(); if (k === 'smith') return smith(); if (k === 'luck') return fortune(); if (k === 'pond') return pond(); if (k === 'farm') return farm(); if (k === 'toy') return toyhouse();
   if (k === 'spring') return talk(pref.av, '', ['すんだ水が わいている。', 'きっと いい冒険になる気がした。']);
   const go = palNow(), saved = SLOTS.map(s => [s, readSave(s)]).filter(s => s[1]);
   talk(pref.av, '我が家', [`床下の扉が 光っている…。${go ? `${MON[go].n}が となりで 待っている。` : ''}どうする？`], null, [...saved.map(([s, v]) => btn(`つづきから（${MODE[v.s.mode]} ${v.s.floor}階）`, () => { close(); resume(s); }, 'go')),
@@ -640,7 +724,8 @@ function fortune() { // 占いの館: 1日1回、ふせた3枚から1枚
   open([head('カード', '占いの館'), h('p', {}, '「1日1回、あなたの運を 見てあげる。気になるカードを 1枚えらんで」'), h('div', { className: 'cards' }, ...ids.map((k, i) => { const b = h('button', { onclick: () => { pref.luck = { day: today(), id: k, used: 0 }; store.set('dg.pref', pref); Snd.play('card'); fortune(); } }, face('カード')); b.setAttribute('aria-label', `${i + 1}枚目のカード`); return b; })), btns(btn('また あとで', close))]);
 }
 // ---- つりぼり ---- 記録は この端末の中だけ(dg.fish)
-function fishLog(save) { const o = store.get('dg.fish', {}), all = o && typeof o === 'object' && !Array.isArray(o) ? o : {}, v = all[whoami()], me = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; if (save) { all[whoami()] = save(me) || me; store.set('dg.fish', all); return all[whoami()]; } return me; }
+const fishLog = save => ownLog('dg.fish', save);
+function ownLog(key, save) { const o = store.get(key, {}), all = o && typeof o === 'object' && !Array.isArray(o) ? o : {}, v = all[whoami()], me = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; if (save) { all[whoami()] = save(me) || me; store.set(key, all); return all[whoami()]; } return me; }
 const fishOf = (o, k) => { const v = o[k]; return v && Number.isFinite(v.n) && v.n > 0 ? { n: Math.floor(v.n), max: Number.isFinite(v.max) ? v.max : 0 } : null; };
 let castN = 0;
 function pond() {
@@ -663,12 +748,67 @@ function cast() {
   const n = Math.floor(Math.random() * 3); let t = 900; for (let i = 0; i < n; i++) { t += 500 + Math.random() * 900; wait(() => { sea.classList.add('nibble'); say('ちょん…（まだ まだ）'); }, t); wait(() => { sea.classList.remove('nibble'); say('しずかに まつ…'); }, t + 320); t += 320; } wait(bite, t + 600 + Math.random() * 1600);
   Snd.play('well'); open([head('やきざかな', 'つりぼり'), sea, btns(pull, btn('つり手帳にもどる', pond))]);
 }
+// ---- 畑 ---- 記録は この端末の中だけ(dg.farm)。p=うね3つ n=収穫した数 bag=とってある作物
+const isCrop = c => typeof c === 'string' && Object.hasOwn(CROP, c), whole = v => Number.isFinite(v) ? Math.max(0, Math.min(9999, Math.floor(v))) : 0;
+function farmNow() { const o = ownLog('dg.farm'), l = Array.isArray(o.p) ? o.p : [], bag = {}; for (const c in CROP) { const n = whole((o.bag || {})[c]); if (n) bag[c] = n; }
+  return { p: [0, 1, 2].map(i => { const v = l[i]; return v && isCrop(v.c) && !Number.isNaN(Date.parse(v.day)) ? { c: v.c, day: v.day, w: whole(v.w), wd: v.wd } : null; }), n: whole(o.n), bag }; }
+function farmSet(f) { const o = farmNow(); f(o); ownLog('dg.farm', () => o); farmDraw(); return o; }
+const cropStage = v => { if (!v) return 0; const a = cropAge(v, today()), d = CROP[v.c].day; return a >= d ? 3 : a * 2 >= d ? 2 : 1; };
+function farmDraw() { if (village) { village.crops(farmNow().p.map(v => [cropStage(v), v && ITEM[v.c].e])); village.draw(); } }
+function takeCrop() { const c = pref.crop, o = farmNow(); if (!isCrop(c) || !o.bag[c]) return ''; const left = farmSet(o => { if (!--o.bag[c]) delete o.bag[c]; }).bag[c]; if (!left) pref.crop = ''; return c; } // 冒険に1つ持っていく
+function farm() {
+  const o = farmNow(), t = today(), again = () => farm();
+  open([head('にんじん', '村の畑'), h('p', {}, 'たねを まくと、日がたつと みのります。水をやった日は、1日ぶん はやく育ちます。'), h('p', { className: 'goal' }, `これまでの収穫　${o.n}こ`),
+    h('div', {}, ...o.p.map((v, i) => {
+      if (!v) return h('div', { className: 'plot' }, h('span', {}, `${i + 1}ばんめの うね`, h('small', {}, 'なにも うえていない')), btn('たねを まく', () => seeds(i), 'go'));
+      const d = ITEM[v.c], left = CROP[v.c].day - cropAge(v, t), wet = v.wd === t, st = cropStage(v), bar = h('i', {}); bar.style.width = Math.min(100, (CROP[v.c].day - left) / CROP[v.c].day * 100) + '%';
+      const b = st === 3 ? btn('収穫する', () => { const n = CROP[v.c].m.includes(+t.slice(5, 7)) ? 2 : 1; farmSet(o => { o.p[i] = null; o.n += n; o.bag[v.c] = Math.min(99, (o.bag[v.c] || 0) + n); }); if (!pref.crop) { pref.crop = v.c; store.set('dg.pref', pref); } Snd.play('chest'); again(); }, 'go') : btn(wet ? 'きょうは もうやった' : '水をやる', () => { farmSet(o => { o.p[i].w++; o.p[i].wd = t; }); Snd.play('grow'); again(); }); if (st < 3 && wet) b.disabled = true;
+      return h('div', { className: 'plot' }, face(st === 3 ? d.e : 'ふたば'), h('span', {}, d.n, h('small', {}, st === 3 ? 'みのった！' : `あと${left}日`), h('div', { className: 'meter' }, bar)), b); })),
+    h('h3', {}, 'かご（冒険に1つ 持っていける）'), Object.keys(o.bag).length ? h('div', { className: 'list' }, ...Object.keys(o.bag).map(c => row(ITEM[c].e, `${ITEM[c].n}　${o.bag[c]}こ`, ITEM[c].d.replace('畑でとれる。', ''), pref.crop === c ? '持っていく' : '', () => { pref.crop = pref.crop === c ? '' : c; store.set('dg.pref', pref); farm(); }))) : h('p', { className: 'dim' }, 'まだ からっぽ。'),
+    h('p', { className: 'dim' }, '畑の記録は、この端末の中だけに残ります。今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+}
+function seeds(i) {
+  const o = farmNow(), mon = +today().slice(5, 7);
+  open([head('ふたば', 'どのたねを まく？'), h('div', { className: 'list' }, ...Object.keys(CROP).map(c => { const d = CROP[c], ok = o.n >= d.need, r = row(ok ? ITEM[c].e : '？', ok ? ITEM[c].n + (d.m.includes(mon) ? '（いまが旬：2つとれる）' : '') : `収穫${d.need}こで もらえる`, ok ? ITEM[c].d.replace('畑でとれる。', '') : `あと${d.need - o.n}こ`, ok ? `${d.day}日` : '', () => { farmSet(o => { o.p[i] = { c, day: today(), w: 0 }; }); Snd.play('dig'); farm(); }); r.disabled = !ok; return r; })), btns(btn('もどる', farm))], farm);
+}
+// ---- あそび小屋 ---- いちばん良い記録は この端末の中だけ(dg.toy)
+let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
+function toyhouse() {
+  toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap');
+  open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping)), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+}
+function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
+  const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
+  Snd.play('win'); buzz([20, 40, 30]); return h('p', { className: 'goal', role: 'status' }, text, h('span', {}, best && v && old ? '　新記録！' : ''), gift ? h('span', {}, '　おこづかい150円を もらった！') : '');
+}
+function pairs() { // 絵あわせ: 8組16枚
+  const me = ++toyN, met = Object.keys(MON).filter(k => !MON[k].boss && Net.meta.met[k]), base = ['mouse', 'cat', 'frog', 'mush', 'bee', 'owl', 'dog', 'bat'], mix = l => l.map(a => [Math.random(), a]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+  const ids = [...new Set([...mix(met), ...base])].slice(0, 8), cards = mix([...ids, ...ids]); let first = null, wait = false, n = 0, left = 8;
+  const info = h('p', { role: 'status' }, 'カードを 2枚 めくろう。'), foot = btns(btn('やめる', toyhouse));
+  const cells = cards.map((id, i) => { const b = h('button', {}, '？'); b.setAttribute('aria-label', `${i + 1}枚目`); const up = () => { b.replaceChildren(face(MON[id].e)); b.className = 'open'; b.setAttribute('aria-label', MON[id].n); }, down = () => { b.replaceChildren('？'); b.className = ''; b.setAttribute('aria-label', `${i + 1}枚目`); };
+    b.onclick = () => { if (wait || b.className || me !== toyN) return; up(); Snd.play('card'); if (!first) { first = { id, b, down }; return; } n++; const f = first; first = null;
+      if (f.id === id) { f.b.className = b.className = 'open done'; Snd.play('friend'); info.textContent = `「${MON[id].n}」が そろった！　${n}回め`; if (!--left) { info.replaceWith(toyDone('pair', n, (a, b) => a < b, `ぜんぶ そろった！ ${n}回で できたよ。`)); foot.replaceChildren(btn('もう一度', pairs, 'go'), btn('あそび小屋へ', toyhouse)); } }
+      else { wait = true; info.textContent = `ざんねん。　${n}回め`; setTimeout(() => { wait = false; if (me === toyN) { f.down(); down(); } }, 750); } }; return b; });
+  open([head('カード', '絵あわせ'), info, h('div', { className: 'cells' }, ...cells), foot], toyhouse);
+}
+function tapping() { // ほこりたたき: 20秒
+  const me = ++toyN, info = h('p', { role: 'status' }, 'はじめ！'), bar = h('i', {}), foot = btns(btn('やめる', toyhouse)), t0 = performance.now(), LEN = 20000; let pt = 0, over = false; bar.style.width = '100%';
+  const live = () => me === toyN && !$('over').hidden && info.isConnected;
+  const holes = [...Array(9)].map((_, i) => { const b = h('button', {}); b.setAttribute('aria-label', `${i + 1}ばんめの あな`); b.addEventListener('pointerdown', e => { e.preventDefault(); hit(b); }); b.onclick = e => { if (e.detail === 0) hit(b); }; return b; });
+  const hit = b => { if (over || !b.kind) return; const k = b.kind; b.kind = ''; pt = Math.max(0, pt + { dust: 1, gold: 3, bomb: -3 }[k]); Snd.play(k === 'bomb' ? 'trap' : k === 'gold' ? 'coin' : 'pop'); b.className = 'hit'; b.replaceChildren({ dust: '+1', gold: '+3', bomb: '−3' }[k]); info.textContent = `${pt}点`; setTimeout(() => { if (!b.kind) { b.className = ''; b.replaceChildren(); } }, 260); };
+  const pop = () => { if (!live()) return; const t = performance.now() - t0; bar.style.width = Math.max(0, 100 - t / LEN * 100) + '%';
+    if (t >= LEN) { over = true; for (const b of holes) { b.kind = ''; b.replaceChildren(); } info.replaceWith(toyDone('tap', pt, (a, b) => a > b, `おしまい！ ${pt}点`)); foot.replaceChildren(btn('もう一度', tapping, 'go'), btn('あそび小屋へ', toyhouse)); return; }
+    const free = holes.filter(b => !b.kind && !b.className); if (free.length > 4) { const b = free[Math.floor(Math.random() * free.length)], r = Math.random(), k = r < .72 ? 'dust' : r < .84 ? 'gold' : 'bomb', stay = 1250 - t / LEN * 450; b.kind = k; const mine = b.tag = {}; b.replaceChildren(face(MON[k].e)); setTimeout(() => { if (b.kind && b.tag === mine) { b.kind = ''; b.replaceChildren(); } }, stay); }
+    setTimeout(pop, 560 - t / LEN * 200); };
+  open([head('🫧', 'ほこりたたき'), info, h('div', { className: 'meter' }, bar), h('div', { className: 'cells three' }, ...holes), foot], toyhouse); setTimeout(pop, 500);
+}
 function medals() {
   const n = Net.meta.medals || 0, ok = gifts();
   open([head('🏅', `メダルの小屋　${n}枚`), h('p', { className: 'dim' }, 'メダルは減りません。集めた枚数で、冒険に1つ持っていけるものが増えます。（今日のダンジョンには持ちこめません）'),
     h('div', { className: 'list' }, ...GIFT.map(([need, id]) => { const got = ok.includes(id), r = row(got ? ITEM[id].e : '？', got ? ITEM[id].n : `メダル${need}枚で もらえる`, got ? ITEM[id].d : `あと${need - n}枚`, got && pref.gift === id ? '持っていく' : '', () => { pref.gift = pref.gift === id ? '' : id; store.set('dg.pref', pref); medals(); }); r.disabled = !got; return r; })), btns(btn('とじる', close))]);
 }
-$('bMedal').onclick = medals; $('bRank').onclick = () => rank(); $('bRecord').onclick = () => records(); $('bDex').onclick = () => dex(); $('bHelp').onclick = help;
+$('bMedal').onclick = medals; $('bRank').onclick = () => rank(); $('bRecord').onclick = () => records(); $('bDex').onclick = () => dex(); $('bHelp').onclick = () => help(); $('bLesson').onclick = lesson;
 
 window.addEventListener('resize', () => { if (game) { view.resize(); view.refresh(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });

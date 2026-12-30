@@ -15,6 +15,8 @@
   <header><canvas id="scene" aria-hidden="true"></canvas><h1>我が家ダンジョン</h1><p>床下の扉の先は、毎回ちがう迷宮</p></header>
   <div id="stat"></div>
   <p id="goal" class="goal" hidden></p>
+  <p id="next" class="next" hidden></p>
+  <button id="bLesson">はじめての練習<small>うごく・たたかう・道具を使うを、ひとつずつ ためせます</small></button>
   <div id="resume"></div>
   <section><h2>だれで行く？</h2><div id="avatars" class="chips"></div></section>
   <section><h2>職業</h2><div id="classes"></div></section>
@@ -38,6 +40,7 @@
     <div class="two"><div class="bar mp" id="mpBox"><i id="mpBar"></i><span id="mpText"></span></div><div class="bar food"><i id="foodBar"></i><span id="foodText"></span></div></div>
   </div>
   <div id="boss" hidden><b id="bossName"></b><div class="bar"><i id="bossBar"></i></div><small id="bossNote"></small></div>
+  <div id="guide" role="status" hidden></div>
   <div id="stage"><canvas id="cv"></canvas><div id="card" hidden></div><div id="banner" role="status" hidden></div><div id="aim" hidden><span>どっちに？</span><button id="aimNo">やめる</button></div></div>
   <div id="log" role="log" aria-live="polite"></div>
   <div id="pad">
