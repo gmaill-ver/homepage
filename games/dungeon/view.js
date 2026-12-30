@@ -296,14 +296,14 @@ class View {
     if (f) { const k = Math.sin(Math.PI * (now - f.t) / f.d) * .38; p.x += clamp(f.x - o.x, -1, 1) * k; p.y += clamp(f.y - o.y, -1, 1) * k; }
     return p;
   }
-  marks(o, x, y, T) { const l = []; if (o.sleep > 0) l.push('💤'); if (o.conf > 0) l.push('💫'); if (o.stop > 0) l.push('⛓️'); l.forEach((e, i) => this.emoji(e, x + T * (.32 - i * .34), y - T * .36, T * .34)); }
+  marks(o, x, y, T) { const l = []; if (o.sleep > 0) l.push('💤'); if (o.conf > 0) l.push('💫'); if (o.stop > 0 || o.root > 0) l.push('⛓️'); if (o.calm > 0) l.push('💕'); l.forEach((e, i) => this.emoji(e, x + T * (.32 - i * .34), y - T * .36, T * .34)); }
   hero(now, mid, T) {
     const c = this.c, p = this.g.s.p, veil = p.veil > 0 ? .55 : undefined, o = this.sp.get(0), b = this.bumped(0, o, now), [x, y] = mid(b.x, b.y), u = T / 16, f = this.blink(0, now);
     this.oval(x, y + u * 6.5, 7, 3, '#000', 0, .34); this.oval(x, y + u * 6.5, 8, 3, p.poison > 0 ? '#c58bff' : '#ffecb4', 1);
     const [dx, dy] = D[p.face], tx = x + dx * u * (dy ? 9 : 11), ty = y + dy * u * (dx ? 9 : 11); // 向き
     c.fillStyle = '#ffecb4'; const px = (a, b) => c.fillRect(this.dot(tx + (a - .5) * u), this.dot(ty + (b - .5) * u), u, u);
     for (let i = 0; i < 3; i++) if (dx && dy) for (let j = 0; j < 3 - i; j++) px(-dx * i, -dy * j); else for (let j = -i; j <= i; j++) px(-dx * i + (dx ? 0 : j), -dy * i + (dy ? 0 : j));
-    if (f < 2) this.emoji(this._avatar, x, y - u, T, veil, { step: this.beat && !(p.sleep > 0), white: f === 1 });
+    if (f < 2) this.emoji(this._avatar, x, y - (p.big > 0 ? u * 4 : u), T * (p.big > 0 ? 1.4 : 1), veil, { step: this.beat && !(p.sleep > 0), white: f === 1 });
     if (p.guard > 0) this.mark('guard', x + u * 4, y + u * 2); if (p.cheer > 0) this.mark('cheer', x - u * 9, y + u * 2); if (this.g.onBeat && this.g.onBeat()) this.mark('note', x + u * 4, y - u * 10);
     this.marks(p, x, y, T);
   }
@@ -313,11 +313,13 @@ class View {
     const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : m.puff > 0 ? 1 + m.puff * .09 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0;
     this.oval(x, y + u * 6.5, d.boss ? 11 : 6, d.boss ? 3 : 2, '#000', 0, .34);
     if (m.ally) this.oval(x, y + u * 6.5, 8, 3, '#6fe08a', 1);
-    this.emoji(d.e, x, y - up, T * k, d.ab === 'wall' ? .8 : undefined, { step: !still && (this.beat ^ m.u & 1), white: f === 1 });
+    const pic = d.ab === 'shut' && m.open ? 'かさひらき' : d.e; this.emoji(m.shine ? DungeonSprites.shine(pic) : pic, x, y - up, T * k, d.ab === 'wall' ? .8 : undefined, { step: !still && (this.beat ^ m.u & 1), white: f === 1 });
     if (m.hp < m.mhp) {
       const n = d.boss ? 24 : 12, hx = this.dot(x - n / 2 * u), hy = this.dot(y - (d.boss ? T * 1.36 : T * .66)), v = clamp(m.hp / m.mhp, 0, 1);
       c.fillStyle = '#14100f'; c.fillRect(hx - u, hy - u, (n + 2) * u, u * 3); c.fillStyle = m.ally ? '#6fe08a' : v > .5 ? '#f0c75a' : '#ef6a55'; c.fillRect(hx, hy, Math.max(1, Math.round(n * v)) * u, u);
     }
+    if (m.shine) { const n = this.beat ^ m.u & 1; c.fillStyle = '#fffbe0'; for (const [a, b] of n ? [[-7, -6], [6, 1]] : [[6, -7], [-7, 2]]) { c.fillRect(this.dot(x + (a - 1) * u), this.dot(y + b * u), u * 3, u); c.fillRect(this.dot(x + a * u), this.dot(y + (b - 1) * u), u, u * 3); } }
+    if (m.tmp > 0 && m.tmp <= 8 && this.beat) this.emoji('✨', x + T * .3, y - T * .4, T * .4);
     if (m.eq) this.emoji(ITEM[m.eq].e, x - T * .34, y + T * .26, T * .42);
     this.marks(m, x, y, T);
   }

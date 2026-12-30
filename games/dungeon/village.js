@@ -2,13 +2,13 @@
 (function (root) {
 'use strict';
 const T = 16, W = 12, H = 18;
-// #木 .草 ,花 =道 ~池 a我が家 bメダルの小屋 c図書館 i宿屋 rなかま牧場 k掲示板 s鍛冶屋 u占いの館 gあそび小屋 h畑 o いずみ (大文字は入口)
+// #木 .草 ,花 =道 ~池 a我が家 bメダルの小屋 c図書館 i宿屋 rなかま牧場 k掲示板 s鍛冶屋 u占いの館 gあそび小屋 h畑 o いずみ p ゆうびんポスト (大文字は入口)
 const MAP = [
   '############',
   '#..,aaaa..,#',
   '#iiiaaaarrr#',
   '#iIiaaAarRr#',
-  '#.....=....#',
+  '#....p=....#',
   '#bbb..=.ccc#',
   '#bBb..=.cCc#',
   '#.========.#',
@@ -22,13 +22,14 @@ const MAP = [
   '#.gGg.=hhhh#',
   '#,====.,...#',
   '############'];
-const SPOT = [[10, 4], [3, 8], [7, 10], [9, 12], [10, 13], [9, 8]], PLACE = { a: 'home', b: 'medal', c: 'book', k: 'board', o: 'spring', i: 'inn', r: 'ranch', s: 'smith', u: 'luck', '~': 'pond', g: 'toy', h: 'farm' };
+const SPOT = [[10, 4], [3, 8], [7, 10], [9, 12], [10, 13], [9, 8]], PLACE = { a: 'home', b: 'medal', c: 'book', k: 'board', o: 'spring', i: 'inn', r: 'ranch', s: 'smith', u: 'luck', '~': 'pond', g: 'toy', h: 'farm', p: 'post' };
 const at = (x, y) => (MAP[y] || '')[x] || '#', open = (x, y) => '.,='.includes(at(x, y));
 const D = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 class Village {
   // on.place(名前) / on.talk(人) を呼び出す
   constructor(cv, on) { this.cv = cv; this.on = on; this.x = 6; this.y = 4; this.people = []; this.path = []; this.timer = 0; this.beat = 0; this.run = false; cv.width = W * T; cv.height = H * T; }
   crops(list) { this.plots = list; this.bg = null; } // 畑の3つの うね: 0=からっぽ 1=芽 2=育ち中 3=みのった [育ち, 絵の名前]
+  mail(on) { if (this.letter !== on) { this.letter = on; this.bg = null; } } // 旗が 上がっているのは、お返事を出せる手紙が あるしるし
   start(av, people, lv, season) { // season=季節の名前。かざりが変わる
     if (this.season !== season) { this.season = season; this.bg = null; }
     // lv=家族みんなの目標をいくつ達成したか
@@ -50,7 +51,7 @@ class Village {
   step(x, y) { if (this.free(x, y)) { this.x = x; this.y = y; this.beat ^= 1; this.draw(); return true; } this.bump(x, y); return false; }
   go(tx, ty) { // タップした場所まで歩く。建物や人なら、となりまで行って話しかける
     clearTimeout(this.timer); if (tx === this.x && ty === this.y) return;
-    const c = at(tx, ty), isPlace = !!PLACE[c.toLowerCase()], goal = c === '~' ? [8, 9] : isPlace && !'ko'.includes(c) ? [...Array(W * H).keys()].map(i => [i % W, Math.floor(i / W)]).find(([x, y]) => at(x, y) === c.toUpperCase()) : [tx, ty];
+    const c = at(tx, ty), isPlace = !!PLACE[c.toLowerCase()], goal = c === '~' ? [8, 9] : isPlace && !'kop'.includes(c) ? [...Array(W * H).keys()].map(i => [i % W, Math.floor(i / W)]).find(([x, y]) => at(x, y) === c.toUpperCase()) : [tx, ty];
     const [gx, gy] = goal, hit = !this.free(gx, gy); if (hit && !isPlace && !this.who(gx, gy)) return;
     const from = new Map([[this.x + ',' + this.y, null]]), q = [[this.x, this.y]]; let end = null;
     while (q.length && !end) { const [x, y] = q.shift(); if (hit ? Math.abs(x - gx) + Math.abs(y - gy) === 1 : x === gx && y === gy) { end = [x, y]; break; } for (const [a, b] of Object.values(D)) { const n = [x + a, y + b], k = n.join(); if (this.free(...n) && !from.has(k)) { from.set(k, [x, y]); q.push(n); } } }
@@ -93,6 +94,7 @@ class Village {
     this.deco(R, flower);
     const bx = 2 * T, by = 9 * T; R(bx + 3, by + 8, 2, 8, '#6f4826'); R(bx + 11, by + 8, 2, 8, '#6f4826'); R(bx, by + 1, 16, 10, '#2b1d22'); R(bx + 1, by + 2, 14, 8, '#b98350'); R(bx + 3, by + 3, 4, 5, '#fff'); R(bx + 9, by + 4, 4, 5, '#ffe9a0');
     g.drawImage(root.DungeonSprites.canvasOf('spring'), 5 * T, 8 * T);
+    { const X = 5 * T, Y = 4 * T; R(X + 6, Y + 10, 3, 6, '#a4774a'); R(X + 1, Y + 2, 12, 9, '#2b1d22'); R(X + 2, Y + 3, 10, 7, '#ff9f8a'); R(X + 2, Y + 3, 10, 2, '#ffc4b4'); R(X + 4, Y + 6, 6, 1, '#7a3a34'); if (this.letter) { R(X + 5, Y + 4, 6, 4, '#fffaf0'); R(X + 7, Y + 5, 2, 1, '#ff9fb4'); R(X + 12, Y - 2, 1, 7, '#2b1d22'); R(X + 13, Y - 2, 3, 3, '#ffe27a'); } else R(X + 12, Y + 6, 3, 1, '#2b1d22'); }
     return c;
   }
   deco(R, flower) { // 季節のかざり。歩く道の上には 背の高い物を置かない

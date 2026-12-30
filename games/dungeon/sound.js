@@ -86,6 +86,13 @@ const SE = {
   zap: t => { noise(t, 6000, 500, .22, .6); tone(t, 900, 70, .24, .4, 'sawtooth'); }, // かみなり
   grow: t => run(t, [67, 71, 74, 79], .07, .22, .24, 'sine'), // 畑
   pop: t => tone(t, 520, 240, .07, .35, 'square'), // ほこりたたき
+  shine: t => { run(t, [88, 93, 97, 100, 105], .06, .4, .18, 'sine'); run(t + .34, [93, 100], 0, .6, .1, 'sine'); }, // きらきらモンスター
+  paint: t => { noise(t, 900, 2600, .12, .22, 'bandpass'); noise(t + .12, 2400, 1000, .12, .18, 'bandpass'); run(t + .06, [74, 78, 81], .06, .2, .18, 'sine'); }, // ふでで ぬる
+  dice: t => { for (let i = 0; i < 4; i++) tone(t + i * .06, 1500 - i * 160, 1100 - i * 120, .035, .24, 'square'); },
+  static: t => { noise(t, 4200, 3600, .4, .32, 'bandpass'); tone(t, 120, 118, .36, .1, 'sawtooth'); }, // すなあらし
+  letter: t => { noise(t, 3200, 1600, .09, .22, 'bandpass'); run(t + .1, [79, 84, 88], .08, .3, .22, 'sine'); }, // 手紙
+  place: t => { tone(t, 220, 140, .08, .35, 'sine'); tone(t + .07, hz(79), hz(79), .16, .16, 'sine'); }, // 家具をおく
+  note0: t => tone(t, hz(60), hz(60), .34, .4), note1: t => tone(t, hz(64), hz(64), .34, .4), note2: t => tone(t, hz(67), hz(67), .34, .4), note3: t => tone(t, hz(72), hz(72), .34, .4), // おとまね
   low: t => run(t, [58, 0, 58].map(n => n || 53), .13, .12, .3, 'sine'), // 体力が少ない
   over: t => run(t, [67, 63, 60, 55, 48], .19, .42, .4),
 };

@@ -69,6 +69,16 @@ const MON = {
   plane:  { n:'紙ひこうき隊', e:'紙ひこうき', lo:41, hi:99, hp:112, at:35, df:9, ex:260, ab:'dash', ext:5, d:'まっすぐ 風にのって とんでくる。とおくの まっすぐに 立たないこと。' },
   morrow: { n:'あしたもよう', e:'あした雲', lo:41, hi:99, hp:118, at:35, df:10, ex:265, ab:'spark', ext:5, d:'あしたの天気を まよっている雲。床が赤く光ったら、1歩うごこう。' },
   sprout: { n:'これからの芽', e:'ふたば', lo:42, hi:99, hp:124, at:33, df:11, ex:270, ab:'puff', ext:5, d:'見ているあいだに ぐんぐん育って 強くなる。たたけば 元の大きさに もどる。' },
+  // ext:6 は 2027-01-05 の「今日のダンジョン」と、それより新しい冒険だけに出る
+  kasa:   { n:'かさおばけ', e:'かさおばけ', lo:4, hi:10, hp:27, at:10, df:2, ex:22, ab:'shut', ext:6, d:'かさを ひらいている間は、矢も じゅもんも はじいてしまう。とじるのを待つか、近づいて たたこう。' },
+  asagao: { n:'からまりアサガオ', e:'あさがお', lo:5, hi:11, hp:32, at:10, df:2, ex:25, ab:'root', ext:6, d:'その場から うごかない。となりに行くと、ツルを からめて 足を止めてくる。はなれて矢を うつと安全。' },
+  dice:   { n:'サイコロン', e:'サイコロ', lo:6, hi:13, hp:36, at:13, df:4, ex:34, ab:'dice', ext:6, d:'こうげきの強さは サイコロしだい。1なら ちょっとだけ、6が出たら とても いたい。' },
+  mole:   { n:'もぐらどん', e:'もぐら', lo:7, hi:14, hp:42, at:14, df:3, ex:38, ab:'mole', ext:6, d:'歩いたあとの床が 砂ばに なる。たおしたあとで、砂を ほってみよう。' },
+  tv:     { n:'すなあらしテレビ', e:'テレビ', lo:9, hi:16, hp:50, at:16, df:6, ex:55, ab:'hush', ext:6, d:'ザーッという音で、しばらく じゅもんを 使えなくする。じゅもんが得意な人は 早めに たおそう。' },
+  jelly:  { n:'ビリビリクラゲ', e:'クラゲ', lo:10, hi:17, hp:54, at:18, df:2, ex:66, ab:'numb', ext:6, d:'じかに たたくと、しびれて 動けなくなることがある。矢や じゅもん、仲間に まかせると安心。' },
+  dome:   { n:'スノードームン', e:'スノードーム', lo:16, hi:99, hp:92, at:31, df:10, ex:160, ab:'dome', ext:6, d:'まわりの床を、水や 氷や しげみに かえてしまう。地形を 味方につけよう。' },
+  phone:  { n:'いとでんわツイン', e:'いとでんわ', lo:16, hi:99, hp:86, at:32, df:7, ex:165, ab:'switch', ext:6, d:'「もしもし」と言うと、自分と いれかわる。気がつくと 敵のまんなか、ということも。' },
+  doodle: { n:'らくがきん', e:'らくがきん', lo:0, hi:0, hp:30, at:10, df:3, ex:0, ext:6, d:'えかきが じゅもんで 描いた、やんちゃな らくがき。しばらくすると 消えてしまう。' },
   b1:     { n:'ほこり大王', e:'🌪️', lo:0, hi:0, hp:125, at:13, df:2, ex:110, boss:1, pat:'ring', sum:'dust', d:'5階の主。力をためたら、赤い床から出よう。' },
   b2:     { n:'れいぞうこドラゴン', e:'🐲', lo:0, hi:0, hp:210, at:19, df:6, ex:350, boss:1, dr:1, pat:'cross', sum:'frog', d:'10階の主。たて・よこ・ななめに冷気をはく。' },
   b3:     { n:'屋根裏の大魔王', e:'😈', lo:0, hi:0, hp:360, at:27, df:10, ex:900, boss:1, pat:'stripe', sum:'bomb', d:'15階の主。たおせば我が家に平和がもどる。' },
@@ -181,6 +191,18 @@ const ITEM = {
   snow:  { t:'wand', n:'ゆきだまの杖', e:'🪄', w:4, lo:3, p:600, d:'ダメージをあたえ、敵の動きを おそくする', ext:5 },
   dango: { t:'food', n:'みたらしだんご', e:'だんご', w:4, lo:2, p:250, d:'おなかが40ふくれる。仲間みんなの体力も もどる', ext:5 },
   cstar: { t:'charm', n:'ほしのバッジ', e:'バッジ', w:4, lo:4, p:900, d:'仲間にもたせると、特技を 早く使えるようになる', ext:5 },
+  // ext:6
+  yoyo:  { t:'weapon', n:'ヨーヨー', e:'ヨーヨー', v:6, w:4, lo:4, p:1200, ab:['reach'], ext:6 },
+  brush: { t:'weapon', n:'えふで', e:'えふで', v:5, w:4, lo:3, p:900, ab:['bloomy'], ext:6 },
+  mitten:{ t:'shield', n:'なべつかみのたて', e:'なべつかみ', v:6, w:4, lo:4, p:1200, ab:['warm'], ext:6 },
+  rcast: { t:'ring', n:'ささやきの指輪', e:'💍', w:2, lo:3, p:1300, d:'じゅもんの MPが 1ずつ へる', ext:6 },
+  rland: { t:'ring', n:'けしきの指輪', e:'💍', w:2, lo:3, p:1200, d:'水・しげみ・お花などの 上にいると、攻撃と守備が上がる', ext:6 },
+  giant: { t:'herb', n:'むくむく草', e:'🌿', w:5, lo:2, p:400, d:'20ターンの間、からだが 大きくなって、攻撃が強く、うけるダメージが 少なくなる', ext:6 },
+  garden:{ t:'scroll', n:'お花見の巻物', e:'📜', w:4, lo:2, p:350, d:'部屋が お花畑になる。体力も しばらく どんどん もどる', ext:6 },
+  peace: { t:'wand', n:'なかなおりの杖', e:'🪄', w:4, lo:2, p:600, d:'敵が しばらく おとなしくなり、おそってこない（たたくと 元にもどる）', ext:6 },
+  cake:  { t:'food', n:'ショートケーキ', e:'ケーキ', w:4, lo:3, p:350, d:'おなかが50ふくれて、体力とMPが 半分もどる', ext:6 },
+  boomer:{ t:'ammo', n:'ブーメラン', e:'ブーメラン', v:9, w:3, lo:3, p:200, d:'投げても もどってくる。たまに 受けとりそこねる', ext:6 },
+  cpurse:{ t:'charm', n:'ちいさな おさいふ', e:'おさいふ', w:4, lo:3, p:800, d:'仲間にもたせると、敵をたおしたとき お金を ひろってくる', ext:6 },
   // 畑の作物。w:0 なのでダンジョンには落ちていない
   carrot:{ t:'food', n:'にんじん', e:'にんじん', w:0, lo:1, p:200, d:CROP_D + 'おなか30。しばらく2回行動できる', ext:5 },
   potato:{ t:'food', n:'じゃがいも', e:'じゃがいも', w:0, lo:1, p:200, d:CROP_D + 'おなかが80ふくれる', ext:5 },
@@ -197,7 +219,8 @@ const CROP = {
 const cropAge = (p, today) => Math.max(0, Math.round((Date.parse(today) - Date.parse(p.day)) / 864e5)) + (p.w || 0); // 植えてからの日数 + 水をやった回数
 const ABN = { fan:'前3方向を攻撃', stun:'ときどき気絶させる', crit:'会心が出やすい', dragon:'ドラゴンに2倍', drain:'与えたダメージで回復',
   diet:'おなかが減りにくい', pure:'毒とちから低下を防ぐ', thorn:'受けたダメージを返す', fireproof:'炎と冷気を半分に', guard:'ときどき攻撃をかわす', soul:'たおすとMPが1もどる',
-  pierce:'後ろの敵にも とどく', reflect:'飛び道具を ときどき はねかえす', gust:'ときどき敵を 風で押しかえす', soft:'大きなダメージを やわらげる' };
+  pierce:'後ろの敵にも とどく', reflect:'飛び道具を ときどき はねかえす', gust:'ときどき敵を 風で押しかえす', soft:'大きなダメージを やわらげる',
+  reach:'2マス先の敵にも とどく', bloomy:'たおした場所に お花がさく', warm:'のろのろ・しびれを 防ぐ' };
 const CLS = {
   hero:  { n:'せんし', e:'⚔️', hp:36, str:5, mp:[4,.9], sp:[[3,'heal'],[6,'fire'],[9,'guard'],[13,'boom'],[17,'full']], d:'体力が高く、たたかいやすい', bag:[['bat',1],['lid',1],['heal'],['rice']] },
   ninja: { n:'にんじゃ', e:'🥷', hp:30, str:4, mp:[5,1.3], sp:[[2,'bind'],[5,'haste'],[9,'storm'],[13,'warp']], d:'矢の名人。ワナが見えて、たまに攻撃をかわす', bag:[['umb',1],['arrow',0,25],['haste'],['rice']], un:'5階にたどりつく' },
@@ -205,11 +228,13 @@ const CLS = {
   tamer: { n:'モンスターつかい', e:'🐾', hp:30, str:4, mp:[10,1.8], sp:[[1,'care'],[4,'heal'],[7,'cheer'],[11,'friend']], d:'ポチと冒険。仲間を3匹まで連れて歩ける', bag:[['bat',0],['cookie'],['cookie'],['heal'],['rice']], un:'モンスターを合計3匹仲間にする' },
   cook:  { n:'りょうりにん', e:'🍳', hp:32, str:4, mp:[6,1.4], sp:[[1,'spice'],[3,'heal'],[6,'onigi'],[9,'fire'],[12,'feast'],[16,'full']], d:'食べると体力ももどり、しばらく攻撃が強くなる。おにぎりも作れる', bag:[['pan',0],['lid',0],['rice'],['rice'],['heal']], un:'道具を20種類見つける' },
   bard:  { n:'おんがくか', e:'ラッパ', hp:32, str:4, mp:[9,1.1], sp:[[1,'march'],[3,'heal'],[5,'echo'],[8,'sleep'],[11,'waltz'],[16,'full']], d:'4拍子で うごく。4拍めの こうげきが とても強い。歌で みんなを元気にする', bag:[['umb',1],['lid',1],['heal'],['rice']], un:'冒険を10回おえる' },
+  paint: { n:'えかき', e:'パレット', hp:34, str:4, mp:[9,1.5], sp:[[1,'flower'],[3,'ink'],[6,'thicket'],[9,'doodle'],[12,'magma'],[16,'full']], d:'床に 水や お花を 描ける。色のついた床の上では、攻撃と守備が上がる', bag:[['brush',1],['lid',1],['heal'],['rice']], un:'モンスター25種類に出会う' },
 };
+const PAINT = { atk:1.25, def:3 }; // えかき: 色のついた床(地形)の上にいるときの強さ
 // 職業のうでまえ。その職業で進んだ階の合計で上がり、出発のときに少しずつ とくになる(みんな同じ条件の冒険では効かない)
 const JOB = [10, 30, 70, 140, 250], jobLv = n => JOB.filter(v => (n || 0) >= v).length;
 const JOBGET = ['最大体力 +4', '最大MP +3', 'とくいな道具を1つ', 'ちから +1', '自分だけの「ひらめき」つき'];
-const JOBITEM = { hero:['heal2'], ninja:['arrow2', 15], mage:['mpup'], tamer:['bond'], cook:['mochi'], bard:['sunny'] };
+const JOBITEM = { hero:['heal2'], ninja:['arrow2', 15], mage:['mpup'], tamer:['bond'], cook:['mochi'], bard:['sunny'], paint:['cake'] };
 // じゅもん(レベルで覚える)。mp=使う量 / aim=方向を選ぶ
 const SPELL = {
   heal:  { n:'ホワリン', mp:4, d:'体力を回復する' },
@@ -232,13 +257,21 @@ const SPELL = {
   march: { n:'ズンタッター', mp:4, d:'16ターンの間、自分と仲間の攻撃が強くなる' },
   echo:  { n:'ヒビキーン', mp:6, d:'2マス以内の敵すべてに 音のダメージ。後ろへ押しかえす' },
   waltz: { n:'クルリンパ', mp:9, d:'15ターンの間、自分と仲間の体力が どんどん もどる' },
+  flower:{ n:'ハナサーク', mp:4, d:'まわりに お花を描いて、体力を回復する' },
+  ink:   { n:'イロトバース', mp:4, aim:1, d:'絵の具を まっすぐ飛ばす。当たった敵は 目がくらみ、足もとが 水びたしになる' },
+  thicket:{ n:'クサムランド', mp:5, d:'まわり2マスに しげみを描く。遠くの敵に ねらわれなくなる' },
+  doodle:{ n:'ラクガキン', mp:12, d:'らくがきの仲間を 描いて よびだす。40ターンで消える' },
+  magma: { n:'マッカーカ', mp:10, d:'見えている敵に まっかな絵の具をあびせ、足もとを ようがんにする' },
 };
 // 旅人のたのみごと。kill=この階の敵をたおす / food=食べものをわける
 const QUEST = [
   { t:'kill', e:'🧑', n:'まいごの旅人', a:'敵がこわくて動けないんだ。この階のモンスターを', b:'おかげで先へ進めるよ。これ、お礼に受けとって！' },
   { t:'food', e:'👴', n:'はらぺこじいさん', a:'もう3日も何も食べとらん…。食べものを1つ、わけてくれんか。', b:'うまい！ 生きかえったわい。お礼にこれをやろう。' },
   { t:'kill', e:'👧', n:'さがしもの中の子', a:'おとしものを取りにいきたいの。この階のモンスターを', b:'ありがとう！ たからもの、わけてあげるね。' },
+  // ここから ext:6 の冒険だけ
+  { t:'herb', e:'👩', n:'かぜぎみの行商人', a:'ハックション！ 屋根裏は 冷えるねえ…。草を1つ、わけてもらえないかい。', b:'はあ、すうっと 楽になった。これは お礼だよ！' },
 ];
+const QUEST5 = 3; // ext 5 までの旅人の数
 // イベント部屋。1つの階に多くても1つ。e は絵の名前
 const EXT_FROM = '2026-12-31'; // この日の「今日のダンジョン」から新しい並びになる(前の日の地形は変えない)
 const EXT2_FROM = '2027-01-01'; // この日の「今日のダンジョン」から、地形・新しい敵・おなべ・かざりが入る
@@ -246,8 +279,9 @@ const EXT3_FROM = '2027-01-02'; // この日の「今日のダンジョン」か
 const EXT4_FROM = '2027-01-03'; // この日の「今日のダンジョン」から、こおりの床・クイズの石像・おもいでのかけら・新しい敵と道具が入る
 const EXT5_FROM = '2027-01-04'; // この日の「今日のダンジョン」から、砂ば・ガチャガチャ・まいごの子・わらしべさん・新しい敵と道具・41階からの「これからの我が家」が入る
 const EXT5_MONTH = '2027-01-01'; // 週替わりは 2027-01-04 からの週、月替わりは 2027年1月の分から(とちゅうの週や月の地形は変えない)
+const EXT6_FROM = '2027-01-05'; // この日の「今日のダンジョン」から、とびらの部屋・てんびん・きらきらモンスター・新しい敵と道具が入る。週は 2027-01-04 からの週、月は 2027年1月の分から(どちらも、まだ始まっていないうちに切りかえた)
 // つぎに ext を増やすときも、week と month は「その週・その月の始まりの日」で切りかえること
-const extOf = (mode, date) => !date || (mode !== 'daily' && mode !== 'week' && mode !== 'month') || date >= (mode === 'month' ? EXT5_MONTH : EXT5_FROM) ? 5 : mode !== 'daily' || date >= EXT4_FROM ? 4 : date >= EXT3_FROM ? 3 : date >= EXT2_FROM ? 2 : date >= EXT_FROM ? 1 : 0;
+const extOf = (mode, date) => !date || (mode !== 'daily' && mode !== 'week' && mode !== 'month') || date >= (mode === 'month' ? EXT5_MONTH : mode === 'week' ? EXT5_FROM : EXT6_FROM) ? 6 : mode === 'daily' && date >= EXT5_FROM ? 5 : mode !== 'daily' || date >= EXT4_FROM ? 4 : date >= EXT3_FROM ? 3 : date >= EXT2_FROM ? 2 : date >= EXT_FROM ? 1 : 0;
 const EVENT = {
   seer: { n:'うらない師', e:'うらない師', a:'いらっしゃい…。水晶玉に 何をたずねるかね？' },
   well: { n:'ねがいの井戸', e:'井戸', a:'お金を投げると、いいことが あるかもしれない。' },
@@ -258,6 +292,8 @@ const EVENT = {
   gacha:{ n:'ガチャガチャ', e:'ガチャ', ext:5, a:'まるいカプセルが ぎっしり つまっている。お金を入れて まわすと、なにかが ころりと 出てくるらしい。' },
   baby: { n:'まいごの子', e:'まいご', ext:5, a:'たまごのカラを かぶった 小さなモンスターが、ぽつんと すわっている。おなかが すいているようだ。' },
   wara: { n:'わらしべさん', e:'わらしべ', ext:5, a:'「わらしべ1本から はじめて、いまは こんな宝を 持っているよ。きみの持ちものと とりかえっこ しないかい？」' },
+  doors:{ n:'3つの とびら', e:'とびら', ext:6, a:'赤・青・黄色の 小さなとびらが ならんでいる。「1つだけ あけてよい。1つは たから、1つは いやし、1つは…おたのしみ」' },
+  scale:{ n:'ふしぎな てんびん', e:'てんびん', ext:6, a:'「なにかを のせれば、べつのものが もどってくる」と きざまれている。1回だけ、力を とりかえてくれるらしい。' },
 };
 const BABY = ['mouse', 'cat', 'frog', 'chick', 'mush', 'crab', 'owl', 'snail', 'monkey', 'soap']; // まいごの子の正体(その階に合うものだけ)
 const WARA = ['herb', 'scroll', 'food', 'wand']; // わらしべさんが ほしがるもの
@@ -287,8 +323,14 @@ const QUIZ = [
   { q:'「ひなた草」を のむと？', a:['体力が どんどんもどる', '眠くなる', '敵が集まる'] },
   { q:'さかさまに読むと「かい」に なる 海の生きものは？', a:['いか', 'たこ', 'かに'] },
   { q:'たべると なくなるのに、つくると ふえるものは？', a:['ごはん', 'お皿', 'はし'] },
+  // ここから ext:6 の冒険だけ
+  { q:'かさおばけに 矢が効くのは、いつ？', a:['かさを とじている時', 'かさを ひらいている時', 'いつでも'] },
+  { q:'えかきが 強くなるのは、どこ？', a:['色のついた床の上', '階段の上', '通路のまんなか'] },
+  { q:'からまりアサガオは、どんなふうに うごく？', a:['その場から うごかない', '2回行動', '壁をすりぬける'] },
+  { q:'もぐらどんが 歩いたあとは、なにになる？', a:['砂ば', '水たまり', 'お花畑'] },
+  { q:'ブーメランを 投げると？', a:['手もとに もどってくる', '1回で なくなる', 'おにぎりになる'] },
 ];
-const QUIZ4 = 14; // ext 4 までの問題の数
+const QUIZ4 = 14, QUIZ5 = 23; // ext 4・ext 5 までの問題の数
 // まぜまぜなべの作りかた(順番はどちらでもよい)。ここにない組み合わせは、何ができるか おたのしみ
 const RECIPE = [['heal','heal','heal2'], ['heal','heal2','life'], ['heal2','heal2','life'], ['rice','rice','rice2'], ['rice','heal','pudd'], ['rice','pudd','cookie'], ['pudd','pudd','lvup'], ['cure','poison','str'],
   ['warp','warp','haste'], ['sleep','sleep','lull'], ['confu','confu','panic'], ['flame','flame','boom'], ['str','life','lvup'], ['wup','sup','ident'], ['bread','bread','rice2']];
@@ -334,6 +376,14 @@ const PAL = {
   freeze: { n:'雪だま', cd:6, d:'はなれた敵に 雪だまを投げて、動きを おそくする' },
   spark:  { n:'いなずま', cd:10, d:'近くの敵みんなに かみなりを 落とす' },
   dash:   { n:'とっしん', cd:7, d:'はなれた敵に まっすぐ つっこむ' },
+  shut:   { n:'かさの まもり', cd:22, d:'敵が近くにいると、主人公の守りを しばらく上げてくれる' },
+  root:   { n:'ツルしばり', cd:10, d:'となりの敵を からめて、しばらく 動けなくする' },
+  dice:   { n:'うんだめし', cd:6, d:'サイコロの目しだいで、とても強い こうげきになる' },
+  mole:   { n:'ほりだしもの', cd:30, d:'歩きながら、お金を ほりだしてくれる' },
+  hush:   { n:'すなあらし', cd:15, d:'近くの敵みんなを しばらく ぼうっとさせる' },
+  numb:   { n:'ビリビリタッチ', cd:8, d:'となりの敵を しびれさせながら こうげきする' },
+  dome:   { n:'けしきがえ', cd:24, d:'けがをした主人公の まわりに お花を さかせる' },
+  switch: { n:'もしもし、かわって', cd:15, d:'ピンチのとき、主人公と 場所を いれかわってくれる' },
   dog:    { n:'くんくん', cd:4, d:'近くに かくれたワナを 見つける' },
 };
 const palOf = id => PAL[id === 'dog' ? 'dog' : MON[id].ab] || null;
@@ -362,6 +412,11 @@ const COMBO = [
   { id:'fuyu', n:'冬の こたつ会', k:'mp', m:['snowman','kettle','cat'], ext:5, h:'寒い日に あつまる' },
   { id:'goro', n:'かみなり太鼓', k:'atk', m:['thunder','drum','morrow'], ext:5, h:'ゴロゴロ ドンドン' },
   { id:'nori', n:'のりもの ごっこ', k:'def', m:['trike','plane','robot'], ext:5, h:'のって あそびたい' },
+  { id:'ame',  n:'雨の日 同盟', k:'def', m:['kasa','frog','jelly'], ext:6, h:'ぬれても へいき' },
+  { id:'hana', n:'お庭の なかよし', k:'heal', m:['asagao','bee','mole','sprout'], ext:6, h:'土と お日さまが 好き' },
+  { id:'goraku',n:'お茶の間 クラブ', k:'exp', m:['tv','phone','robot'], ext:6, h:'家の中で かつやく' },
+  { id:'sugo', n:'すごろく大会', k:'luck', m:['dice','marble','doll'], ext:6, h:'みんなで あそぶもの' },
+  { id:'dome', n:'まどべの かざり', k:'mp', m:['dome','snowman','candle'], ext:6, h:'まどに ならべたい' },
 ];
 const combosOf = ids => COMBO.filter(c => c.m.filter(k => ids.includes(k)).length > 1);
 // 週替わり・月替わりの特別ダンジョン。家族みんな同じ地形・同じ職業・同じ条件。何度でも挑戦でき、いちばん良い記録が残る
@@ -381,6 +436,11 @@ const WEEK = [
   { id:'song',   n:'おんがく祭', cls:'bard', d:'MPが2倍の速さでもどる。歌いながら 進もう。敵は 少し多い。', mod:{ mp:2, foes:1, hp:10 } },
   { id:'dark',   n:'停電の夜', cls:'ninja', d:'まっくらで、2マス先までしか 見えない。敵からも 見えにくい。あかりの巻物つき。', mod:{ dark:1, hp:10 }, bag:[['map'],['map'],['arrow',0,30]] },
   { id:'duo',    n:'ふたり旅', cls:'mage', d:'つけもの石ゴーレムと いっしょに出発。仲間が 強い。', mod:{ ally:'golem', pal:1.3, foes:1 } },
+  // ここから 2027-02-01 からの週に くわわる
+  { id:'color',  n:'いろぬり大会', cls:'paint', d:'MPが1.5倍の速さでもどる。床を ぬりながら たたかおう。', mod:{ mp:1.5, hp:10 } },
+  { id:'shiny',  n:'きらきら さがし', cls:'hero', d:'きらきらモンスターが たくさん。強いけれど、たおすと かならず道具を落とす。', mod:{ shiny:5, hp:20 }, bag:[['heal2']] },
+  { id:'boomer', n:'ブーメラン日和', cls:'ninja', d:'ブーメラン3つで出発。たたく力は 弱め。受けとりそこねたら ひろおう。', mod:{ atk:.75, hp:10 }, bag:[['boomer',0,3]] },
+  { id:'rooms',  n:'ふしぎな部屋めぐり', cls:'bard', d:'2階から先は、主のいる階のほか かならず ふしぎな部屋がある。お金を 300円もって出発。', mod:{ event:1, purse:300, hp:5 } },
 ];
 const WEEK4 = 8; // 2027-01-03 までの週で使う数
 const MONTH = [
@@ -426,6 +486,12 @@ const MEMO = [
   { id:'m18', lo:43, ext:5, n:'タイムカプセル', p:['「ひらく日：みんなが そろった日」', 'ふると、カタカタ 小さな音がした。'] },
   { id:'m19', lo:46, ext:5, n:'あしたの おべんとう', p:['からっぽの おべんとう箱が、人数分 ならんでいる。', '「なにを入れるかは、あした きめよう」'] },
   { id:'m20', lo:48, ext:5, n:'あたらしいページ', p:['アルバムの、あの 白いページが ここにあった。', 'もう 1枚、写真が はってある。いま 床下を 冒険している、だれかの うしろ姿だ。'] },
+  // ext:6 の冒険だけ。浅い階から読める「ポチの日記」
+  { id:'m21', lo:3,  ext:6, n:'ポチの日記 その1', p:['肉球の はんこが おしてある、小さな日記帳。', '「きょう、床下に 穴を見つけた。だれにも 言わないでおく。だって、ホネの かくし場所に ちょうどいいから」'] },
+  { id:'m22', lo:6,  ext:6, n:'ポチの日記 その2', p:['「穴のおくから、いいにおい。だれかの プリンだ。ぼくは 食べていない」', '「…ひとくちだけだ」'] },
+  { id:'m23', lo:9,  ext:6, n:'ポチの日記 その3', p:['「みんなが 靴下を さがしている。ぼくの ねどこに 3つある」', '「みんなの においがすると、よく ねむれるんだ」'] },
+  { id:'m24', lo:12, ext:6, n:'ポチの日記 その4', p:['「大魔王は、じつは さみしがりや。このまえ、ぼくの となりで ねていた」', '「でも、これは ひみつ」'] },
+  { id:'m25', lo:15, ext:6, n:'ポチの日記 さいごのページ', p:['「きょう、うちの子が 床下に入っていった。ぼくも いっしょに行く」', '「どんなに深くても だいじょうぶ。帰り道なら、ぼくの鼻が ぜんぶ おぼえている」'] },
 ];
 // 季節のたからもの。その季節の間に「ふつう・やさしい・うら」の冒険をすると、ダンジョンで見つかる(1つの季節に3つ)
 const SEAITEM = {
@@ -495,6 +561,7 @@ const TWIST = {
   calm: 'めずらしく 静かだ。いずみの音がする。',
   doze: 'みんな すやすや 眠っている…。そっと 歩こう。',
   bloom: '見わたすかぎりの お花畑だ！',
+  shine: 'なにかが ちらちら 光っている。きらきらモンスターが いるようだ！',
   snack: 'おいしそうな においがする。食べものが 多く 落ちていそうだ。',
 };
 const COLOR = ['あかい','あおい','きいろい','しろい','くろい','みどりの','むらさきの','ももいろの','はいいろの','ちゃいろの','だいだいの','みずいろの','まだらの','しましまの','きらきらの'];
@@ -539,7 +606,7 @@ const cheerKind = o => o.clear ? 'clear' : o.alive ? 'alive' : String(o.cause).e
 function whereOf(id) {
   const d = MON[id];
   if (d.boss) return id.slice(1) * 5 + (id.slice(1) > 3 ? '階（55階から先も 順番に出る）' : '階');
-  if (!d.lo) return 'いつも いっしょ';
+  if (!d.lo) return id === 'doodle' ? 'えかきの じゅもん' : 'いつも いっしょ';
   if (d.lo > 18) return `${d.lo}階から先`;
   return d.hi >= 18 ? `${d.lo}階から先` : `${d.lo}〜${d.hi}階${d.hi >= 16 ? 'と 19階から先' : ''}`;
 }
@@ -558,6 +625,8 @@ const PERK = {
   pack:  { n:'みんなの きずな', e:'🐶', cls:'tamer', d:'仲間の攻撃が 強くなる' },
   stock: { n:'つくりおき', e:'🍳', cls:'cook', d:'敵をたおすと、たまに食べものが見つかる' },
   encore:{ n:'アンコール', e:'ラッパ', cls:'bard', ext:5, d:'4拍子が 3拍子になり、強い こうげきが 早くくる' },
+  palette:{ n:'なないろパレット', e:'パレット', cls:'paint', ext:6, d:'色のついた床の上で、もっと強く、もっと かたくなる' },
+  shade: { n:'めきき', e:'🌟', ext:6, d:'きらきらモンスターに 会いやすくなる。たおしたときの お金も ふえる' },
   sneak: { n:'しのび足', e:'スリッパ', ext:5, d:'眠っている敵が 起きにくく、眠っている敵への 攻撃が もっと強くなる' },
   smile: { n:'なかよし上手', e:'🍪', ext:5, d:'なかまクッキーが 成功しやすくなる。仲間の体力も 早くもどる' },
 };
@@ -591,10 +660,13 @@ const SEASON = [
   { id:'xmas',    from:'12-10', to:'12-25', n:'クリスマス', who:['👴', '赤いぼうしの人'], gift:'cookie', say:[['メリークリスマス！', 'いい冒険者には おくりものを あげよう。']] },
   { id:'yearend', from:'12-26', to:'12-31', n:'年のくれ', who:['👩', '大そうじの人'], gift:'rice2', say:[['もうすぐ お正月。大そうじの まっさいちゅう！', 'ほこり大王を たおせば、これが ほんとうの大そうじだね。']] },
 ];
+// その季節に 出やすい敵(ふつう・やさしい・うら の冒険だけ)
+const SEAFAV = { newyear:['dice','drum'], setsubun:['oni'], snow:['snowman','dome'], hina:['doll','mirror'], sakura:['bee','asagao'], koi:['parrot','archer'], rain:['kasa','frog','snail'], tanabata:['star','candle'], summer:['jelly','crab','octo'], moon:['hopper','sheep'], hallow:['ghost','bat','shadow'], leaves:['mush','tanuki','mole'], xmas:['candle','snowman','trike'], yearend:['dust','mold','robot'] };
 const seasonOf = date => { const md = String(date).slice(5); return SEASON.find(s => md >= s.from && md <= s.to) || null; };
 // 実績スタンプ帳。これまでの積み重ね(Net.meta)だけで決まるので、新しい保存はいらない。f の値が v 以上で押される
 const killsOf = m => Object.values(m.met || {}).reduce((a, n) => a + Math.max(0, n - 1), 0); // met は「1 + たおした数」
 const downs = (m, id) => Math.max(0, ((m.met || {})[id] || 0) - 1);
+const shinyN = m => Object.keys(m.shine || {}).length;
 const jobTop = m => Math.max(0, ...Object.values(m.job || {}).map(jobLv));
 const STAMP = [
   { id:'run1',   e:'🌂', n:'はじめての冒険', d:'冒険を1回おえる', v:1, f:m => m.runs },
@@ -651,8 +723,17 @@ const STAMP = [
   { id:'gacha10',e:'ガチャ', n:'ガチャガチャ だいすき', d:'ガチャガチャを 合計10回まわす', v:10, f:m => (m.more || {}).gacha },
   { id:'wara3',  e:'わらしべ', n:'わらしべ ちょうじゃ', d:'わらしべさんと 合計3回とりかえっこする', v:3, f:m => (m.more || {}).wara },
   { id:'dig20',  e:'🪨', n:'ほりだし名人', d:'砂ばで 合計20回 ほりだしものを見つける', v:20, f:m => (m.more || {}).dig },
-  { id:'memo20', e:'明日', n:'つづきの アルバム', d:'おもいでのかけらを 20話ぜんぶ あつめる', v:20, f:m => Object.keys(m.memo || {}).length },
+  { id:'memo20', e:'明日', n:'つづきの アルバム', d:'おもいでのかけらを 20話 あつめる', v:20, f:m => Object.keys(m.memo || {}).length },
   { id:'boss9',  e:'設計図', n:'書きなおして いいんだよ', d:'せっけい図の巨人をたおす', v:1, f:m => downs(m, 'b9') },
+  { id:'shine1', e:'🌟', n:'きらりと 光るもの', d:'きらきらモンスターを 1種類 たおすか仲間にする', v:1, f:m => shinyN(m) },
+  { id:'shine5', e:'🌟', n:'きらきら ハンター', d:'きらきらモンスターを 5種類 たおすか仲間にする', v:5, f:m => shinyN(m) },
+  { id:'shine20',e:'🌟', n:'きらきら 大ずかん', d:'きらきらモンスターを 20種類 たおすか仲間にする', v:20, f:m => shinyN(m) },
+  { id:'doors5', e:'とびら', n:'どれに しようかな', d:'3つの とびらを 合計5回あける', v:5, f:m => (m.more || {}).doors },
+  { id:'paint30',e:'パレット', n:'床下の 画家', d:'床に 絵を描く じゅもんを 合計30回使う', v:30, f:m => (m.more || {}).paint },
+  { id:'boom30', e:'ブーメラン', n:'おかえり ブーメラン', d:'ブーメランを 合計30回 受けとる', v:30, f:m => (m.more || {}).catch },
+  { id:'pochi',  e:'🐶', n:'ポチの ひみつ', d:'「ポチの日記」を 5話ぜんぶ読む', v:5, f:m => ['m21','m22','m23','m24','m25'].filter(k => (m.memo || {})[k]).length },
+  { id:'met60',  e:'📜', n:'モンスターはかせ 名人', d:'モンスター60種類に出会う', v:60, f:m => Object.keys(m.met || {}).length },
+  { id:'got80',  e:'🎁', n:'どうぐはかせ 名人', d:'道具を80種類 見つける', v:80, f:m => Object.keys(m.got || {}).length },
   { id:'boss10', e:'あした雲', n:'また あした', d:'しらない明日をたおす', v:1, f:m => downs(m, 'b10') },
 ];
 const stampsOf = m => STAMP.map(s => { const n = Math.min(s.v, s.f(m) || 0); return { ...s, now: n, ok: n >= s.v }; });
@@ -666,7 +747,24 @@ const TEAM = [
   { k:'clears', e:'⚔️', n:'みんなで ダンジョンを制覇する', u:'回', steps:[1, 5, 20] },
 ];
 const teamLv = f => f ? TEAM.reduce((a, t) => a + t.steps.filter(s => (f[t.k] || 0) >= s).length, 0) : 0; // 達成した目標の数。村のかざりが増える
+// 村のゆうびんポスト。毎日3通(かんたん・ふつう・むずかしい)。その日におえた冒険の合計でかなう。k=数えるもの max:1=いちばん良い回で見る
+const POST = [
+  [{ k:'kills', v:10, n:'敵を 合計10匹 たおす', w:'👧', a:'床下が ガサガサうるさくて、おひるねが できないの。' }, { k:'floor', v:3, max:1, n:'3階まで 行く', w:'👴', a:'床下の3階に、わしの めがねが 落ちとらんか 見てきておくれ。' }, { k:'event', v:1, n:'ふしぎな部屋を 1つ使う', w:'👨', a:'床下で めずらしいものを 見たら、話を きかせてほしいんだ。' }, { k:'chest', v:1, n:'宝箱を 1つあける', w:'👦', a:'宝箱って ほんとうに あるの？' }, { k:'medals', v:1, n:'我が家のメダルを 1枚見つける', w:'👵', a:'ぴかぴかの メダルを、もういちど 見たいのう。' }],
+  [{ k:'kills', v:25, n:'敵を 合計25匹 たおす', w:'👨', a:'たくさん たおしてくれたら、みんな 安心して くらせるよ。' }, { k:'floor', v:6, max:1, n:'6階まで 行く', w:'👩', a:'台所の裏に 出たら、冷えぐあいを 教えてちょうだい。' }, { k:'event', v:2, n:'ふしぎな部屋を 合計2つ使う', w:'🧙', a:'床下の ふしぎな部屋を しらべておるのじゃ。' }, { k:'chest', v:3, n:'宝箱を 合計3つあける', w:'👦', a:'宝箱の中身、ぜんぶ おしえて！' }, { k:'magic', v:4, n:'巻物か杖を 合計4回使う', w:'🧙', a:'巻物と杖の 使いごこちを しらべておる。' }, { k:'friends', v:1, n:'モンスターを 1匹 仲間にする', w:'👧', a:'おともだちに なれた子の お話を きかせて！' }],
+  [{ k:'kills', v:45, n:'敵を 合計45匹 たおす', w:'👨', a:'きみに しか たのめない。床下の 大そうじだ！' }, { k:'floor', v:10, max:1, n:'10階まで 行く', w:'👴', a:'れいぞうこの主に、よろしく つたえておくれ。' }, { k:'boss', v:1, n:'階の主を 1匹たおす', w:'👩', a:'主が しずかになれば、今夜は よく眠れそう。' }, { k:'coin', v:500, n:'お金を 合計500円 持ち帰る', w:'🐻', a:'景気のいい話を 待ってるクマ。' }, { k:'lv', v:9, max:1, n:'レベル9になる', w:'🧙', a:'強くなった すがたを 見せておくれ。' }],
+];
+const PAY = [1, 1, 2]; // もらえる「おれい券」
+const postOf = date => okDay(date) ? POST.map((l, i) => l[(Math.floor(Date.parse(date) / 864e5) * [1, 5, 3][i] + i * 2) % l.length]) : [];
+// じぶんの部屋の かざり。c=おれい券 wall:1=壁にかける / boss=その主をたおすと もらえる
+const FURN = {
+  bed:   { n:'ふかふかベッド', e:'家ベッド', c:3 }, desk: { n:'べんきょう机', e:'家つくえ', c:3 }, sofa: { n:'ソファ', e:'家ソファ', c:4 }, shelf:{ n:'本だな', e:'家本だな', c:4 }, plant:{ n:'かんようしょくぶつ', e:'家うえき', c:2 }, lamp: { n:'まるいランプ', e:'家ランプ', c:2 },
+  rug:   { n:'まるいラグ', e:'家ラグ', c:2, flat:1 }, kotatsu:{ n:'こたつ', e:'家こたつ', c:5 }, piano:{ n:'ピアノ', e:'家ピアノ', c:7 }, tank: { n:'水そう', e:'家水そう', c:6 }, train:{ n:'おもちゃの汽車', e:'家きしゃ', c:5 }, swing:{ n:'ブランコ', e:'家ブランコ', c:8 },
+  window:{ n:'まど', e:'家まど', c:2, wall:1 }, clock:{ n:'はと時計', e:'家とけい', c:4, wall:1 }, photo:{ n:'家族の写真', e:'家しゃしん', c:3, wall:1 }, flag: { n:'三角の旗かざり', e:'家はた', c:3, wall:1 },
+  d1:{ n:'ほこり大王の ぬいぐるみ', boss:'b1' }, d2:{ n:'れいぞうこドラゴンの ぬいぐるみ', boss:'b2' }, d3:{ n:'大魔王の ぬいぐるみ', boss:'b3' }, d4:{ n:'管理人の ぬいぐるみ', boss:'b4' }, d5:{ n:'時計王の ぬいぐるみ', boss:'b5' }, d6:{ n:'あべこべハウスの もけい', boss:'b6' }, d7:{ n:'将軍の ぬいぐるみ', boss:'b7' }, d8:{ n:'アルバムの おきもの', boss:'b8' }, d9:{ n:'せっけい図の おきもの', boss:'b9' }, d10:{ n:'明日の ランプ', boss:'b10' },
+};
+for (const k in FURN) if (FURN[k].boss) FURN[k].e = MON[FURN[k].boss].e;
+const ROOMW = [['クリーム', '#fbeecb', '#f3dfae'], ['そらいろ', '#dcecf8', '#c4ddf0'], ['さくら', '#fbe0e8', '#f5cbd8'], ['わかば', '#e2f2d6', '#cfe6bd']], ROOMF = [['木の床', '#e0bd8a', '#cfa671'], ['たたみ', '#d3d6a0', '#bfc387'], ['しろい床', '#eceff2', '#d6dde3'], ['ピンクのカーペット', '#f6cfd6', '#eebcc6']];
 const TALLY = ['quest', 'event', 'chest', 'brew', 'goal', 'perk', 'pet', 'week', 'month', 'quiz', 'coin']; // 冒険ごとに数えて、積み重ねに足すもの
-root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT5_MONTH, extOf, QUIZ, QUIZ4, BABY, WARA, CROP, cropAge, JOB, jobLv, JOBGET, JOBITEM, SEAITEM, seaKeys, COMBO, COMBO_K, combosOf, WEEK, MONTH, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, PERK, HEART, heartOf, PALSAY, scoreParts, SEASON, seasonOf, RECIPE, brewOf, LAND, landAt, MEAL, TALLY, teamLv, PAL, palOf, GIFT, GOAL, GOAL2, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
+root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT5_MONTH, EXT6_FROM, extOf, QUIZ, QUIZ4, QUIZ5, QUEST5, PAINT, SEAFAV, shinyN, POST, PAY, postOf, FURN, ROOMW, ROOMF, BABY, WARA, CROP, cropAge, JOB, jobLv, JOBGET, JOBITEM, SEAITEM, seaKeys, COMBO, COMBO_K, combosOf, WEEK, MONTH, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, PERK, HEART, heartOf, PALSAY, scoreParts, SEASON, seasonOf, RECIPE, brewOf, LAND, landAt, MEAL, TALLY, teamLv, PAL, palOf, GIFT, GOAL, GOAL2, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
 if (typeof module !== 'undefined') module.exports = root.DungeonData;
 })(typeof window !== 'undefined' ? window : globalThis);

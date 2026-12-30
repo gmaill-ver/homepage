@@ -1,7 +1,7 @@
 // 我が家ダンジョン: ルール(画面には触らない)。状態は this.s に全部入り、JSONでそのまま保存できる
 (function (root) {
 'use strict';
-const { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, extOf, brewOf, LAND, MEAL, palOf, PERK, COMBO_K, QUIZ, combosOf, RULES, isFair, MEMO, smithOf, ENGRAVE, LUCK, QUIZ4, BABY, WARA, jobLv, JOBITEM, seaKeys, SEAITEM } = root.DungeonData || require('./data.js');
+const { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, extOf, brewOf, LAND, MEAL, palOf, PERK, COMBO_K, QUIZ, combosOf, RULES, isFair, MEMO, smithOf, ENGRAVE, LUCK, QUIZ4, BABY, WARA, jobLv, JOBITEM, seaKeys, SEAITEM, QUIZ5, QUEST5, PAINT, SEAFAV } = root.DungeonData || require('./data.js');
 const W = 40, H = 30, BAG = 20;
 // じゅもんのある冒険(s.rpg)だけの敵の強さ。[体力, 攻撃] (bot.js で合わせた値)
 const HARD = { normal: [1.1, 1.1], easy: [1.15, 1.29], easy3: [1.12, 1.2], boss: [1.2, 1.15] };
@@ -33,7 +33,7 @@ class Game {
     const names = {}, ext = opt.rpg === false ? 0 : extOf(opt.mode, opt.date);
     [['herb', COLOR, '草'], ['scroll', WORD, 'の巻物'], ['wand', WOOD, '杖']].forEach(([t, words, tail], n) => { // 前の版の冒険では、名前のつき方も変えない
       const w = shuffled(r, ext > 4 ? words.concat(WORDS5[n]) : words); let i = 0;
-      for (const id in ITEM) if (ITEM[id].t === t && (ext > 4 || (ITEM[id].ext || 0) < 5)) names[id] = w[i++] + tail;
+      for (const id in ITEM) if (ITEM[id].t === t && (ITEM[id].ext || 0) <= Math.max(4, ext)) names[id] = w[i++] + tail;
     });
     this.s = { v: 1, mode: opt.mode, cls: opt.cls, seed: String(opt.seed), date: opt.date || '', rs: hash(opt.seed + ':play'), floor: 0, turn: 0, uid: 1, names, known: {},
       met: {}, got: {}, magic: 0, friends: 0, kills: 0, over: null, cleared: false, log: [],
@@ -43,6 +43,7 @@ class Game {
     if (this.s.ext > 2) { this.s.perks = {}; this.s.bond = {}; this.s.pick = null; }
     if (this.s.ext > 3) { this.s.combos = {}; this.s.memos = {}; this.s.have = {}; for (const m of MEMO) if (Object.hasOwn(opt.memo || {}, m.id)) this.s.have[m.id] = 1; if (Object.hasOwn(RULES, opt.rule || '')) this.s.rule = opt.rule; }
     if (this.s.ext > 4) { this.s.more = {}; this.s.sea = {}; if (!fair && Object.hasOwn(SEAITEM, opt.season || '')) { this.s.season = opt.season; this.s.seaHave = {}; for (const k of seaKeys(opt.season)) if (Object.hasOwn(opt.sea || {}, k)) this.s.seaHave[k] = 1; } }
+    if (this.s.ext > 5) this.s.shine = {};
     if (opt.mode === 'easy') { this.s.p.mhp += 20; this.s.p.hp += 20; }
     for (const [id, plus, n] of c.bag) { const it = this.make(id, plus || 0, n); this.s.p.bag.push(it); this.learn(id); }
     const b = this.s.p.bag, w = b.find(i => ITEM[i.id].t === 'weapon'), sh = b.find(i => ITEM[i.id].t === 'shield');
@@ -88,7 +89,7 @@ class Game {
     const s = this.s, p = s.p, r = RULES[s.rule], m = r.mod;
     for (const [id, plus, n] of r.bag || []) if (p.bag.length < this.cap()) { p.bag.push(this.make(id, plus || 0, n)); this.learn(id); }
     if (m.lv) { p.lv = m.lv; p.ex = this.need(m.lv - 1); p.mhp += (m.lv - 1) * 5; const c = CLS[s.cls], n = Math.floor(c.mp[0] + c.mp[1] * (m.lv - 1)); p.mmp = p.mp = Math.max(p.mmp, n); }
-    if (m.hp) p.mhp += m.hp; p.hp = p.mhp; if (m.mpmax) { p.mmp += m.mpmax; p.mp = p.mmp; }
+    if (m.hp) p.mhp += m.hp; p.hp = p.mhp; if (m.mpmax) { p.mmp += m.mpmax; p.mp = p.mmp; } if (m.purse) p.gold += m.purse;
     if (m.ally) { this.palUp(m.ally, 1); s.mons.push(this.spawn(m.ally, 0, 0, { ally: 1, hide: 0, hp: 60, mhp: 60, at: 12, df: 4, sp: 1 })); }
   }
   // ---- 小道具 ----
@@ -101,6 +102,8 @@ class Game {
   bondUp(id, n) { const o = this.s.bond; if (o) o[id] = (o[id] || 0) + n; }
   canHome() { return !!(this.s.cleared || this.s.gate); }
   count(k) { const t = this.s.tally; if (t) t[k] = (t[k] || 0) + 1; }
+  colored() { return this.ground(this.s.p) > 2 ? (this.s.cls === 'paint' ? this.perk('palette') ? 2 : 1 : 0) + (this.ring('rland') ? .6 : 0) : 0; } // 色のついた床の上での強さ(えかき・けしきの指輪)
+  cost(id) { return Math.max(1, SPELL[id].mp - (this.ring('rcast') ? 1 : 0)); } // じゅもんの MP
   tick(k) { const t = this.s.more; if (t) t[k] = (t[k] || 0) + 1; } // ext 5 から数えるもの
   bar() { return this.perk('encore') ? 3 : 4; } // おんがくかの 拍子
   onBeat() { return this.s.cls === 'bard' && (this.s.p.beat || 0) === this.bar() - 1; }
@@ -134,9 +137,9 @@ class Game {
   item(u) { return this.s.p.bag.find(i => i.u === u); }
   has(ab) { const p = this.s.p; return [p.w, p.sh].some(u => { const i = this.item(u); return i && i.ab.includes(ab); }); }
   ring(id) { const i = this.item(this.s.p.rn); return !!i && i.id === id; }
-  atk() { const p = this.s.p, w = this.item(p.w); return (p.str + p.lv * 1.35 + (w ? ITEM[w.id].v + w.plus : 0) + (this.ring('rpow') ? 4 : 0)) * (p.zest > 0 ? this.zest() : 1) * this.mod('atk', 1); }
+  atk() { const p = this.s.p, w = this.item(p.w); return (p.str + p.lv * 1.35 + (w ? ITEM[w.id].v + w.plus : 0) + (this.ring('rpow') ? 4 : 0)) * (p.zest > 0 ? this.zest() : 1) * (1 + (PAINT.atk - 1) * this.colored()) * (p.big > 0 ? 1.35 : 1) * this.mod('atk', 1); }
   zest() { return this.s.ext > 3 && this.s.cls === 'cook' ? 1.15 : 1.2; }
-  def() { const p = this.s.p, w = this.item(p.sh); return (w ? ITEM[w.id].v + w.plus : 0) + p.lv * .15 + (p.guard > 0 ? 6 + p.lv * .3 : 0) + (this.ring('rdef') ? 4 : 0) + this.perk('wall') * 2 + (this.combo('def') ? 3 : 0); }
+  def() { const p = this.s.p, w = this.item(p.sh); return (w ? ITEM[w.id].v + w.plus : 0) + p.lv * .15 + (p.guard > 0 ? 6 + p.lv * .3 : 0) + (this.ring('rdef') ? 4 : 0) + this.perk('wall') * 2 + (this.combo('def') ? 3 : 0) + PAINT.def * this.colored(); }
   spells() { const s = this.s; return s.rpg ? CLS[s.cls].sp.filter(a => a[0] <= s.p.lv).map(a => a[1]) : []; }
   need(l) { return Math.floor(9 * Math.pow(l, 1.83)); }
   walk(x, y) { return x > 0 && y > 0 && x < W - 1 && y < H - 1 && this.s.map[at(x, y)] > 0; }
@@ -169,7 +172,7 @@ class Game {
   // ---- 階をつくる ----
   descend(fall) {
     const s = this.s, p = s.p, allies = s.mons.filter(m => m.ally);
-    s.floor++;
+    s.floor++; if (p.root) p.root = 0;
     const g = { rs: hash(s.seed + ':floor:' + s.floor) }; // 地形は種だけで決まる(今日のダンジョンは全員同じ)
     Object.assign(s, { map: Array(W * H).fill(0), seen: Array(W * H).fill(0), rooms: [], mons: [], items: [], traps: [], feats: [], stairs: null, danger: null, ft: 0, twist: '' });
     if (s.ext > 1) s.land = '';
@@ -215,7 +218,7 @@ class Game {
     const order = shuffled(g, s.rooms.map((_, i) => i)), start = order[0], a = this.free(g, start);
     s.p.x = a.x; s.p.y = a.y;
     s.stairs = this.free(g, order[1]);
-    if (f > 15) s.twist = pick(g, Object.keys(TWIST).filter(k => k === 'snack' ? s.ext > 4 : !['doze', 'bloom'].includes(k) || (s.ext > 2 && f > 20))); // うらの世界は階ごとに変わったことが起きる
+    if (f > 15) s.twist = pick(g, Object.keys(TWIST).filter(k => k === 'shine' ? s.ext > 5 : k === 'snack' ? s.ext > 4 : !['doze', 'bloom'].includes(k) || (s.ext > 2 && f > 20))); // うらの世界は階ごとに変わったことが起きる
     const tw = s.twist;
     // 設備(部屋の内側にだけ置くので道はふさがらない)
     const put = (k, room, extra) => {
@@ -250,13 +253,21 @@ class Game {
     const place = (k, extra) => { const n = s.feats.length; put(k, pick(g, order), extra); const o = s.feats[n]; // 道具やワナ、敵の上には置かない
       if (o && (s.items.some(i => i.x === o.x && i.y === o.y) || s.traps.some(i => i.x === o.x && i.y === o.y) || this.mon(o.x, o.y) || this.blocked())) s.feats.pop(); };
     if (next(g) < .5) place('chest', { it: this.randItem(g, f + 3), bad: f >= 4 && next(g) < .14 ? 1 : 0 });
-    if (next(g) < .3) { const q = ri(g, 0, QUEST.length - 1); place('npc', { q, need: 2 + Math.min(2, Math.floor(f / 5)), got: 0, st: 0, it: this.randItem(g, f + 5) }); }
+    if (next(g) < .3) { const q = ri(g, 0, (s.ext > 5 ? QUEST.length : QUEST5) - 1); place('npc', { q, need: 2 + Math.min(2, Math.floor(f / 5)), got: 0, st: 0, it: this.randItem(g, f + 5) }); }
     if (next(g) < .4) { const c = this.free(g); if (c) s.items.push({ x: c.x, y: c.y, medal: 1 }); }
     if (s.ext > 1 && f >= 2) this.landscape({ rs: hash(s.seed + ':land:' + f) }, f); // イベント部屋より先(地形はイベントの有無で変わらない)
     if (s.ext && f >= 2) this.eventRoom({ rs: hash(s.seed + ':event:' + f) }, f);
     if (s.ext > 3 && f >= 2) { const h = { rs: hash(s.seed + ':memo:' + f) }; if (next(h) < .34) { const c = this.free(h); if (c) s.items.push({ x: c.x, y: c.y, memo: 1 }); } }
+    if (s.ext > 5 && f >= 2) this.sparkle({ rs: hash(s.seed + ':shine:' + f) });
     if (s.season && f >= 2) { const h = { rs: hash(s.seed + ':season:' + f) }; if (next(h) < .25) { const c = this.free(h); if (c) s.items.push({ x: c.x, y: c.y, sea: 1 }); } }
   }
+  sparkle(g) { // きらきらモンスター: ときどき まざっている、色ちがいの強い子
+    const s = this.s, l = s.mons.filter(m => !m.ally && this.canShine(m)), k = .022 * this.mod('shiny', 1); let n = 0;
+    for (const m of l) if (next(g) < k * (this.perk('shade') ? 2 : 1)) { this.polish(m); n++; }
+    if (s.twist === 'shine' && !n && l.length) this.polish(pick(g, l));
+  }
+  canShine(m) { const d = MON[m.id]; return !d.boss && !d.rare && !m.shine; }
+  polish(m) { m.shine = 1; m.n = 'きらきら' + m.n; m.hp = m.mhp = Math.round(m.mhp * 1.5); m.at *= 1.12; return m; }
   landscape(g, f) { // 水・ようがん・しげみ。どれも歩けるので道はふさがらない。ようがんは、よけて全部の床に行けるときだけ置く
     const s = this.s, must = this.mod('land'); if (next(g) >= .5 && s.twist !== 'bloom' && !must) return;
     const k = must || (s.twist === 'bloom' ? 'bloom' : pick(g, s.ext > 4 ? f > 40 ? ['sand', 'bloom', 'ice', 'water', 'grove'] : f > 30 ? ['bloom', 'ice', 'water', 'grove', 'sand'] : f > 20 ? ['bloom', 'bloom', 'water', 'lava', 'grove', 'ice', 'sand'] : f > 15 ? ['water', 'lava', 'grove', 'bloom', 'ice', 'sand'] : f > 10 ? ['lava', 'lava', 'grove', 'bloom', 'ice', 'sand'] : f > 5 ? ['water', 'ice', 'sand', 'grove', 'lava', 'bloom'] : ['grove', 'water', 'bloom', 'sand', 'sand'] : s.ext > 3 ? f > 30 ? ['bloom', 'ice', 'water', 'grove'] : f > 20 ? ['bloom', 'bloom', 'water', 'lava', 'grove', 'ice'] : f > 15 ? ['water', 'lava', 'grove', 'bloom', 'ice'] : f > 10 ? ['lava', 'lava', 'grove', 'bloom', 'ice'] : f > 5 ? ['water', 'ice', 'ice', 'grove', 'lava', 'bloom'] : ['grove', 'water', 'bloom'] : s.ext > 2 ? f > 20 ? ['bloom', 'bloom', 'water', 'lava', 'grove'] : f > 15 ? ['water', 'lava', 'grove', 'bloom'] : f > 10 ? ['lava', 'lava', 'grove', 'bloom'] : f > 5 ? ['water', 'water', 'grove', 'lava', 'bloom'] : ['grove', 'water', 'bloom'] : f > 15 ? ['water', 'lava', 'grove'] : f > 10 ? ['lava', 'lava', 'grove'] : f > 5 ? ['water', 'water', 'grove', 'lava'] : ['grove', 'water'])), v = LAND[k].v; let put = 0;
@@ -276,13 +287,13 @@ class Game {
     if (put) s.land = k;
   }
   eventRoom(g, f) { // イベント部屋。地形とは別の乱数を使うので、ほかの配置は変わらない
-    const s = this.s; if (next(g) >= .5) return;
+    const s = this.s; if (next(g) >= .5 && !this.mod('event')) return;
     const k = pick(g, Object.keys(EVENT).filter(k => (EVENT[k].ext || 0) <= s.ext));
     for (let t = 0; t < 12; t++) {
       const r = pick(g, s.rooms), x = ri(g, r.x + 1, r.x + r.w - 2), y = ri(g, r.y + 1, r.y + r.h - 2), on = o => o.x === x && o.y === y;
       if (r.house || s.map[at(x, y)] === 4 || on(s.p) || on(s.stairs) || this.feat(x, y) || this.mon(x, y) || s.items.some(on) || s.traps.some(on)) continue;
-      s.feats.push(Object.assign({ k, x, y, ev: 1 }, k === 'bell' ? { st: 0, it: this.randItem(g, f + 4) } : k === 'well' || k === 'pot' ? { n: 0 } : k === 'quiz' ? { q: ri(g, 0, (s.ext > 4 ? QUIZ.length : QUIZ4) - 1), o: shuffled(g, [0, 1, 2]), it: this.randItem(g, f + 4) }
-        : k === 'gacha' ? { n: 0 } : k === 'baby' ? { m: pick(g, BABY.filter(id => MON[id].lo <= f + 1)), it: this.randItem(g, f + 3) } : k === 'wara' ? { want: pick(g, WARA), it: this.randItem(g, f + 6) } : {}));
+      s.feats.push(Object.assign({ k, x, y, ev: 1 }, k === 'bell' ? { st: 0, it: this.randItem(g, f + 4) } : k === 'well' || k === 'pot' ? { n: 0 } : k === 'quiz' ? { q: ri(g, 0, (s.ext > 5 ? QUIZ.length : s.ext > 4 ? QUIZ5 : QUIZ4) - 1), o: shuffled(g, [0, 1, 2]), it: this.randItem(g, f + 4) }
+        : k === 'gacha' ? { n: 0 } : k === 'doors' ? { o: shuffled(g, [0, 1, 2]), it: this.randItem(g, f + 5) } : k === 'baby' ? { m: pick(g, BABY.filter(id => MON[id].lo <= f + 1)), it: this.randItem(g, f + 3) } : k === 'wara' ? { want: pick(g, WARA), it: this.randItem(g, f + 6) } : {}));
       if (!this.blocked()) return; s.feats.pop();
     }
   }
@@ -318,7 +329,7 @@ class Game {
     }
     return null;
   }
-  kind(g, f) { const l = Object.keys(MON).filter(k => MON[k].lo && (!MON[k].rpg || this.s.rpg) && (MON[k].ext || 0) <= (this.s.ext || 0) && MON[k].lo <= f && (MON[k].hi >= f || (f > 18 && MON[k].hi >= 16))); const fav = this.mod('fav'); return weighted(g, l, k => (MON[k].rare ? .25 : 1) * (fav && fav.includes(k) ? 4 : 1)); }
+  kind(g, f) { const l = Object.keys(MON).filter(k => MON[k].lo && (!MON[k].rpg || this.s.rpg) && (MON[k].ext || 0) <= (this.s.ext || 0) && MON[k].lo <= f && (MON[k].hi >= f || (f > 18 && MON[k].hi >= 16))); const sea = this.s.ext > 5 && this.s.season && SEAFAV[this.s.season], fav = this.mod('fav') || sea, up = this.mod('fav') ? 4 : 2.5; return weighted(g, l, k => (MON[k].rare ? .25 : 1) * (fav && fav.includes(k) ? up : 1)); }
   spawn(id, x, y, o) {
     const d = MON[id], s = this.s, ura = s.mode === 'ura' && !(o && o.ally), k = (s.floor > 15 ? 1 + (s.ext > 2 ? Math.min(5, s.floor - 15) * .07 + Math.max(0, s.floor - 20) * .025 : (s.floor - 15) * .07) : 1) * (s.twist === 'strong' ? 1.2 : 1), easy = s.mode === 'easy',
       deep = d.lo || d.boss ? Math.min(6, s.floor - 1) + Math.max(0, s.floor - 7) * .25 : 0, // 深いほど強い(bot.js で難易度を合わせた値)
@@ -332,7 +343,7 @@ class Game {
     // 種類ごとに出やすさを決めてから、その中で選ぶ
     const t = weighted(g, [['weapon',10],['shield',10],['ring',3],['herb',26],['scroll',22],['wand',9],['food',13],['ammo',9],['cookie',5],['charm',3]].filter(a => l.some(k => ITEM[k].t === a[0])), a => a[1])[0];
     const id = weighted(g, l.filter(k => ITEM[k].t === t), k => ITEM[k].w), d = ITEM[id];
-    const it = this.make(id, 0, t === 'ammo' ? ri(g, 6, 14) : ri(g, 4, 7));
+    const it = this.make(id, 0, t === 'ammo' ? id === 'boomer' ? ri(g, 1, 2) : ri(g, 6, 14) : ri(g, 4, 7));
     if (t === 'weapon' || t === 'shield') {
       it.plus = next(g) < .55 ? 0 : next(g) < .15 ? -1 : ri(g, 1, 2 + Math.floor(f / 5));
       if (next(g) < .15) { const a = pick(g, t === 'weapon' ? ['stun','crit','drain','dragon','fan'] : ['diet','pure','thorn','fireproof','guard']); if (!it.ab.includes(a)) it.ab.push(a); }
@@ -383,8 +394,10 @@ class Game {
       if (this.has('fan')) for (const e of [d + 1, d + 7]) { const o = this.mon(p.x + D[e % 8][0], p.y + D[e % 8][1]); if (o && !o.ally && !o.hide && this.canStep(p.x, p.y, e % 8)) this.strike(o, .7); }
       return true;
     }
+    if (!m && !f && !soft && !p.conf && this.has('reach') && this.canStep(p.x, p.y, d) && this.canStep(x, y, d)) { const o = this.mon(x + D[d][0], y + D[d][1]); if (o && !o.ally && !o.hide) { this.fx('shot', { x0: p.x, y0: p.y, x1: o.x, y1: o.y, e: 'ヨーヨー' }); this.strike(o, .85); return true; } } // ヨーヨーは2マス先まで とどく
     if (f && !p.conf) { this.visit(f); return false; }
     if (!this.canStep(p.x, p.y, d)) return !!p.conf;
+    if (p.root > 0) { this.msg('ツルが からまって うごけない！'); this.fx('snd', { n: 'rustle' }); return true; }
     if (m) { m.x = p.x; m.y = p.y; }
     p.x = x; p.y = y; if (this.ground(p) > 2) this.fx('snd', { n: { 3: 'splash', 4: 'sizzle', 5: 'rustle', 6: 'rustle', 7: 'skate', 8: 'sand' }[this.ground(p)] });
     if (this.ground(p) === 7 && !soft && !p.conf) this.slide(d);
@@ -499,12 +512,14 @@ class Game {
     if (this.has('drain') && this.r() < .5) p.hp = Math.min(p.mhp, p.hp + Math.ceil(v * .2));
     if (this.has('stun') && !d.boss && this.r() < .2 && v < m.hp) { m.stop = 0; m.conf = 4; this.msg(`${m.n}は目をまわした。`); }
     this.dmgMon(m, v, true, true);
+    if (d.ab === 'numb' && !m.ally && !this.has('warm') && this.r() < .25) { p.sleep = Math.max(p.sleep, 2); this.msg('ビリビリッ！ しびれて 動けない！'); this.fx('fx', { x: p.x, y: p.y, e: '⚡' }); this.fx('snd', { n: 'zap' }); }
     if (this.has('gust') && !d.boss && this.s.mons.includes(m) && this.r() < .3) { const k = this.lineDir(p, m); if (k >= 0 && this.shove(m, k, 2)) { this.msg(`${m.n}を あおいで 押しかえした。`); this.fx('snd', { n: 'kick' }); } }
   }
   dmgMon(m, v, mine, melee) { // mine: 主人公側の攻撃か
     const s = this.s, d = MON[m.id];
     if (!s.mons.includes(m)) return;
-    m.hide = 0; m.sleep = 0; if (melee) m.stop = 0;
+    this.dud = 0; m.hide = 0; m.sleep = 0; if (melee) m.stop = 0; if (m.calm) m.calm = 0;
+    if (d.ab === 'shut' && m.open && mine && !melee && !this.hand && !m.ally) { v = Math.max(1, Math.round(v * .2)); if (v < m.hp) this.dud = 1; this.msg(`${m.n}は かさで はじいた！`); this.fx('snd', { n: 'rustle' }); }
     if (d.ab === 'curl' && !m.ally && melee) { if (m.curl > 0) { v = Math.max(1, Math.round(v * .25)); this.msg(`${m.n}は 丸まっている！`); } else if (v < m.hp) { m.curl = 2; this.msg(`${m.n}は くるりと丸まった！`); } }
     if (!m.ally) m.hunt = 12; else if (m.eq === 'cbell') v = Math.max(1, Math.round(v * .7));
     if (m.puff > 0) { if (m.puff > 2 && !m.ally) this.msg(`${m.n}は しぼんだ。`); m.puff = 0; }
@@ -524,10 +539,12 @@ class Game {
     if (!mine) return;
     if (this.has('soul') || this.perk('sip')) s.p.mp = Math.min(s.p.mmp, s.p.mp + (this.has('soul') ? 1 : 0) + this.perk('sip') * 2);
     if (this.perk('stock') && this.r() < .05) this.lay(this.make(this.r() < .75 ? 'rice' : 'pudd'), m.x, m.y);
+    if (this.has('bloomy') && [1, 2].includes(s.map[at(m.x, m.y)])) s.map[at(m.x, m.y)] = 6;
     s.kills++; s.met[m.id] = (s.met[m.id] || 1) + 1;
     this.msg(`${m.n}をたおした。`);
     for (const f of s.feats) if (f.k === 'npc' && f.st === 1 && QUEST[f.q].t === 'kill' && f.got < f.need && ++f.got === f.need) { this.msg(`${QUEST[f.q].n}のたのみごとを はたした！ 話しにいこう。`); this.fx('snd', { n: 'chest' }); }
-    this.exp(Math.round(d.ex * (m.half ? .5 : 1) * (s.twist === 'strong' ? 1.6 : 1)));
+    this.exp(Math.round(d.ex * (m.half ? .5 : 1) * (s.twist === 'strong' ? 1.6 : 1) * (m.shine ? 2.5 : 1)));
+    if (m.shine) this.glitter(m);
     if (d.coin) { const c = this.near(m.x, m.y, 1); if (c) s.items.push(Object.assign({ gold: 100 + s.floor * 25 }, c)); this.msg('へそくりが ジャラジャラとび出した！'); this.fx('snd', { n: 'coin' }); }
     if (d.ab === 'nest' && (m.nest || 0) < 2) { // 中から小さいのが出てくる
       const n = (m.nest || 0) + 1;
@@ -537,6 +554,12 @@ class Game {
     if (d.boss) this.bossDown(m);
     else if (d.ab === 'mimic' || d.ab === 'trick' || this.r() < .1 + this.perk('lucky') * .08 + (this.ring('rluck') ? .07 : 0) + (this.combo('luck') ? .06 : 0) + this.mod('drop', 0)) this.lay(this.randItem(s, s.floor), m.x, m.y);
   }
+  glitter(m) { // たおした ごほうび: 記録と、お金と、道具1つ
+    const s = this.s; this.caught(m); const v = (40 + s.floor * 8) * (this.perk('shade') ? 2 : 1); s.p.gold += v; this.msg(`きらきらの かけらが ${v}円に なった！`); this.lay(this.randItem(s, s.floor + 4), m.x, m.y);
+  }
+  caught(m) { // きらきらモンスターを たおした・仲間にした
+    const s = this.s, id = m.id; if (!s.shine) return; const first = !s.shine[id]; s.shine[id] = 1; this.fx('snd', { n: 'shine' }); this.fx('fx', { x: m.x, y: m.y, e: '✨', big: 1 }); if (first) this.fx('banner', { t: m.n, s: 'きらきら図鑑に のった！', c: 'win' });
+  }
   slip(m) { // たたかれた せっけんが、つるんと すべって にげる。通ったあとは こおりのようになる
     const s = this.s, k = this.lineDir(s.p, m); if (k < 0) return; const x = m.x, y = m.y, n = this.shove(m, k, 3); if (!n) return;
     for (let i = 0; i < n; i++) { const c = at(x + D[k][0] * i, y + D[k][1] * i); if (s.map[c] === 1) s.map[c] = 7; } this.msg(`${m.n}は つるんと すべった！`); this.fx('snd', { n: 'skate' });
@@ -544,7 +567,7 @@ class Game {
   explode(m) {
     const s = this.s; if (!s.mons.includes(m)) return;
     s.mons.splice(s.mons.indexOf(m), 1);
-    if (m.loot) this.lay(m.loot, m.x, m.y); this.spill(m);
+    if (m.loot) this.lay(m.loot, m.x, m.y); this.spill(m); if (m.shine && !m.ally) this.glitter(m);
     this.msg(`${m.n}が爆発した！`); this.fx('shake'); this.fx('snd', { n: 'boom' }); this.fx('fx', { x: m.x, y: m.y, e: '💥', big: 1 });
     if (far(m, s.p) <= 1) this.hurt(Math.ceil(m.at * 1.4 * 16 / (16 + this.def())), m.n);
     for (const o of s.mons.slice()) if (far(o, m) <= 1) this.dmgMon(o, Math.round(m.at * 1.5), !o.ally);
@@ -593,14 +616,14 @@ class Game {
     const p = this.s.p; p.ex = Math.max(p.ex, this.need(p.lv)); p.lv++; const h = this.ri(4, 7); p.mhp += h; p.hp = Math.min(p.mhp, p.hp + h);
     this.msg(`レベル${p.lv}に上がった！ 最大体力が${h}ふえた。`);
     if (this.s.rpg) {
-      const c = CLS[this.s.cls], n = Math.floor(c.mp[0] + c.mp[1] * (p.lv - 1)), up = Math.max(0, n - p.mmp); p.mmp += up; p.mp += up;
+      const c = CLS[this.s.cls], n = Math.floor(c.mp[0] + c.mp[1] * (p.lv - 1)) + (p.mpx || 0), up = Math.max(0, n - p.mmp); p.mmp += up; p.mp += up;
       for (const [l, id] of c.sp) if (l === p.lv) { this.msg(`${SPELL[id].n}の じゅもんを おぼえた！`); this.fx('learn', { id }); }
     }
     this.fx('snd', { n: 'level' }); this.fx('num', { x: p.x, y: p.y, v: 'レベルアップ', c: '#ffe27a' });
   }
   hurt(v, by) {
     const s = this.s, p = s.p; if (s.over) return;
-    if (v > p.mhp * .2 && this.has('soft')) v = Math.ceil(v * .7);
+    if (v > p.mhp * .2 && this.has('soft')) v = Math.ceil(v * .7); if (p.big > 0) v = Math.ceil(v * .75);
     p.hp -= v; this.fx('num', { x: p.x, y: p.y, v, c: '#ff6b57' }); this.fx('snd', { n: 'ouch' });
     if (p.hp > 0) return;
     if (p.bless) { p.bless = 0; p.hp = Math.ceil(p.mhp * .3); this.msg('おじぞうさまが まもってくれた！'); this.fx('fx', { x: p.x, y: p.y, e: '✨', big: 1 }); this.fx('snd', { n: 'bless' }); return; }
@@ -641,7 +664,8 @@ class Game {
     const seen = s.mons.filter(m => !m.ally && this.visible(m.x, m.y));
     const heal = (n, up) => { if (p.hp >= p.mhp) { p.mhp += up; p.hp = p.mhp; this.msg(`最大体力が${up}上がった。`); } else { p.hp = Math.min(p.mhp, p.hp + n); this.msg('体力が回復した。'); } this.fx('snd', { n: 'heal' }); };
     if (t === 'food') {
-      p.food = id === 'rice2' ? 100 : Math.min(100, p.food + ({ rice: 60, mochi: 50, fish: 40, dango: 40, potato: 80, berry: 20, tomato: 20, pumpkin: 40, melon: 40 }[id] || 30)); this.msg(`${ITEM[id].n}を食べた。おいしい！`); this.fx('snd', { n: 'heal' });
+      p.food = id === 'rice2' ? 100 : Math.min(100, p.food + ({ rice: 60, mochi: 50, fish: 40, dango: 40, potato: 80, berry: 20, tomato: 20, pumpkin: 40, melon: 40, cake: 50 }[id] || 30)); this.msg(`${ITEM[id].n}を食べた。おいしい！`); this.fx('snd', { n: 'heal' });
+      if (id === 'cake') { p.hp = Math.min(p.mhp, p.hp + Math.ceil(p.mhp / 2)); p.mp = Math.min(p.mmp, p.mp + Math.ceil(p.mmp / 2)); }
       if (id === 'pudd') p.hp = p.mhp; if (id === 'fish') p.hp = Math.min(p.mhp, p.hp + 30);
       if (id === 'carrot') { p.fast = 14; p.slow = 0; this.msg('からだが軽い！'); } if (id === 'berry' || id === 'melon') { p.mp = p.mmp; this.msg('MPが全回復した。'); } if (id === 'tomato') { p.regen = 30; this.msg('ぽかぽか 元気が わいてくる。'); }
       if (id === 'pumpkin') { p.mhp += 6; p.hp += 6; this.msg('最大体力が6上がった。'); } if (id === 'melon') p.hp = p.mhp;
@@ -678,6 +702,8 @@ class Game {
       case 'veil': p.veil = 26; this.msg('すがたが すうっと うすくなった。はなれた敵から 見えない！'); break;
       case 'tidy': { const n = s.traps.length, v = n * (15 + s.floor * 3); s.traps = []; p.gold += v; this.msg(n ? `ワナを${n}こ 片づけた！ おだちん${v}円。` : 'この階に ワナは なかった。'); if (n) this.fx('snd', { n: 'coin' }); break; }
       case 'bread': this.gain(this.make('rice2'), ''); break;
+      case 'giant': p.big = 21; this.msg('むくむくっ！ からだが 大きくなった！'); this.fx('snd', { n: 'grow' }); break;
+      case 'garden': { const r = s.rooms[this.room(p.x, p.y)]; this.daub(p, r ? 40 : 2, 6, r); p.regen = Math.max(p.regen || 0, 12); this.msg('ふわっと お花が さきみだれた！ いい香りだ。'); this.fx('snd', { n: 'paint' }); break; }
       case 'sunny': p.regen = 30; this.msg('ぽかぽか あたたかい。体力が どんどん もどっていく。'); this.fx('snd', { n: 'heal' }); break;
       case 'twin': { const l = p.bag.filter(i => ['herb', 'scroll', 'food'].includes(ITEM[i.id].t) && i.id !== 'twin' && i.id !== 'revive'); if (!l.length) { this.msg('ふやせるものを 持っていなかった。'); break; } this.gain(this.make(pick(s, l).id), 'そっくりな '); break; }
       case 'guide': { const t = s.stairs, c = t && this.near(t.x, t.y); if (!c) { this.msg('この階には まだ 階段がない。'); break; } p.x = c.x; p.y = c.y; this.fx('warp'); s.seen[at(t.x, t.y)] = 1; this.msg('足もとに 光の道が のびた。階段の そばに 出た！'); break; }
@@ -688,16 +714,18 @@ class Game {
   cast(id, d) { // じゅもん
     const s = this.s, p = s.p, sp = SPELL[id];
     if (!sp || !this.spells().includes(id)) return false;
-    if (p.mp < sp.mp) { this.msg('MPがたりない！'); return false; }
+    const mp = this.cost(id); if (p.mp < mp) { this.msg('MPがたりない！'); return false; }
+    if (p.hush > 0) { this.msg('ザーッという音で じゅもんが となえられない！'); return false; }
     const seen = s.mons.filter(m => !m.ally && !m.hide && this.visible(m.x, m.y)), allies = s.mons.filter(m => m.ally);
-    if (['boom', 'storm', 'sleep'].includes(id) && !seen.length) { this.msg('ここで となえても 意味がない。'); return false; }
+    if (['boom', 'storm', 'sleep', 'magma'].includes(id) && !seen.length) { this.msg('ここで となえても 意味がない。'); return false; }
     if (['care', 'cheer'].includes(id) && !allies.length) { this.msg('いまは 仲間がいない。'); return false; }
+    if (id === 'doodle' && allies.length >= 2) { this.msg('これ以上は 仲間をよべない。'); return false; }
     if (id === 'friend' && allies.length >= 3) { this.msg('これ以上は仲間をよべない。'); return false; }
     if (id === 'echo' && !seen.some(m => far(m, p) <= 2)) { this.msg('近くに 敵が いない。'); return false; }
     if (id === 'spice' && !seen.some(m => far(m, p) <= 2 && !MON[m.id].boss)) { this.msg('近くに ききそうな敵が いない。'); return false; }
     if (id === 'onigi' && p.bag.length >= this.cap()) { this.msg('持ちものがいっぱいだ。'); return false; }
     if (id === 'heal' && p.hp >= p.mhp) { this.msg('体力は満タンだ。'); return false; }
-    p.mp -= sp.mp; if (d === undefined) d = p.face; p.face = d;
+    p.mp -= mp; if (d === undefined) d = p.face; p.face = d;
     this.msg(`${sp.n}を となえた！`); this.fx('snd', { n: 'spell' });
     const heal = n => { p.hp = Math.min(p.mhp, p.hp + n); this.fx('num', { x: p.x, y: p.y, v: '+' + n, c: '#8df08a' }); this.fx('snd', { n: 'heal' }); };
     const line = (e, v, y) => { const h = this.ray(p.x, p.y, d, 12); this.fx('shot', { x0: p.x, y0: p.y, x1: h.x, y1: h.y, e }); if (id === 'fire') this.burn(d, h); if (!h.m) { this.msg('誰にも当たらなかった。'); return; } if (!this.bounce(h.m, v)) y(h.m, v); };
@@ -720,6 +748,11 @@ class Game {
       case 'feast': heal(30 + p.lv * 4); p.zest = 25; for (const m of allies) { m.hp = Math.min(m.mhp, m.hp + 30 + p.lv * 4); this.fx('fx', { x: m.x, y: m.y, e: '💚' }); } this.msg('ごちそうを ふるまった！ 力が わいてきた。'); break;
       case 'march': p.zest = Math.max(p.zest || 0, 17); p.cheer = Math.max(p.cheer || 0, 17); for (const m of allies) this.fx('fx', { x: m.x, y: m.y, e: '💪' }); this.msg('ズンタッタ！ 力が わいてきた！'); break;
       case 'echo': this.fx('snd', { n: 'echo' }); for (const m of seen.filter(m => far(m, p) <= 2)) { this.fx('fx', { x: m.x, y: m.y, e: '💫' }); this.dmgMon(m, this.roll(this.atk() * .55 + 6 + p.lv, m.df * .5), true); if (s.over) return true; if (s.mons.includes(m) && !MON[m.id].boss) { const k = D.findIndex(v => v[0] === Math.sign(m.x - p.x) && v[1] === Math.sign(m.y - p.y)); this.shove(m, k, 2); } } break;
+      case 'flower': heal(18 + Math.round(p.lv * 2.2)); this.daub(p, 1, 6); this.tick('paint'); this.fx('snd', { n: 'paint' }); this.msg('まわりに お花が さいた。'); break;
+      case 'ink': this.tick('paint'); line('💧', 13 + p.lv * 2, (m, v) => { this.daub(m, 0, 3); if (!MON[m.id].boss) m.conf = Math.max(m.conf, 4); this.dmgMon(m, this.roll(v, m.df * .5), !m.ally); }); break;
+      case 'thicket': this.daub(p, 2, 5); this.tick('paint'); this.fx('snd', { n: 'paint' }); this.msg('まわりに しげみが のびた。遠くの敵から 見えにくい。'); break;
+      case 'magma': this.tick('paint'); this.fx('snd', { n: 'sizzle' }); for (const m of seen) { if (!MON[m.id].boss) this.daub(m, 0, 4); this.fx('fx', { x: m.x, y: m.y, e: '🔥' }); this.dmgMon(m, this.roll(12 + p.lv * 1.6, m.df * .5), true); if (s.over) return true; } break;
+      case 'doodle': { const c = this.near(p.x, p.y); if (!c) { this.msg('描く場所が なかった。'); break; } this.tick('paint'); const m = this.spawn('doodle', c.x, c.y, { ally: 1, hide: 0, tmp: 41, hp: 28 + p.lv * 6, mhp: 28 + p.lv * 6, at: 7 + p.lv * 1.7, df: 2 + Math.floor(p.lv / 4) }); s.mons.push(m); this.fx('fx', { x: c.x, y: c.y, e: '✨' }); this.fx('snd', { n: 'friend' }); this.msg('らくがきんが 紙から とびだした！'); break; }
       case 'waltz': p.regen = 16; this.msg('やさしい ワルツが ひびく。体力が どんどん もどっていく。'); for (const m of allies) this.fx('fx', { x: m.x, y: m.y, e: '💚' }); break;
       case 'cheer': p.cheer = 21; for (const m of allies) this.fx('fx', { x: m.x, y: m.y, e: '💪' }); this.msg('仲間がはりきっている！'); break;
       case 'friend': { const c = this.near(p.x, p.y), l = ['wolf', 'owl', 'frog', 'golem'].filter(k => MON[k].lo <= s.floor + 3); if (c) { const m = this.spawn(pick(s, l), c.x, c.y, { ally: 1, hide: 0 }); s.mons.push(m); this.msg(`${m.n}が かけつけた！`); } break; }
@@ -727,8 +760,14 @@ class Game {
     if (s.ext > 4 && !s.over) this.mimicry(id);
     return true;
   }
+  daub(o, r, v, room) { // o のまわりの床を ぬる。v は地形。ようがんは、道具や設備・階段・自分の足もとには ぬらない
+    const s = this.s; for (let y = Math.max(1, o.y - r); y <= Math.min(H - 2, o.y + r); y++) for (let x = Math.max(1, o.x - r); x <= Math.min(W - 2, o.x + r); x++) {
+      const on = q => q.x === x && q.y === y; if (!s.map[at(x, y)] || this.feat(x, y) || (s.stairs && on(s.stairs)) || (room && !(x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h))) continue;
+      if (v === 4 && (on(s.p) || s.items.some(on) || s.traps.some(on))) continue; s.map[at(x, y)] = v;
+    }
+  }
   mimicry(id) { // まねっこインコが じゅもんを まねる
-    const s = this.s, p = s.p, hit = ['fire', 'bolt', 'boom', 'storm', 'echo'].includes(id), cure = ['heal', 'full', 'care', 'feast', 'waltz'].includes(id); if (!hit && !cure) return;
+    const s = this.s, p = s.p, hit = ['fire', 'bolt', 'boom', 'storm', 'echo', 'ink', 'magma'].includes(id), cure = ['heal', 'full', 'care', 'feast', 'waltz', 'flower'].includes(id); if (!hit && !cure) return;
     for (const m of s.mons.slice()) {
       if (m.ally || m.hide || m.sleep > 0 || m.stop > 0 || m.conf > 0 || MON[m.id].ab !== 'copy' || !this.sees(m, p) || this.r() >= .6) continue;
       this.msg(`${m.n}が「${SPELL[id].n}」を まねした！`); this.fx('snd', { n: 'chick' });
@@ -759,7 +798,7 @@ class Game {
   quest(f) { // 旅人と話す: 0=まだ 1=引きうけた 2=おわり
     const s = this.s, p = s.p; if (!f || f.k !== 'npc' || f.st === 2) return false;
     const q = QUEST[f.q], done = () => { f.st = 2; f.used = 1; this.count('quest'); this.msg(`${q.n}「${q.b}」`); this.fx('snd', { n: 'win' }); this.gain(Object.assign({}, f.it), 'お礼に '); return true; };
-    if (q.t === 'food') { const i = p.bag.find(o => ITEM[o.id].t === 'food'); if (!i) { this.msg('わけられる食べものがない。'); return false; } this.take(i); return done(); }
+    if (q.t === 'food' || q.t === 'herb') { const i = p.bag.find(o => ITEM[o.id].t === q.t && o.id !== 'revive'); if (!i) { this.msg(q.t === 'food' ? 'わけられる食べものがない。' : 'わけられる草がない。'); return false; } this.take(i); return done(); }
     if (f.st === 0) { f.st = 1; this.msg('たのみごとを 引きうけた！'); return true; }
     return f.got >= f.need ? done() : false;
   }
@@ -800,6 +839,16 @@ class Game {
       this.fx('snd', { n: 'friend' }); this.count('event'); return true;
     } else if (f.k === 'wara') { // ほしがる種類の道具と とりかえる
       const i = this.item(o); if (!i || ITEM[i.id].t !== f.want) return false; this.take(i); f.used = 1; this.tick('wara'); this.msg('わらしべさん「いい とりかえっこだ！ 大事にしておくれ」'); this.fx('snd', { n: 'win' }); this.gain(Object.assign({}, f.it), 'とりかえっこで ');
+    } else if (f.k === 'doors') { // 3つの とびら。o は えらんだ番号
+      if (![0, 1, 2].includes(o)) return false; f.used = 1; this.tick('doors'); this.fx('snd', { n: 'chest' }); const k = f.o[o];
+      if (k === 0) { this.msg('とびらのむこうに たからばこ！'); this.gain(Object.assign({}, f.it), 'なんと '); }
+      else if (k === 1) { p.hp = p.mhp; p.mp = p.mmp; p.poison = 0; p.food = Math.min(100, p.food + 20); this.msg('あたたかい おふとんと おやつ！ 体力とMPが 全回復した。'); this.fx('snd', { n: 'heal' }); }
+      else { let n = 0; for (let i = 0; i < 2; i++) { const c = this.near(f.x, f.y); let k = this.kind(s, s.floor); for (let t = 0; t < 20 && MON[k].rare; t++) k = this.kind(s, s.floor); if (c && !MON[k].rare) { s.mons.push(this.spawn(k, c.x, c.y, { hide: 0, hunt: 8, half: 1 })); n++; } } const v = 30 + s.floor * 12; p.gold += v; this.msg(`モンスターの お昼寝部屋だった！ あわてて ${v}円 おとしていった。`); this.fx('snd', { n: 'boss' }); if (n) this.look(); }
+    } else if (f.k === 'scale') { // ふしぎな てんびん
+      if (o === 'str') { if (p.mhp < 30) { this.msg('体力が たりないようだ。'); return false; } p.mhp -= 12; p.hp = Math.min(p.hp, p.mhp); p.str += 2; p.mstr += 2; this.msg('最大体力が12へって、ちからが2上がった。'); }
+      else if (o === 'hp') { if (p.str < 3) { this.msg('ちからが たりないようだ。'); return false; } p.str--; p.mstr = Math.max(1, p.mstr - 1); p.mhp += 18; p.hp += 18; this.msg('ちからが1へって、最大体力が18上がった。'); }
+      else if (o === 'mp') { if (p.mhp < 25) { this.msg('体力が たりないようだ。'); return false; } p.mhp -= 7; p.hp = Math.min(p.hp, p.mhp); p.mmp += 6; p.mp += 6; p.mpx = (p.mpx || 0) + 6; this.msg('最大体力が7へって、最大MPが6上がった。'); }
+      else return false; f.used = 1; this.fx('snd', { n: 'bless' }); this.fx('fx', { x: f.x, y: f.y, e: '✨' });
     } else { // ためしの鐘
       if (f.st) return false; let n = 0;
       for (let i = 2 + Math.min(2, Math.floor(s.floor / 6)); i > 0; i--) {
@@ -828,10 +877,12 @@ class Game {
   toss(it, d) {
     const s = this.s, p = s.p, t = ITEM[it.id].t; if (d === undefined) d = p.face; p.face = d;
     let o = it;
-    if (t === 'ammo' && this.perk('quiver') && this.r() < .4) o = this.make(it.id, 0, 1);
+    if (t === 'ammo' && it.id !== 'boomer' && this.perk('quiver') && this.r() < .4) o = this.make(it.id, 0, 1);
     else if (t === 'ammo' && it.n > 1) { it.n--; o = this.make(it.id, 0, 1); } else this.take(it);
     const h = this.ray(p.x, p.y, d, 10), m = h.m;
     this.fx('shot', { x0: p.x, y0: p.y, x1: h.x, y1: h.y, e: ITEM[it.id].e }); this.fx('snd', { n: 'shoot' });
+    const back = it.id === 'boomer' && this.r() < .88, home = () => { if (!back) return false; const b = p.bag.find(i => i.id === 'boomer'); if (b) b.n++; else p.bag.push(o); this.tick('catch'); this.fx('shot', { x0: h.x, y0: h.y, x1: p.x, y1: p.y, e: ITEM.boomer.e }); return true; }; // ブーメランは もどってくる
+    if (!m && home()) return true;
     if (!m) { if (t !== 'ammo') o.left = 1; this.lay(o, h.x, h.y); return true; }
     const boss = MON[m.id].boss;
     if (m.ally && t === 'charm') { this.give(m, this.s.p.bag[this.s.p.bag.push(o) - 1]); return true; }
@@ -842,7 +893,7 @@ class Game {
       if (boss || MON[m.id].ab === 'flee') this.msg(`${m.n}は クッキーを食べただけだった。`);
       else if (n >= cap) { this.msg('これ以上は仲間にできない。'); this.lay(o, h.x, h.y); }
       else if (this.r() < .35 + .6 * (1 - m.hp / m.mhp) + (s.cls === 'tamer' ? .2 : 0) + (this.perk('smile') ? .25 : 0)) {
-        if (m.loot) { this.lay(m.loot, m.x, m.y); m.loot = null; } this.spill(m);
+        if (m.loot) { this.lay(m.loot, m.x, m.y); m.loot = null; } this.spill(m); if (m.shine) this.caught(m); m.calm = 0;
         Object.assign(m, { ally: 1, hp: m.mhp, sleep: 0, conf: 0, stop: 0, hide: 0 }); s.friends++; this.palUp(m.id, m.lv); this.bondUp(m.id, 3); this.learn('cookie');
         if (s.mode === 'easy') m.at /= .55; // 敵のときの弱めを戻す(どく草で弱めた分は残る)
         this.msg(`${m.n}が仲間になった！`); this.fx('fx', { x: m.x, y: m.y, e: '💕' }); this.fx('snd', { n: 'friend' });
@@ -862,10 +913,11 @@ class Game {
       return true;
     }
     if (MON[m.id].ab === 'magnet' && !m.ally && (t === 'ammo' || t === 'weapon')) { m.sleep = 0; m.hunt = 12; m.hide = 0; this.msg(`${m.n}に すいよせられて、${ITEM[it.id].n}は 効かなかった！`); this.lay(o, h.x, h.y); return true; }
-    if (this.r() < .1) { this.msg('はずれた。'); this.lay(o, h.x, h.y); return true; }
+    if (this.r() < .1) { this.msg('はずれた。'); if (!home()) this.lay(o, h.x, h.y); return true; }
     this.fx('snd', { n: 'hit' });
     const pow = t === 'ammo' ? ITEM[it.id].v + p.str + p.lv * (s.cls === 'ninja' ? 1.45 : 1.1) : t === 'weapon' ? this.atk() * .6 + ITEM[it.id].v + it.plus : 3;
     this.dmgMon(m, this.roll(pow * (it.id === 'beans' && m.id === 'oni' ? 2 : 1), m.df), true);
+    if (it.id === 'boomer' && !s.over && !home()) this.lay(o, h.x, h.y);
     return true;
   }
   zap(it, d) {
@@ -885,10 +937,12 @@ class Game {
     if (id === 'blow') {
       let n = 0; while (n < 10) { const x = m.x + D[d][0], y = m.y + D[d][1]; if (!this.walk(x, y) || this.feat(x, y) || this.mon(x, y)) break; m.x = x; m.y = y; n++; }
       this.msg(`${m.n}を吹きとばした。`); this.dmgMon(m, 5, !m.ally);
-    } else if (id === 'stop') { m.stop = 50; this.msg(`${m.n}の動きが止まった。`); }
+    } else if (id === 'peace' && m.ally) this.msg(`${m.n}は もう なかよしだ。`);
+    else if (id === 'peace') { m.zap = null; m.calm = 40; m.hunt = 0; m.sleep = 0; m.conf = 0; this.msg(`${m.n}は おだやかな気持ちになった。`); this.fx('fx', { x: m.x, y: m.y, e: '💕' }); }
+    else if (id === 'stop') { m.stop = 50; this.msg(`${m.n}の動きが止まった。`); }
     else if (id === 'pull') { if (far(m, p) > 1) { m.x = p.x + D[d][0]; m.y = p.y + D[d][1]; } m.sleep = 0; this.msg(`${m.n}を 目の前に引きよせた。`); }
     else if (id === 'slow') { m.sp = Math.max(.5, m.sp / 2); this.msg(`${m.n}の動きがおそくなった。`); }
-    else if (id === 'morph') { this.spill(m); const o = m.n, k = this.kind(s, s.floor); s.mons[s.mons.indexOf(m)] = this.spawn(k, m.x, m.y, { hide: 0, ally: m.ally, hunt: 12, loot: m.loot, eq: m.eq }); if (m.ally) this.palUp(k, 1); this.msg(`${o}は${MON[k].n}に変わった。`); }
+    else if (id === 'morph') { this.spill(m); const o = m.n, k = this.kind(s, s.floor); s.mons[s.mons.indexOf(m)] = this.spawn(k, m.x, m.y, { hide: 0, ally: m.ally, hunt: 12, loot: m.loot, eq: m.eq, ...(m.tmp ? { tmp: m.tmp } : {}) }); if (m.ally && !m.tmp) this.palUp(k, 1); this.msg(`${o}は${MON[k].n}に変わった。`); }
     return true;
   }
   price(it, sell) { const d = ITEM[it.id]; let v = d.p; if (d.t === 'ammo') v *= it.n; if (it.ab) v += it.plus * 100; return Math.max(5, Math.round(v * (sell ? .4 : this.ring('rshop') ? .7 : 1))); }
@@ -922,6 +976,9 @@ class Game {
       if (s.cls === 'bard') p.beat = ((p.beat || 0) + 1) % this.bar();
       if (p.regen > 0) { p.regen--; p.hp = Math.min(p.mhp, p.hp + 1 + Math.floor(p.mhp / 50)); for (const m of this.allies()) m.hp = Math.min(m.mhp, m.hp + 1 + Math.floor(m.mhp / 50)); if (!p.regen) this.msg('ぽかぽかが おさまった。'); }
       if (p.veil > 0 && !--p.veil) this.msg('すがたが 元にもどった。');
+      if (p.big > 0 && !--p.big) this.msg('からだが 元の大きさに もどった。');
+      if (p.hush > 0 && !--p.hush) this.msg('ザーッという音が やんだ。');
+      if (p.root > 0) p.root = s.mons.some(m => MON[m.id].ab === 'root' && !m.ally && !(m.sleep > 0) && far(m, p) <= 1) ? p.root - 1 : 0;
       if (p.zest > 0 && !--p.zest) this.msg('わいていた力が おさまった。');
       if (p.mp < p.mmp && ++p.mg >= Math.max(3, (s.cls === 'mage' ? 9 : 14) * (this.ring('rmp') ? .5 : 1) - this.perk('calm') * 2) / (this.combo('mp') ? 1.4 : 1) / this.mod('mp', 1)) { p.mg = 0; p.mp++; }
       if (p.poison > 0) { p.poison--; if (p.hp > 1) this.hurtQuiet(Math.min(p.hp - 1, 1 + Math.floor(p.mhp / 60))); if (!p.poison) this.msg('毒が消えた。'); }
@@ -932,7 +989,7 @@ class Game {
       else if (!p.poison) { p.rg += p.mhp / 130 * (this.ring('rheal') ? 2 : 1) * (this.combo('heal') ? 1.6 : 1) * (s.ext > 3 && s.cls === 'hero' ? 1.25 : 1); const n = Math.floor(p.rg); if (n) { p.rg -= n; p.hp = Math.min(p.mhp, p.hp + n); } }
       if (s.over) return;
       if (s.ext) this.trial();
-      if (s.floor % 5 && s.ft % 45 === 0 && s.mons.filter(m => !m.ally).length < 13) { const c = this.free(s); if (c && !this.visible(c.x, c.y)) s.mons.push(this.spawn(this.kind(s, s.floor), c.x, c.y, { hide: 0 })); }
+      if (s.floor % 5 && s.ft % 45 === 0 && s.mons.filter(m => !m.ally).length < 13) { const c = this.free(s); if (c && !this.visible(c.x, c.y)) { const m = this.spawn(this.kind(s, s.floor), c.x, c.y, { hide: 0 }); s.mons.push(m); if (s.ext > 5 && this.canShine(m) && this.r() < .022 * this.mod('shiny', 1) * (this.perk('shade') ? 2 : 1)) this.polish(m); } }
       this.look();
     } while (p.sleep > 0 && guard++ < 20);
   }
@@ -978,12 +1035,18 @@ class Game {
     if (m.stop > 0) { m.stop--; return; }
     if (m.conf > 0) { m.conf--; if (this.r() < .7) { this.stepDir(m, this.ri(0, 7)); return; } }
     if (m.ally) return this.allyTurn(m);
+    if (m.calm > 0) { m.calm--; if (MON[m.id].ab !== 'root') this.wander(m); return; }
     const see = (this.sees(m, p) || this.sees(p, m)) && !(p.veil > 0 && this.hidden(m)); if (p.veil > 0 && !see) m.hunt = 0; if (see) m.hunt = 10; else if (m.hunt > 0) m.hunt--;
     if (d.boss && this.bossTurn(m)) return;
     if (m.curl > 0) { m.curl--; return; }
     if (d.ab === 'steam' && this.steam(m)) return;
     if (d.ab === 'spark' && this.spark(m, see)) return;
     if (d.ab === 'puff') { if (!see) m.puff = Math.max(0, (m.puff || 0) - 1); else if ((m.puff || 0) < 6) { m.puff = (m.puff || 0) + 1; if (m.puff === 3) this.msg(`${m.n}が どんどん ふくらんでいく！`); } }
+    if (d.ab === 'shut' && see) { m.tm = (m.tm || 0) + 1; if (m.tm % 3 === 0) { m.open = m.open ? 0 : 1; this.fx('num', { x: m.x, y: m.y, v: m.open ? 'パッ' : 'パタン', c: '#cdb6f5' }); } }
+    if (d.ab === 'root') { // その場から うごかない。となりなら ツルをからめる
+      if (far(m, p) > 1 || !this.clear(m, p)) { const a = s.mons.find(a => a.ally && far(a, m) <= 1 && this.clear(m, a)); if (a) this.duel(m, a); return; }
+      if (!p.root && this.r() < .4) { p.root = 4; this.msg(`${m.n}の ツルが 足に からまった！`); this.fx('snd', { n: 'trap' }); return; } return this.hitP(m);
+    }
     if (d.ab === 'lurk' && m.hunt > 0 && far(m, p) > 1 && far(m, p) < 9 && this.r() < .35 && this.lurk(m)) return;
     const near = far(m, p) <= 1 && this.clear(m, p);
     if (d.ab === 'retreat') { // 弱ると一度だけ逃げて休む
@@ -1056,6 +1119,9 @@ class Game {
   fired(m) { return m.at * (m.puff > 0 ? 1 + m.puff * .13 : 1) * (this.s.mons.some(o => o !== m && !o.ally && MON[o.id].ab === 'cheer' && !(o.sleep > 0) && !(o.stop > 0) && far(o, m) <= 6) ? 1.3 : 1); } // たいこの近くは攻撃が強い
   special(m, d) {
     const s = this.s, p = s.p;
+    if (d.ab === 'hush' && !p.hush && this.spells().length && far(m, p) <= 6 && this.r() < .3) { p.hush = 7; this.msg(`${m.n}が ザーッと 鳴りだした！ じゅもんが となえられない！`); this.fx('snd', { n: 'static' }); return true; }
+    if (d.ab === 'dome') { if (m.cd > 0) { m.cd--; return false; } if (far(m, p) > 5) return false; m.cd = 9; const v = [3, 5, 6, 7, 8][this.ri(0, 4)]; this.daub(m, 2, v); this.msg(`${m.n}が まわりの けしきを かえた！`); this.fx('snd', { n: 'paint' }); return true; }
+    if (d.ab === 'switch') { if (m.cd > 0) { m.cd--; return false; } if (far(m, p) > 6 || this.ground(m) === 4 || this.hidden(m) || p.root > 0 || this.r() < .6) return false; m.cd = 5; [p.x, m.x] = [m.x, p.x]; [p.y, m.y] = [m.y, p.y]; this.pf = null; this.msg(`${m.n}「もしもし、かわって！」 場所が いれかわった！`); this.fx('warp'); this.fx('snd', { n: 'magic' }); return true; }
     if (d.ab === 'cheer' && !m.called) { const l = s.mons.filter(o => o !== m && !o.ally && !o.hide && far(o, m) <= 6); if (l.length) { m.called = 1; this.msg(`${m.n}が鳴りだした！ ドンドコ！ 敵がいきおいづいた！`); this.fx('snd', { n: 'warn' }); for (const o of l) this.fx('fx', { x: o.x, y: o.y, e: '💪' }); return true; } }
     if (d.ab === 'pull' || d.ab === 'toss') {
       if ((d.ab === 'toss' && m.th >= 5) || this.hidden(m) || this.r() < .5) return false;
@@ -1077,12 +1143,12 @@ class Game {
     this.fx('shot', { x0: m.x, y0: m.y, x1: p.x, y1: p.y, e: d.ab === 'fire' ? '🔥' : d.ab === 'magic' ? '✨' : d.ab === 'kite' ? '🏹' : m.id === 'star' ? '✨' : d.ab === 'freeze' ? '⚪' : '💧' });
     if (d.ab === 'magic') {
       const t = this.ri(0, 2); this.msg(`${m.n}が杖をふった！`); this.fx('snd', { n: 'magic' });
-      if (t === 0) this.warpP(); else if (t === 1) { if (this.ring('rawake')) this.msg('指輪が混乱を防いだ。'); else { p.conf = 6; this.msg('目がまわる…'); } } else { p.slow = 6; p.fast = 0; this.msg('からだが重くなった。'); }
+      if (t === 0) this.warpP(); else if (t === 1) { if (this.ring('rawake')) this.msg('指輪が混乱を防いだ。'); else { p.conf = 6; this.msg('目がまわる…'); } } else if (this.has('warm')) this.msg('ぽかぽかの なべつかみが 防いでくれた。'); else { p.slow = 6; p.fast = 0; this.msg('からだが重くなった。'); }
       return true;
     }
     this.msg(d.ab === 'fire' ? `${m.n}が炎をはいた！` : d.ab === 'kite' ? `${m.n}が 矢をうった！` : m.id === 'star' ? `${m.n}が 星のかけらを とばした！` : d.ab === 'freeze' ? `${m.n}が 雪だまを 投げた！` : `${m.n}の水でっぽう！`);
     if (this.reflect(m, Math.round(m.at * .7))) return true;
-    if (d.ab === 'freeze' && !p.slow) { p.slow = 3; p.fast = 0; this.msg('ひんやり…！ からだが 重くなった。'); }
+    if (d.ab === 'freeze' && !p.slow && !this.has('warm')) { p.slow = 3; p.fast = 0; this.msg('ひんやり…！ からだが 重くなった。'); }
     this.hurt(Math.ceil(this.roll(m.at * (d.ab === 'fire' ? .95 : d.ab === 'freeze' ? .6 : .75), this.def()) * (d.ab === 'fire' && this.has('fireproof') ? .5 : 1) * (d.ab === 'fire' ? this.elem('fire', p) : 1)), m.n);
     return true;
   }
@@ -1137,7 +1203,8 @@ class Game {
     const s = this.s, p = s.p, d = MON[m.id];
     this.fx('bump', { u: m.u, x: p.x, y: p.y });
     if (this.r() < .08 + (s.cls === 'ninja' ? .1 : 0) + (this.has('guard') ? .12 : 0) + this.perk('dodge') * .08) { this.msg(`${m.n}の攻撃をかわした。`); this.fx('num', { x: p.x, y: p.y, v: 'ミス', c: '#ccc' }); return; }
-    const v = this.roll(this.fired(m), this.def()), w = s.ext > 1 && s.mons.find(a => a.ally && MON[a.id].ab === 'cover' && !(a.sk > 0) && !(a.sleep > 0) && !(a.stop > 0) && far(a, p) <= 1);
+    const die = d.ab === 'dice' ? this.ri(1, 6) : 0; if (die) { this.fx('num', { x: m.x, y: m.y, v: '目は' + die, c: '#ffe27a' }); this.fx('snd', { n: 'dice' }); }
+    const v = this.roll(this.fired(m) * (die ? [.4, .65, .85, 1.05, 1.3, 1.7][die - 1] : 1), this.def()), w = s.ext > 1 && s.mons.find(a => a.ally && MON[a.id].ab === 'cover' && !(a.sk > 0) && !(a.sleep > 0) && !(a.stop > 0) && far(a, p) <= 1);
     if (w) { w.sk = palOf(w.id).cd; this.msg(`仲間の${w.n}の「みがわり」！`); this.fx('snd', { n: 'skill' }); this.dmgMon(w, this.roll(this.fired(m), w.df), false); return; }
     this.msg(`${m.n}から${v}のダメージ。`); this.hurt(v, m.n);
     if (s.over) return;
@@ -1145,7 +1212,7 @@ class Game {
     if (d.ab === 'weaken' && this.r() < .35) { if (this.has('pure')) this.msg('たてが毒針を防いだ。'); else if (p.str > 1) { p.str--; this.msg('ちからが1下がった。'); } }
     if (d.ab === 'kick' && this.r() < .35) { const k = this.lineDir(m, p); if (k >= 0 && this.shove(p, k, 3)) { this.pf = null; this.msg(`${m.n}に けとばされた！`); this.fx('snd', { n: 'kick' }); } }
     if (d.ab === 'hunger' && this.r() < .4) { p.food = Math.max(0, p.food - 5); m.hp = Math.min(m.mhp, m.hp + 10); this.msg(`${m.n}に ゆめを食べられた！ おなかがへった。`); }
-    if (d.ab === 'pinch' && !p.slow && this.r() < .3) { p.slow = 4; p.fast = 0; this.msg('はさまれて からだが重くなった。'); }
+    if (d.ab === 'pinch' && !p.slow && !this.has('warm') && this.r() < .3) { p.slow = 4; p.fast = 0; this.msg('はさまれて からだが重くなった。'); }
     if (d.ab === 'mpeat' && p.mp > 0 && this.r() < .5) { const k = Math.min(p.mp, 2 + Math.floor(s.floor / 5)); p.mp -= k; this.msg(`MPを${k} すいとられた！`); }
     if (this.has('thorn')) this.dmgMon(m, Math.max(1, Math.round(v * .35)), true);
   }
@@ -1155,8 +1222,8 @@ class Game {
     const c = this.free(this.s); if (c) { m.x = c.x; m.y = c.y; } m.hunt = 0;
   }
   might(a) { return a.at * (a.eq === 'crib' ? 1.3 : 1) * (this.perk('pack') ? 1.25 : 1) * (this.ring('rpal') ? 1.25 : 1) * (this.combo('atk') ? 1.2 : 1) * this.mod('pal', 1); }
-  duel(a, b) { this.fx('bump', { u: a.u, x: b.x, y: b.y }); const k = b.hp, v = this.roll(this.might(a) * (a.ally && this.s.p.cheer > 0 ? 1.6 : 1), b.df); this.dmgMon(b, v, !!a.ally); if (a.ally && k <= v) this.credit(a); }
-  credit(a) { a.kc++; if (a.kc % 3 === 0) this.grow(a); } // 仲間は3匹たおすごとに強くなる
+  duel(a, b) { this.fx('bump', { u: a.u, x: b.x, y: b.y }); const k = b.hp, v = this.roll(this.might(a) * (a.ally && this.s.p.cheer > 0 ? 1.6 : 1), b.df); this.hand = 1; this.dmgMon(b, v, !!a.ally); this.hand = 0; if (a.ally && k <= v) this.credit(a); }
+  credit(a) { if (this.dud) return; a.kc++; if (a.eq === 'cpurse') { const v = 4 + this.s.floor * 2; this.s.p.gold += v; this.msg(`${a.n}が ${v}円 ひろってきた。`); this.fx('snd', { n: 'coin' }); } if (a.kc % 3 === 0) this.grow(a); } // 仲間は3匹たおすごとに強くなる
   grow(a) { a.lv++; a.mhp = Math.round(a.mhp * 1.15 + 3); a.hp = a.mhp; a.at = a.at * 1.12 + 1; a.df++; this.msg(`仲間の${a.n}が強くなった！`); this.palUp(a.id, a.lv); this.bondUp(a.id, 1);
     if (this.s.ext > 1) { const k = palOf(a.id); if (a.lv === 3 && k) this.msg(`特技「${k.n}」が パワーアップした！`); if (a.lv === 5) this.msg(`${a.n}は「ふんばり」を おぼえた！`); if (a.lv === 3 || a.lv === 5) this.fx('snd', { n: 'level' }); } }
   palSkill(m, foe) { // 仲間の特技。使ったら true。古い保存(ext なし)では使わない
@@ -1191,12 +1258,20 @@ class Game {
       case 'glow': { let n = 0; const k = up > 1 ? 12 : 8; for (let y = Math.max(0, m.y - k); y <= Math.min(H - 1, m.y + k); y++) for (let x = Math.max(0, m.x - k); x <= Math.min(W - 1, m.x + k); x++) if (!s.seen[at(x, y)]) { s.seen[at(x, y)] = 1; if (s.map[at(x, y)]) n++; } return n ? go('まわりの地図が 見えた。', m.x, m.y, '✨') : false; }
       case 'sweep': { const l = s.traps.filter(t => far(t, m) <= (up > 1 ? 5 : 3) && this.sees(m, t)); if (!l.length) return false; s.traps = s.traps.filter(t => !l.includes(t)); return go(`ワナを${l.length}こ 片づけた。`, m.x, m.y, '✨'); }
       case 'jump': { if (!foe || near || far(foe, m) > 4) return false; const q = this.landing(m, foe); if (!q) return false; go('', 0, 0); m.x = q.x; m.y = q.y; const h = foe.hp, v = this.roll(this.might(m) * 1.1 * up, foe.df); this.dmgMon(foe, v, true); if (h <= v) this.credit(m); return true; }
+      case 'shut': if (!foe || p.guard > 0 || far(m, p) > 3 || far(foe, p) > 3) return false; p.guard = up > 1 ? 10 : 7; return go('主人公の 守りが 上がった。', p.x, p.y, '✨');
+      case 'root': if (!near || boss || foe.stop > 0) return false; foe.stop = up > 1 ? 6 : 4; return go(`${foe.n}は 動けない。`, foe.x, foe.y, '💫');
+      case 'dice': { if (!near) return false; const n = this.ri(1, 6); go(`目は ${n}！`, foe.x, foe.y, '💢'); this.fx('snd', { n: 'dice' }); const h = foe.hp, v = this.roll(this.might(m) * (.4 + n * .35) * up, foe.df); this.dmgMon(foe, v, true); if (h <= v) this.credit(m); return true; }
+      case 'mole': { if (foe || !(s.floor % 5)) return false; const n = Math.round((6 + s.floor * 3) * up); p.gold += n; return go(`${n}円 ほりだした。`, m.x, m.y, '🪙'); }
+      case 'hush': { const l = s.mons.filter(o => !o.ally && !o.hide && !MON[o.id].boss && !(o.stop > 0) && far(o, m) <= 2 && this.sees(m, o)); if (!l.length) return false; for (const o of l) { o.stop = up > 1 ? 4 : 3; o.sleep = 0; } return go('まわりの敵が ぼうっとした。', m.x, m.y, '💫'); }
+      case 'numb': { if (!near) return false; go('', foe.x, foe.y, '⚡'); const h = foe.hp, v = this.roll(this.might(m) * up, foe.df); this.dmgMon(foe, v, true); if (h <= v) this.credit(m); else if (!boss) foe.stop = Math.max(foe.stop || 0, 2); return true; }
+      case 'dome': if (p.hp >= p.mhp * .7 || far(m, p) > 5) return false; this.daub(p, up > 1 ? 2 : 1, 6); return go('主人公の まわりに お花が さいた。', p.x, p.y, '✨');
+      case 'switch': { if (p.hp >= p.mhp * .4 || !foe || far(foe, p) > 1 || far(m, p) > 5 || far(foe, m) <= 1 || this.ground(m) === 4) return false; [p.x, m.x] = [m.x, p.x]; [p.y, m.y] = [m.y, p.y]; p.root = 0; this.pf = null; return go('場所を かわってくれた。', p.x, p.y, '✨'); }
       case 'dog': { const l = s.traps.filter(t => !t.seen && far(t, m) <= 4 && this.sees(m, t)); if (!l.length) return false; l.forEach(t => { t.seen = 1; }); return go('かくれたワナを 見つけた。', m.x, m.y, '✨'); }
     }
     return false;
   }
   allyTurn(m) {
-    const s = this.s, p = s.p; let foe = null;
+    const s = this.s, p = s.p; let foe = null; if (m.tmp && !m.dash && !--m.tmp) { s.mons.splice(s.mons.indexOf(m), 1); if (m.eq) this.lay(this.make(m.eq), m.x, m.y); this.msg(`${m.n}は「またね！」と 言って 消えた。`); this.fx('fx', { x: m.x, y: m.y, e: '✨' }); return; }
     for (const o of s.mons) if (!o.ally && !o.hide && this.sees(m, o) && far(o, p) <= 7 && MON[o.id].ab !== 'flee' && !(o.sleep > 900) && (!foe || far(o, m) < far(foe, m))) foe = o;
     if (m.hp < m.mhp && this.r() < (this.perk('smile') ? .8 : .3)) m.hp++;
     if (m.eq === 'cscarf') m.hp = Math.min(m.mhp, m.hp + 1 + Math.floor(m.mhp / 60));
@@ -1206,7 +1281,7 @@ class Game {
     const t = foe || p; if (!foe && far(m, p) <= 1) return;
     this.stepField(m, this.field(t.x, t.y), 1);
   }
-  stepDir(m, d) { if (!this.canStep(m.x, m.y, d)) return false; const x = m.x + D[d][0], y = m.y + D[d][1]; if (this.mon(x, y) || (this.s.p.x === x && this.s.p.y === y)) return false; if (this.s.map[at(x, y)] === 4 && this.ground(m) !== 4 && MON[m.id].ab !== 'fire' && !(m.conf > 0)) return false; m.x = x; m.y = y; return true; }
+  stepDir(m, d) { if (!this.canStep(m.x, m.y, d)) return false; const x = m.x + D[d][0], y = m.y + D[d][1]; if (this.mon(x, y) || (this.s.p.x === x && this.s.p.y === y)) return false; if (this.s.map[at(x, y)] === 4 && this.ground(m) !== 4 && MON[m.id].ab !== 'fire' && !(m.conf > 0)) return false; if (MON[m.id].ab === 'mole' && !m.ally && this.s.map[at(m.x, m.y)] === 1) this.s.map[at(m.x, m.y)] = 8; m.x = x; m.y = y; return true; }
   stepField(m, f, near) {
     const c = f[at(m.x, m.y)], o = [];
     for (let d = 0; d < 8; d++) if (this.canStep(m.x, m.y, d)) { const v = f[at(m.x + D[d][0], m.y + D[d][1])]; if (v >= 0 && (near ? v <= c : v >= c)) o.push([v * 2 + d % 2, d]); }

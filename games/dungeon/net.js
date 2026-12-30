@@ -53,10 +53,10 @@ function cleanRun(v) { // 送信待ちの1件
   for (const k in obj(v.got)) if (has(ITEM, k)) got[k] = 1;
   return { id, mode: MODES.includes(v.mode) ? v.mode : 'normal', date: day(v.date), cls: v.cls, avatar: str(v.avatar, 12), word: str(v.word, 40), relic: relic(v.relic),
     over: { score: num(o.score, 9999999), floor: num(o.floor, 999), lv: num(o.lv, 999), cause: str(o.cause, 40), clear: o.clear === true, alive: o.alive === true },
-    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), tally: tallyOf(v.tally, 999999), pals: palsOf(v.pals), bond: palsOf(v.bond), combo: palsOf(v.combo, 1), memo: palsOf(v.memo, 1), more: palsOf(v.more, 99999), sea: palsOf(v.sea, 1), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
+    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), tally: tallyOf(v.tally, 999999), pals: palsOf(v.pals), bond: palsOf(v.bond), combo: palsOf(v.combo, 1), memo: palsOf(v.memo, 1), more: palsOf(v.more, 99999), sea: palsOf(v.sea, 1), shine: palsOf(v.shine, 1), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
 }
 function cleanMeta(v) {
-  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6), tally: tallyOf(v.tally, 1e8), pals: palsOf(v.pals), bond: palsOf(v.bond, 1e6), combo: palsOf(v.combo, 1), memo: palsOf(v.memo, 1), more: palsOf(v.more, 1e8), sea: palsOf(v.sea, 1), job: palsOf(v.job, 1e6) };
+  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6), tally: tallyOf(v.tally, 1e8), pals: palsOf(v.pals), bond: palsOf(v.bond, 1e6), combo: palsOf(v.combo, 1), memo: palsOf(v.memo, 1), more: palsOf(v.more, 1e8), sea: palsOf(v.sea, 1), shine: palsOf(v.shine, 1), job: palsOf(v.job, 1e6) };
   // 新しい版で増えた id も消さずに残す
   for (const k of Object.keys(obj(v.met)).slice(0, 300)) if (okKey(k) && num(v.met[k], 1e7)) m.met[k] = num(v.met[k], 1e7);
   for (const k of Object.keys(obj(v.got)).slice(0, 300)) if (okKey(k)) m.got[k] = 1;
@@ -70,7 +70,7 @@ function addRun(m, r) { // met は「1 + たおした数」。合わせるとき
   for (const k in r.tally) m.tally[k] = (m.tally[k] || 0) + r.tally[k];
   for (const k in r.pals) m.pals[k] = Math.max(m.pals[k] || 0, r.pals[k]);
   for (const k in r.bond) m.bond[k] = (m.bond[k] || 0) + r.bond[k];
-  Object.assign(m.combo, r.combo); Object.assign(m.memo, r.memo); Object.assign(m.sea, r.sea);
+  Object.assign(m.combo, r.combo); Object.assign(m.memo, r.memo); Object.assign(m.sea, r.sea); Object.assign(m.shine, r.shine);
   for (const k in r.more) m.more[k] = (m.more[k] || 0) + r.more[k];
   const up = r.over.floor - (r.mode === 'ura' ? 15 : 0); if (typeof r.cls === 'string' && has(CLS, r.cls) && up > 0) m.job[r.cls] = (m.job[r.cls] || 0) + up; // うでまえ: その職業で進んだ階の合計
   if (r.over.clear) { m.cleared = true; m.clearCount++; }
