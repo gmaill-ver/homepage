@@ -32,7 +32,7 @@ function entry(v) { // ランキングの1行
 }
 const tallyOf = (v, max) => { const o = {}; v = obj(v); for (const k of TALLY) if (num(v[k], max)) o[k] = num(v[k], max); return o; };
 function palsOf(v, max = 999) { const o = {}; v = obj(v); for (const k of Object.keys(v).slice(0, 300)) if (okKey(k) && num(v[k], max)) o[k] = num(v[k], max); return o; } // 仲間にした種類: いちばん高いレベル
-const MODES = ['normal', 'easy', 'daily', 'ura'];
+const MODES = ['normal', 'easy', 'daily', 'ura', 'week', 'month'], KEEP = { week: 5, month: 3 }; // KEEP=特別ダンジョンの順位を何回分のこすか
 function histOf(v) { // 冒険の履歴の1行(端末の中だけに残す)
   v = obj(v); const id = str(v.id, 60); if (!id) return null;
   return { id, at: num(v.at, 1e14), mode: MODES.includes(v.mode) ? v.mode : 'normal', cls: typeof v.cls === 'string' && has(CLS, v.cls) ? v.cls : 'hero', avatar: str(v.avatar, 12), score: num(v.score, 9999999), floor: num(v.floor, 999), lv: num(v.lv, 999),
@@ -53,10 +53,10 @@ function cleanRun(v) { // 送信待ちの1件
   for (const k in obj(v.got)) if (has(ITEM, k)) got[k] = 1;
   return { id, mode: MODES.includes(v.mode) ? v.mode : 'normal', date: day(v.date), cls: v.cls, avatar: str(v.avatar, 12), word: str(v.word, 40), relic: relic(v.relic),
     over: { score: num(o.score, 9999999), floor: num(o.floor, 999), lv: num(o.lv, 999), cause: str(o.cause, 40), clear: o.clear === true, alive: o.alive === true },
-    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), tally: tallyOf(v.tally, 9999), pals: palsOf(v.pals), bond: palsOf(v.bond), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
+    met, got, magic: num(v.magic, 99999), friends: num(v.friends, 99999), medals: num(v.medals, 9999), tally: tallyOf(v.tally, 999999), pals: palsOf(v.pals), bond: palsOf(v.bond), combo: palsOf(v.combo, 1), memo: palsOf(v.memo, 1), practice: v.practice === true, at: num(v.at, 1e14) || Date.now() };
 }
 function cleanMeta(v) {
-  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6), tally: tallyOf(v.tally, 1e6), pals: palsOf(v.pals), bond: palsOf(v.bond, 1e6) };
+  v = obj(v); const m = { met: {}, got: {}, best: num(v.best, 999), runs: num(v.runs, 1e6), magic: num(v.magic, 1e7), friends: num(v.friends, 1e7), medals: num(v.medals, 1e6), cleared: v.cleared === true, clearCount: num(v.clearCount, 1e6), tally: tallyOf(v.tally, 1e8), pals: palsOf(v.pals), bond: palsOf(v.bond, 1e6), combo: palsOf(v.combo, 1), memo: palsOf(v.memo, 1) };
   // 新しい版で増えた id も消さずに残す
   for (const k of Object.keys(obj(v.met)).slice(0, 300)) if (okKey(k) && num(v.met[k], 1e7)) m.met[k] = num(v.met[k], 1e7);
   for (const k of Object.keys(obj(v.got)).slice(0, 300)) if (okKey(k)) m.got[k] = 1;
@@ -70,6 +70,7 @@ function addRun(m, r) { // met は「1 + たおした数」。合わせるとき
   for (const k in r.tally) m.tally[k] = (m.tally[k] || 0) + r.tally[k];
   for (const k in r.pals) m.pals[k] = Math.max(m.pals[k] || 0, r.pals[k]);
   for (const k in r.bond) m.bond[k] = (m.bond[k] || 0) + r.bond[k];
+  Object.assign(m.combo, r.combo); Object.assign(m.memo, r.memo);
   if (r.over.clear) { m.cleared = true; m.clearCount++; }
   return m;
 }
@@ -110,7 +111,13 @@ function merge(cur, uid, name, runs) {
     ids.push(r.id); addRun(meta, r); changed = true;
     if (r.practice) continue;
     const e = entry({ ...r.over, id: r.id, uid, name, avatar: r.avatar, cls: r.cls, date: r.date });
-    if (r.mode === 'daily') {
+    if (KEEP[r.mode]) { // 週替わり・月替わり: その回の、いちばん良い記録だけ。前の版の端末は special に触らないので、まざらない
+      if (!r.date) continue;
+      const all = { ...obj(obj(next.special)[r.mode]) }, d = obj(all[r.date]);
+      if (!has(d, uid) || num(obj(d[uid]).score, 1e7) < e.score) all[r.date] = { ...d, [uid]: e };
+      for (const k of Object.keys(all).sort().slice(0, -KEEP[r.mode])) delete all[k];
+      next.special = { ...obj(next.special), [r.mode]: all };
+    } else if (r.mode === 'daily') {
       if (!r.date) continue;
       const d = obj(next.daily[r.date]);
       if (!has(d, uid)) next.daily[r.date] = { ...d, [uid]: e }; // 最初の1回だけが記録になる
@@ -228,6 +235,7 @@ const api = {
   ranking(kind, date) {
     const c = obj(cloud), out = l => l.map(entry).filter(e => e.uid).sort((a, b) => b.score - a.score);
     if (kind === 'daily') { const d = obj(c.daily); return has(d, date) ? out(Object.values(obj(d[date]))) : []; }
+    if (KEEP[kind]) { const d = obj(obj(c.special)[kind]); return typeof date === 'string' && has(d, date) ? out(Object.values(obj(d[date]))) : []; }
     const n = {}; return out(arr(obj(c.runs)[kind])).filter(e => (n[e.uid] = (n[e.uid] || 0) + 1) <= PER).slice(0, TOP);
   },
   history() { return histList(owner()).sort((a, b) => b.at - a.at); },

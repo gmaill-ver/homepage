@@ -3,8 +3,9 @@
 'use strict';
 // dg.sound は前からある全体のオン・オフ。別々の設定がまだない端末では、それを両方に引き継ぐ
 const KEY = 'dg.sound', KEY_BGM = 'dg.sound.bgm', KEY_SE = 'dg.sound.se';
-let bgmOn = true, seOn = true;
-try { const old = localStorage.getItem(KEY) !== '0', get = k => { const v = localStorage.getItem(k); return v === null ? old : v !== '0'; }; bgmOn = get(KEY_BGM); seOn = get(KEY_SE); } catch (e) { /* 保存できない環境 */ }
+const KEY_VOL = 'dg.sound.vol', LEVEL = [.45, 1, 1.7];
+let bgmOn = true, seOn = true, vol = 1, out = null;
+try { const old = localStorage.getItem(KEY) !== '0', get = k => { const v = localStorage.getItem(k); return v === null ? old : v !== '0'; }; bgmOn = get(KEY_BGM); seOn = get(KEY_SE); const v = +(localStorage.getItem(KEY_VOL) || 1); if (LEVEL[v]) vol = v; } catch (e) { /* 保存できない環境 */ }
 const any = () => bgmOn || seOn;
 function keep() { try { for (const [k, v] of [[KEY, any()], [KEY_BGM, bgmOn], [KEY_SE, seOn]]) localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* 保存できない環境 */ } }
 let ac = null, lim = null, sfx = null, mus = null, hiss = null, kind = null, timer = 0, step = 0, when = 0, last = {};
@@ -14,7 +15,7 @@ function start() {
   if (ac) return true;
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
   ac = new A();
-  lim = ac.createDynamicsCompressor(); lim.connect(ac.destination);
+  lim = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = LEVEL[vol]; lim.connect(out); out.connect(ac.destination);
   sfx = ac.createGain(); sfx.gain.value = .32; sfx.connect(lim);
   mus = ac.createGain(); mus.gain.value = .11; mus.connect(lim);
   hiss = ac.createBuffer(1, ac.sampleRate / 2, ac.sampleRate); const b = hiss.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1;
@@ -69,6 +70,14 @@ const SE = {
   perk: t => { run(t, [76, 79, 83, 88, 91], .07, .3, .28, 'sine'); tone(t + .36, hz(95), hz(95), .7, .14, 'sine'); }, // ひらめき
   pet: t => { run(t, [79, 83, 79, 86], .08, .14, .24, 'sine'); }, // なでなで
   kick: t => { noise(t, 1800, 260, .1, .5); tone(t, 260, 620, .14, .3); },
+  combo: t => { run(t, [72, 79, 76, 83, 88], .06, .2, .26, 'square'); run(t + .34, [84, 88, 91], 0, .5, .16, 'sine'); }, // コンビ発見
+  memo: t => { run(t, [79, 76, 84, 81, 88], .13, .7, .2, 'sine'); }, // おもいでのかけら
+  skate: t => { noise(t, 6200, 3200, .16, .16, 'highpass'); tone(t, 1300, 1900, .14, .08, 'sine'); }, // 氷
+  jump: t => tone(t, 320, 980, .16, .3, 'square'),
+  chick: t => { for (let i = 0; i < 3; i++) tone(t + i * .1, 1900, 2600, .06, .2, 'sine'); },
+  smith: t => { for (let i = 0; i < 3; i++) { tone(t + i * .2, 1750, 1500, .16, .22, 'triangle'); noise(t + i * .2, 5200, 2000, .05, .3); } }, // トンカン
+  card: t => { noise(t, 2600, 5200, .08, .25, 'bandpass'); run(t + .1, [76, 81, 88], .08, .35, .22, 'sine'); },
+  bite: t => { tone(t, 420, 160, .12, .4, 'sine'); tone(t + .1, 980, 980, .09, .26, 'square'); }, // さかなが かかった
   low: t => run(t, [58, 0, 58].map(n => n || 53), .13, .12, .3, 'sine'), // 体力が少ない
   over: t => run(t, [67, 63, 60, 55, 48], .19, .42, .4),
 };
@@ -98,6 +107,9 @@ const BGM = {
   // ゆめの我が家: ゆらゆら浮かぶ子もり歌
   dream: { b: .28, w: 'sine', v: .5, l: 2.6, e: 1.5, lead: [76,0,0,79,0,0,83,0, 81,0,0,79,0,0,0,0, 74,0,0,78,0,0,81,0, 79,0,0,76,0,0,0,0, 72,0,0,76,0,0,79,0, 78,0,0,74,0,0,0,0, 76,0,74,0,71,0,69,0, 71,0,0,0,0,0,0,0],
     bass: [52,59,55,59, 48,55,52,55, 50,57,54,57, 52,59,55,59, 45,52,48,52, 50,57,54,57, 48,55,45,52, 47,54,47,0] },
+  // おもいでの我が家: 古いオルゴール(3拍子)
+  memory: { b: .27, w: 'sine', v: .5, l: 2.4, e: 1, lead: [72,0,76,0,79,0, 77,0,0,0,76,0, 74,0,77,0,81,0, 79,0,0,0,0,0, 76,0,79,0,84,0, 83,0,0,0,81,0, 79,0,77,0,74,0, 72,0,0,0,0,0],
+    bass: [48,55,60, 53,57,60, 50,57,62, 55,59,62, 48,55,60, 52,55,59, 53,57,55, 48,55,48] },
   // エンディング: 我が家へ帰る道
   ending: { b: .27, w: 'square', v: .19, l: 2, e: 1, lead: [69,0,72,0,77,0,76,74, 72,0,0,0,69,0,0,0, 70,0,74,0,72,0,70,0, 69,0,67,0,0,0,0,0, 69,0,72,0,77,0,79,0, 81,0,0,79,77,0,74,0, 72,0,70,0,69,0,67,0, 65,0,0,0,0,0,0,0],
     bass: [53,57,60,57, 50,53,57,53, 46,50,53,50, 48,52,55,52, 53,57,60,57, 50,53,57,53, 48,52,46,48, 53,48,41,0] },
@@ -131,6 +143,8 @@ window.DungeonSound = {
   set bgmOn(v) { bgmOn = !!v; keep(); if (bgmOn) this.unlock(); else stop(); },
   get seOn() { return seOn; },
   set seOn(v) { seOn = !!v; keep(); if (seOn) this.unlock(); },
+  get vol() { return vol; }, // 音の大きさ 0=小さい 1=ふつう 2=大きい
+  set vol(v) { vol = LEVEL[v] ? v : 1; if (out) out.gain.value = LEVEL[vol]; try { localStorage.setItem(KEY_VOL, String(vol)); } catch (e) { /* 保存できない環境 */ } },
   unlock() { if (!any() || !start()) return; wake(); if (kind && bgmOn && !timer) begin(); },
   play(name) {
     if (!seOn || !ac || document.hidden || !SE[name]) return; wake();
