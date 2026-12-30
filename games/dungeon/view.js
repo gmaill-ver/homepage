@@ -25,6 +25,12 @@ const MARK = {
   done: ['.kkkkk.', 'kwrrrwk', 'kwwwrwk', 'kwwrwwk', 'kwwwwwk', 'kwwrwwk', '.kkwkk.', '...k...'],
   guard: ['kkkkk', 'kcbbk', 'kcbbk', 'kbbbk', '.kbk.', '..k..'],
   cheer: ['..k..', '.kok.', 'koyok', 'kkokk', '.kok.', '.kkk.'],
+  card0: ['...k...', '..kbk..', '.kbbbk.', 'kbbbbbk', 'kbbkbbk', '.kkbkk.', '..kkk..'], // トランプの マーク
+  card1: ['.kk.kk.', 'krrkrrk', 'krrrrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'],
+  card2: ['...k...', '..kok..', '.kooko.', 'koooook', '.kooko.', '..kok..', '...k...'],
+  card3: ['..kkk..', '..kpk..', 'kkkpkkk', 'kpppppk', 'kkkpkkk', '..kpk..', '..kkk..'],
+  key: ['.kkk...', 'kyyykkk', 'kykyyyk', 'kyyykyk', '.kkk.k.'], // カギを持つ敵
+  fast: ['kk.kk..', 'kckkck.', 'kcckcck', 'kckkck.', 'kk.kk..'], // はやおくり
   note: ['..kkkkk', '..kyyyk', '..kykyk', '.kkykyk', 'kyykyyk', 'kyykyyk', '.kk.kk.'], // つぎは4拍め
   // ワナ(8×8)
   pit: ['..gggg..', '.gkkkkg.', 'gkkkkkkg', 'gkkkkkkg', 'gkkkkkkg', 'gkkkkkkg', '.gkkkkg.', '..gggg..'],
@@ -229,9 +235,9 @@ class View {
   // ---- 全体 ----
   draw(now) {
     const c = this.c, g = this.g, s = g.s, T = this.ts, p = this.pos(this.sp.get(0) || { x0: s.p.x, y0: s.p.y, x: s.p.x, y: s.p.y, t: 0 }, now);
-    this.camX = p.x; this.camY = p.y;
+    this.camX = p.x; this.camY = p.y; if (this.g.s.still) { const r = this.g.s.rooms[0]; this.camX = r.x + (r.w - 1) / 2; this.camY = r.y + (r.h - 1) / 2; } // ちえの道場は、部屋ぜんぶを映す
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = DARK; c.fillRect(0, 0, this.w, this.h);
-    let ox = this.w / 2 - (p.x + .5) * T, oy = this.h / 2 - (p.y + .5) * T;
+    let ox = this.w / 2 - (this.camX + .5) * T, oy = this.h / 2 - (this.camY + .5) * T;
     const sh = this.fx.find(f => f.k === 'shake' && now >= f.t);
     if (sh) { const k = 1 - (now - sh.t) / sh.d; ox += Math.sin(now / 13) * 5 * k; oy += Math.cos(now / 17) * 4 * k; }
     ox = this.dot(ox); oy = this.dot(oy); this.beat = calm && calm.matches ? 0 : Math.floor(now / STEP) & 1;
@@ -271,7 +277,7 @@ class View {
     if (!drawn) this.hero(now, mid, T);
     if (this._aim) this.arrows(p, mid, T);
     this.effects(now, mid, T, X, Y);
-    if (this._map) this.bigMap(); else if (s.floor % 5) this.miniMap(); // ボス階は一部屋だけなので小さい地図は出さない
+    if (this._map) this.bigMap(); else if (s.floor % 5 && !s.still) this.miniMap(); // ボス階と ちえの道場は一部屋だけなので小さい地図は出さない
     const f = this.fx.find(f => f.k === 'fade'); if (f) { c.fillStyle = `rgba(11,13,16,${1 - clamp((now - f.t) / f.d, 0, 1)})`; c.fillRect(0, 0, this.w, this.h); }
   }
   land(k, x, y, px, py, T) { const f = this.beat ^ (x + y & 1), v = Math.floor(noise(x, y) * 53) % 4; this.c.drawImage(this.art(`l${k}${f}${v}`, 16, 16, q => landArt(q, k, f, v)), px, py, T, T); }
@@ -304,7 +310,7 @@ class View {
     c.fillStyle = '#ffecb4'; const px = (a, b) => c.fillRect(this.dot(tx + (a - .5) * u), this.dot(ty + (b - .5) * u), u, u);
     for (let i = 0; i < 3; i++) if (dx && dy) for (let j = 0; j < 3 - i; j++) px(-dx * i, -dy * j); else for (let j = -i; j <= i; j++) px(-dx * i + (dx ? 0 : j), -dy * i + (dy ? 0 : j));
     if (f < 2) this.emoji(this._avatar, x, y - (p.big > 0 ? u * 4 : u), T * (p.big > 0 ? 1.4 : 1), veil, { step: this.beat && !(p.sleep > 0), white: f === 1 });
-    if (p.guard > 0) this.mark('guard', x + u * 4, y + u * 2); if (p.cheer > 0) this.mark('cheer', x - u * 9, y + u * 2); if (this.g.onBeat && this.g.onBeat()) this.mark('note', x + u * 4, y - u * 10);
+    if (p.guard > 0) this.mark('guard', x + u * 4, y + u * 2); if (p.cheer > 0) this.mark('cheer', x - u * 9, y + u * 2); if (this.g.onBeat && this.g.onBeat()) this.mark('note', x + u * 4, y - u * 10); if (this.g.card && this.g.card() >= 0) this.mark('card' + this.g.card(), x + u * 4, y - u * 10);
     this.marks(p, x, y, T);
   }
   mon(m, now, mid, T) {
@@ -319,6 +325,7 @@ class View {
       c.fillStyle = '#14100f'; c.fillRect(hx - u, hy - u, (n + 2) * u, u * 3); c.fillStyle = m.ally ? '#6fe08a' : v > .5 ? '#f0c75a' : '#ef6a55'; c.fillRect(hx, hy, Math.max(1, Math.round(n * v)) * u, u);
     }
     if (m.shine) { const n = this.beat ^ m.u & 1; c.fillStyle = '#fffbe0'; for (const [a, b] of n ? [[-7, -6], [6, 1]] : [[6, -7], [-7, 2]]) { c.fillRect(this.dot(x + (a - 1) * u), this.dot(y + b * u), u * 3, u); c.fillRect(this.dot(x + a * u), this.dot(y + (b - 1) * u), u, u * 3); } }
+    if (m.key && !m.ally) this.mark('key', x - u * 10, y - u * (this.beat ? 9 : 8)); if (m.turbo > 0 && !m.ally) this.mark('fast', x + u * 4, y + u * 3);
     if (m.tmp > 0 && m.tmp <= 8 && this.beat) this.emoji('✨', x + T * .3, y - T * .4, T * .4);
     if (m.eq) this.emoji(ITEM[m.eq].e, x - T * .34, y + T * .26, T * .42);
     this.marks(m, x, y, T);

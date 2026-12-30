@@ -165,7 +165,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-height:640px){#vcv{width:min(100%,calc((100dvh - 172px)*12/18))}#vpad{grid-template-columns:repeat(4,1fr);width:100%}#vpad button{height:44px}#vpad button:first-child,#vpad button:nth-child(2){grid-column:auto}.hint{margin:4px 0;font-size:12px}}
 /* はじめての練習・つぎのおすすめ・あそび小屋・畑 */
 #guide{display:flex;align-items:center;gap:8px;margin:0 10px 6px;padding:7px 10px;background:#e4f6dc;color:#2f4a28;border:2px solid #7fc46b;border-radius:4px;font-size:14px;line-height:1.5}
-#guide b{flex:none;font-weight:400;font-size:12px;color:#4c7a3e}
+#guide b{flex:none;font-weight:400;font-size:12px;color:#4c7a3e}#guide.dojo{display:block}#guide.dojo b{display:block;font-size:13px}
 .hot{border-color:#7fc46b!important;box-shadow:0 0 0 2px #a5da80}
 #title .next{font-size:13px;line-height:1.6;color:var(--dim);margin:0 0 10px;padding:8px 10px;border:1px dashed var(--line);border-radius:4px}.next b{color:#a5da80;font-weight:400}
 #bLesson{width:100%;margin-bottom:8px;padding:13px 14px;text-align:left;font-size:16px;font-weight:700;border-color:#7fc46b}#bLesson small{display:block;font-size:12px;font-weight:400;opacity:.82;margin-top:3px}

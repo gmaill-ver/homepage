@@ -200,6 +200,7 @@ const nameOf = u => str((u.displayName || '家族').split(' ')[0], 20) || '家�
 
 const api = {
   status: 'connecting',
+  get owner() { return owner(); }, // いまの記録の持ち主
   get me() { return user ? { uid: user.uid, name: nameOf(user) } : null; },
   get meta() { const who = owner(); return queueOf(who).reduce(addRun, cleanMeta(mine('dg.meta', who))); },
   init(onChange) {
