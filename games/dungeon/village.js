@@ -23,7 +23,9 @@ const D = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 class Village {
   // on.place(名前) / on.talk(人) を呼び出す
   constructor(cv, on) { this.cv = cv; this.on = on; this.x = 6; this.y = 4; this.people = []; this.path = []; this.timer = 0; this.beat = 0; this.run = false; cv.width = W * T; cv.height = H * T; }
-  start(av, people, lv) { // lv=家族みんなの目標をいくつ達成したか
+  start(av, people, lv, season) { // season=季節の名前。かざりが変わる
+    if (this.season !== season) { this.season = season; this.bg = null; }
+    // lv=家族みんなの目標をいくつ達成したか
     if (this.lv !== lv) { this.lv = lv; this.bg = null; }
     this.av = av; this.path = []; this.run = true; this.meet(people); this.pulse();
   }
@@ -77,9 +79,30 @@ class Village {
     if (lv >= 4) for (let i = 0; i < 12; i++) { const X = 16 + i * 13; R(X, 4 * T + 1, 13, 1, '#a4622f'); R(X + 3, 4 * T + 2, 6, 3, ['#ff9f8a', '#ffd77a', '#8fd0a0', '#9cc4f0'][i % 4]); R(X + 5, 4 * T + 5, 2, 2, ['#ff9f8a', '#ffd77a', '#8fd0a0', '#9cc4f0'][i % 4]); } // 旗かざり
     if (lv >= 8) for (const [x, y] of [[4, 7], [8, 7], [4, 10], [6, 10]]) { const X = x * T, Y = y * T; R(X + 1, Y + 2, 1, 12, '#8a5530'); R(X, Y + 2, 6, 1, '#8a5530'); R(X + 3, Y + 3, 5, 6, '#ffb27a'); R(X + 4, Y + 4, 3, 4, '#fff0b8'); } // ちょうちん
     if (lv >= 12) for (let i = 0; i < 6; i++) R(8 * T + 4 + i, 9 * T + 4 + Math.abs(i - 3), 1, 6, ['#ff9f8a', '#ffd77a', '#fff3b0', '#a5da80', '#9cc4f0', '#c9a5f0'][i]); // 池のにじ
+    this.deco(R, flower);
     const bx = 2 * T, by = 9 * T; R(bx + 3, by + 8, 2, 8, '#6f4826'); R(bx + 11, by + 8, 2, 8, '#6f4826'); R(bx, by + 1, 16, 10, '#2b1d22'); R(bx + 1, by + 2, 14, 8, '#b98350'); R(bx + 3, by + 3, 4, 5, '#fff'); R(bx + 9, by + 4, 4, 5, '#ffe9a0');
     g.drawImage(root.DungeonSprites.canvasOf('spring'), 5 * T, 8 * T);
     return c;
+  }
+  deco(R, flower) { // 季節のかざり。歩く道の上には 背の高い物を置かない
+    const s = this.season, dots = (list, n, skip) => { for (let i = 0; i < n; i++) { const x = (i * 47 + 9) % (W * T - 6), y = (i * 83 + 21) % (H * T - 6); if (!skip || !skip(Math.floor(x / T), Math.floor(y / T))) R(x, y, i % 3 ? 2 : 1, 1, list[i % list.length]); } };
+    const tops = (a, b) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === '#') { R(x * T + 5, y * T + 2, 6, 2, a); R(x * T + 3, y * T + 5, 4, 1, b); R(x * T + 9, y * T + 7, 3, 1, b); } }; // まわりの木
+    const roofs = f => { for (const [x, y, w] of [[4, 1, 4], [1, 5, 3], [8, 5, 3], [1, 2, 3], [8, 2, 3]]) { const h = w === 4 ? 12 : 8; R(x * T + h - 1, y * T, w * T - h * 2 + 2, 2, f); R(x * T + h - 3, y * T + 2, 5, 1, f); R(x * T + w * T - h - 2, y * T + 2, 5, 1, f); } };
+    const spot = [[4 * T, 4 * T], [8 * T, 4 * T]]; // 我が家の両わき(入口の前はあける)
+    if (s === 'newyear' || s === 'yearend') { roofs('#ffffff'); for (const [X, Y] of spot) { R(X + 5, Y - 2, 2, 9, '#7dbb6c'); R(X + 8, Y - 5, 2, 12, '#8fd07c'); R(X + 11, Y, 2, 7, '#7dbb6c'); R(X + 4, Y + 7, 10, 5, '#e0b87c'); R(X + 4, Y + 9, 10, 1, '#ff9f8a'); } R(6 * T + 1, 2 * T + 4, 14, 1, '#f0d3a0'); for (const i of [3, 7, 11]) R(6 * T + i, 2 * T + 5, 2, 3, '#ffffff'); }
+    if (s === 'snow' || s === 'xmas') { roofs('#ffffff'); tops('#ffffff', '#eef6ff'); dots(['#ffffff', '#eef6ff'], 70); }
+    if (s === 'snow') { const X = 4 * T, Y = 10 * T + 14; R(X + 3, Y + 6, 10, 8, '#ffffff'); R(X + 5, Y, 6, 6, '#ffffff'); R(X + 6, Y + 2, 1, 1, '#2b1d22'); R(X + 9, Y + 2, 1, 1, '#2b1d22'); R(X + 5, Y + 6, 6, 1, '#ff9f8a'); }
+    if (s === 'xmas') for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === '#') { const c = ['#ffd77a', '#ff9f8a', '#9cc4f0', '#ffb3d0']; R(x * T + 4 + (x + y) % 3, y * T + 6, 2, 2, c[(x + y) % 4]); R(x * T + 9, y * T + 9 - x % 3, 2, 2, c[(x * 3 + y) % 4]); if (!y) R(x * T + 7, 0, 2, 2, '#fff3b0'); }
+    if (s === 'setsubun') { dots(['#f0cf92', '#fff3d6'], 46); }
+    if (s === 'hina') { tops('#ffd0de', '#ffb3c9'); for (const [X, Y] of spot) { R(X + 2, Y + 2, 6, 7, '#ffb3c9'); R(X + 3, Y, 4, 3, '#ffe9cf'); R(X + 9, Y + 2, 6, 7, '#9cc4f0'); R(X + 10, Y, 4, 3, '#ffe9cf'); R(X + 1, Y + 9, 15, 2, '#ff9f8a'); } }
+    if (s === 'sakura') { tops('#ffd3e2', '#ffb8d0'); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === '#') { R(x * T + 3, y * T + 3, 10, 6, '#ffc6da'); R(x * T + 5, y * T + 2, 5, 3, '#ffe3ec'); } dots(['#ffc6da', '#ffe3ec'], 60); }
+    if (s === 'koi') { const X = 3 * T + 13; R(X, 3, 1, 4 * T, '#c9a873'); [['#8f8fb0', 6], ['#ff9f8a', 16], ['#9cc4f0', 26]].forEach(([c, y]) => { R(X - 15, y, 14, 6, c); R(X - 17, y, 3, 2, c); R(X - 17, y + 4, 3, 2, c); R(X - 4, y + 1, 2, 2, '#ffffff'); R(X - 10, y + 2, 3, 1, '#ffffff'); }); }
+    if (s === 'rain') { for (const [x, y] of [[1, 8], [10, 8], [1, 11], [6, 11]]) for (const [a, b, c] of [[1, 9, '#a9b8f5'], [7, 7, '#cdb6f5'], [11, 11, '#ffc2e0']]) { R(x * T + a, y * T + b, 4, 3, c); R(x * T + a + 1, y * T + b + 1, 1, 1, '#ffffff'); } for (let i = 0; i < 46; i++) R((i * 41 + 5) % (W * T), (i * 67 + 13) % (H * T), 1, 4, 'rgba(190,220,250,.7)'); }
+    if (s === 'tanabata') for (const [X, Y] of spot) { R(X + 8, Y - 14, 1, 26, '#7dbb6c'); for (const [a, b, c] of [[4, -11, '#ffb3c9'], [10, -8, '#fff0a8'], [3, -4, '#9cc4f0'], [11, 0, '#cdb6f5']]) { R(X + a, Y + b, 2, 5, c); R(X + a - 1, Y + b - 2, 5, 1, '#a5da80'); } }
+    if (s === 'summer') for (const [x, y, c] of [[24, 10, '#ffb27a'], [150, 12, '#9cc4f0'], [60, 6, '#ffe27a']]) for (let i = 0; i < 8; i++) for (const r of [3, 6]) R(Math.round(x + Math.cos(i * .785) * r), Math.round(y + Math.sin(i * .785) * r), 1, 1, r === 3 ? '#ffffff' : c);
+    if (s === 'moon') { R(150, 3, 10, 14, '#fff0a8'); R(148, 5, 14, 10, '#fff0a8'); const [X, Y] = spot[0]; R(X + 3, Y + 9, 11, 2, '#c9a873'); for (const [a, b] of [[4, 6], [7, 6], [10, 6], [6, 3], [9, 3]]) R(X + a, Y + b, 3, 3, '#ffffff'); R(X + 1, Y, 1, 11, '#e6d3a5'); R(X, Y - 2, 3, 3, '#f3e2b4'); }
+    if (s === 'hallow') for (const [X, Y] of [...spot, [T, 11 * T], [6 * T, 11 * T]]) { R(X + 3, Y + 5, 10, 7, '#ffb27a'); R(X + 7, Y + 3, 2, 2, '#7dbb6c'); R(X + 5, Y + 7, 2, 2, '#7a4a2a'); R(X + 9, Y + 7, 2, 2, '#7a4a2a'); R(X + 6, Y + 10, 4, 1, '#7a4a2a'); }
+    if (s === 'leaves') { tops('#ffc07a', '#f5a06a'); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === '#') { R(x * T + 3, y * T + 3, 10, 6, (x + y) % 2 ? '#f0a868' : '#f5c870'); R(x * T + 5, y * T + 2, 5, 3, '#ffdf9a'); } dots(['#f0a868', '#f5c870', '#e88f6a'], 60); }
   }
   draw() {
     if (!this.run) return; const g = this.cv.getContext('2d'), S = root.DungeonSprites; if (!this.bg) this.bg = this.back(); g.drawImage(this.bg, 0, 0);

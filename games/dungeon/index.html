@@ -20,12 +20,12 @@
   <section><h2>職業</h2><div id="classes"></div></section>
   <section id="modes"></section>
   <button id="bVillage">冒険の村へ<small>家族や村の人と話したり、準備をしたり</small></button>
-  <div class="links"><button id="bMedal">メダルの小屋</button><button id="bRank">ランキング</button><button id="bDex">図鑑</button><button id="bHelp">遊び方</button></div>
+  <div class="links"><button id="bMedal">メダルの小屋</button><button id="bRank">ランキング</button><button id="bRecord">冒険の記録</button><button id="bDex">図鑑</button><button id="bHelp">遊び方</button></div>
   <p id="net" role="status"></p>
 </main>
 
 <main id="village" hidden>
-  <div class="line"><b>冒険の村</b><span></span><button id="vBack" class="mini" aria-label="タイトルにもどる">✕</button></div>
+  <div class="line"><b>冒険の村</b><span id="season"></span><button id="vBack" class="mini" aria-label="タイトルにもどる">✕</button></div>
   <canvas id="vcv"></canvas>
   <p class="hint">行きたい場所や、話したい人をタップ</p>
   <div id="vpad"><button data-d="up" aria-label="上">↑</button><button data-d="left" aria-label="左">←</button><button data-d="down" aria-label="下">↓</button><button data-d="right" aria-label="右">→</button></div>

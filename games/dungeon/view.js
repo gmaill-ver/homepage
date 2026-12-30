@@ -10,6 +10,7 @@ const THEME = [
   { f: ['#546a70', '#495d63', '#617980'], h: ['#415156', '#37464a', '#4c5e63'], c: ['#182226', '#212e33'], a: ['#7c969b', '#566e74', '#97b0b4'], rim: '#b4cccf' }, // 台所の裏: タイル
   { f: ['#6b5248', '#5a443c', '#785d51'], h: ['#523f39', '#46352f', '#5e4942'], c: ['#231a1d', '#2f2327'], a: ['#8a5f58', '#643f3d', '#a37570'], rim: '#c49288' }, // 屋根裏: 板ばり
   { f: ['#464a72', '#3a3d62', '#535882'], h: ['#353858', '#2b2d49', '#414569'], c: ['#131329', '#1d1d3a'], a: ['#5d58a0', '#403c78', '#7873ba'], rim: '#978fe0' }, // うら: 石だたみ
+  { f: ['#7d7499', '#6f668b', '#8b82a8'], h: ['#665f83', '#595274', '#736b91'], c: ['#2c2a46', '#3a3759'], a: ['#a58fbe', '#8973a5', '#bfaad4'], rim: '#f0cfe0' }, // ゆめの我が家: ふわふわの雲
 ];
 const DARK = '#0b0d10', FAKE = ['🌿', '📜', '🍙', '🪄', '🏹'];
 const FEAT = { shop: '🐻', forge: '⚒️', spring: '⛲', chest: '🎁' };
@@ -75,10 +76,11 @@ function stairArt(q) { // 下り階段: 奥ほど暗い
   ['#d6c39a', '#a4926f', '#6f624c', '#3f382f'].forEach((c, i) => { r(2 + i, 2 + i * 3, 12 - i * 2, 2, c); r(2 + i, 4 + i * 3, 12 - i * 2, 1, 'rgba(0,0,0,.45)'); });
 }
 function trapArt(q) { const r = (x, y, w, h, c) => { q.fillStyle = c; q.fillRect(x, y, w, h); }; r(2, 2, 12, 12, '#c07a62'); r(3, 3, 11, 11, '#6b3b36'); r(3, 3, 10, 10, '#2a1c24'); for (const [x, y] of [[4, 4], [11, 4], [4, 11], [11, 11]]) r(x, y, 1, 1, '#c07a62'); }
-function landArt(q, k, f, v) { // 3=水 4=ようがん 5=しげみ。床の上にかさねる。f=足ぶみのコマ v=模様ちがい
+function landArt(q, k, f, v) { // 3=水 4=ようがん 5=しげみ 6=お花。床の上にかさねる。f=足ぶみのコマ v=模様ちがい
   const r = (x, y, w, h, c) => { q.fillStyle = c; q.fillRect(x, y, w, h); }, s = v * 3;
   if (k === 3) { r(0, 0, 16, 16, '#7cc4e4'); r(0, 0, 16, 1, '#93d2ec'); r((2 + s + f) % 12, 4, 4, 1, '#d4f1fb'); r((9 + s - f + 12) % 12, 10, 4, 1, '#d4f1fb'); r((6 + s + f) % 13, 13, 2, 1, '#5fb0d6'); r((11 + s) % 13, 7, 2, 1, '#5fb0d6'); }
   else if (k === 4) { r(0, 0, 16, 16, '#ffa25c'); r((1 + s) % 11, 3, 5, 2, '#ffd27a'); r((8 + s) % 11, 9, 4, 2, '#ffd27a'); r((3 + s) % 13, 12, 2, 1, '#f27a4a'); r((12 + s) % 14, 5, 2, 1, '#f27a4a'); r((5 + s + f * 3) % 14, 7 - f, 2, 2, '#fff0b8'); }
+  else if (k === 6) { for (const [x, y, c] of [[2, 4, '#ffb3d0'], [10, 3, '#fff0a8'], [6, 9, '#cdb6f5'], [12, 11, '#ffb3d0'], [2, 12, '#fff0a8']]) { const X = (x + v) % 13 + 1, Y = y - (f && x % 4 ? 1 : 0); r(X, Y + 2, 1, 2, '#7cbf62'); r(X - 1, Y, 3, 1, c); r(X, Y - 1, 1, 3, c); r(X, Y, 1, 1, '#ffffff'); } }
   else { for (const [x, y] of [[1, 5], [6, 3], [11, 5], [3, 10], [9, 9], [13, 11]]) { const X = (x + v) % 14, o = f && x % 2 ? 1 : 0; r(X, y, 1, 5, '#7cbf62'); r(X + 1 - o, y - 2, 1, 6, '#a5da80'); r(X + 2, y + 1, 1, 4, '#66a94f'); } if (v === 3) { r(8, 7, 2, 2, '#fff3b0'); } }
 }
 function dangerArt(q, on) { q.fillStyle = on ? 'rgba(240,60,40,.5)' : 'rgba(210,40,34,.32)'; q.fillRect(0, 0, 16, 16); q.fillStyle = on ? 'rgba(255,190,90,.75)' : 'rgba(255,120,80,.5)'; for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) if (x === 1 || y === 1 || x === 14 || y === 14 ? (x + y) % 4 < 2 : (x + y) % 8 === 0) q.fillRect(x, y, 1, 1); }
@@ -226,7 +228,7 @@ class View {
     ox = this.dot(ox); oy = this.dot(oy); this.beat = calm && calm.matches ? 0 : Math.floor(now / STEP) & 1;
     const X = x => this.dot(ox + x * T), Y = y => this.dot(oy + y * T);
     const x0 = clamp(Math.floor(-ox / T), 0, W - 1), x1 = clamp(Math.ceil((this.w - ox) / T), 0, W - 1), y0 = clamp(Math.floor(-oy / T), 0, H - 1), y1 = clamp(Math.ceil((this.h - oy) / T), 0, H - 1);
-    const z = clamp(Math.floor((s.floor - 1) / 5), 0, 3), lit = s.lit === s.floor;
+    const z = clamp(Math.floor((s.floor - 1) / 5), 0, 4), lit = s.lit === s.floor;
     const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s.map[y * W + x] > 0, seen = (x, y) => !!s.seen[y * W + x];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       if (!seen(x, y)) continue;
@@ -338,7 +340,7 @@ class View {
   // ---- 地図 ----
   plot(x0, y0, k) {
     const c = this.c, g = this.g, s = g.s, lit = s.lit === s.floor, dot = (x, y, col, r) => { c.beginPath(); c.arc(x0 + (x + .5) * k, y0 + (y + .5) * k, r, 0, 7); c.fillStyle = col; c.fill(); };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = s.map[y * W + x]; if (v && s.seen[y * W + x]) { c.fillStyle = v === 2 ? 'rgba(150,175,190,.6)' : v === 3 ? 'rgba(124,196,228,.9)' : v === 4 ? 'rgba(255,162,92,.9)' : v === 5 ? 'rgba(150,205,120,.85)' : 'rgba(186,208,220,.8)'; c.fillRect(x0 + x * k, y0 + y * k, k + .3, k + .3); } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = s.map[y * W + x]; if (v && s.seen[y * W + x]) { c.fillStyle = v === 2 ? 'rgba(150,175,190,.6)' : v === 3 ? 'rgba(124,196,228,.9)' : v === 4 ? 'rgba(255,162,92,.9)' : v === 5 ? 'rgba(150,205,120,.85)' : v === 6 ? 'rgba(245,185,212,.9)' : 'rgba(186,208,220,.8)'; c.fillRect(x0 + x * k, y0 + y * k, k + .3, k + .3); } }
     const r = Math.max(1.5, k * .42);
     for (const i of s.items) if (s.seen[i.y * W + i.x] || lit) dot(i.x, i.y, '#ffd34d', r);
     for (const f of s.feats) if (s.seen[f.y * W + f.x] && !f.used) dot(f.x, f.y, f.k === 'chest' ? '#ff9f43' : f.k === 'npc' ? '#4fe0cf' : '#c79bff', r);
