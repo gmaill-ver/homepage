@@ -14,10 +14,13 @@
 <div class="stand" id="st-bot"></div>
 <div id="msg" role="status"></div>
 <div class="row"><button id="k0">最初</button><button id="kp">◀ 前</button><button id="kn">次 ▶</button><button id="ke">最後</button></div>
-<div class="row"><button id="auto">自動で進める</button><button id="flip">盤の向き</button><button id="look">盤と駒</button></div>
+<div class="row seek"><input type="range" id="seek" min="0" max="0" value="0" aria-label="手数"></div>
+<div class="row" id="jump" hidden><button id="jp">◀ 前の？×</button><button id="jn">次の？× ▶</button></div>
+<div class="row"><button id="auto">自動で進める</button><label class="pace"><span>速さ</span><select id="speed"><option value="2400">ゆっくり</option><option value="1200">ふつう</option><option value="500">はやい</option></select></label></div>
+<div class="row"><button id="flip">盤の向き</button><button id="pin" aria-pressed="false">残しておく</button><button id="look">盤と駒</button></div>
 <div class="row"><button class="go" id="from">この局面からコンピュータと指す</button></div>
 <div id="kifu">
-  <div id="review" hidden><div class="gcap"><span id="gtop"></span><span id="rstat"></span></div><div id="graph"></div><div class="gcap" id="gbot"></div><div id="rnote"></div></div>
+  <div id="review" hidden><div class="gcap"><span id="gtop"></span><span id="rstat"></span></div><div id="graph"></div><div class="gcap" id="gbot"></div><div id="rnote"></div><button id="deep">もっとくわしく調べ直す</button></div>
   <div id="klist"></div>
   <div class="row"><button id="rev">形勢を調べる</button><button id="kcopy">棋譜をコピー</button></div>
 </div>
@@ -26,7 +29,7 @@
   <div class="row"><button class="go" id="read">読み込む</button><button id="clear">消す</button></div>
   <p class="note" id="rmsg" role="status">このアプリの「棋譜をコピー」や、ほかの将棋アプリのKIF形式を読めます。</p>
 </div>
-<div class="panel"><b>これまでの対局（新しい20局まで）</b><div id="games"></div><p class="note">この端末の中だけに保存しています。新しい対局を始めた時の、指しかけの対局も残ります。</p></div>
+<div class="panel"><b>これまでの対局（新しい20局と、残した対局）</b><div id="games"></div><p class="note">この端末の中だけに保存しています。新しい対局を始めた時の、指しかけの対局も残ります。</p></div>
 <div class="over" id="setup" hidden><div class="box">
   <span id="ask"></span>
   <label><span>自分の側</span><select id="me"></select></label>
@@ -39,17 +42,23 @@
 <script>
 const $ = id => document.getElementById(id);
 const { Game, HANDICAPS } = Shogi;
-let cur = null, at = 0, view = 1, timer = 0, rates = [], marks = [], worker = null; // cur: 見ている対局 / at: 何手目か / view: 手前に見せる側
+let cur = null, at = 0, view = 1, timer = 0, rates = [], marks = [], worker = null, line = null; // cur: 見ている対局 / at: 何手目か / view: 手前に見せる側 / line: 盤で見ているおすすめの手順
 
 function stopReview() { if (worker) worker.terminate(); worker = null; rates = []; marks = []; }
 function stopAuto() { clearInterval(timer); timer = 0; $('auto').textContent = '自動で進める'; }
 function open(x, ply) {
-  stopReview(); stopAuto();
+  stopReview(); stopAuto(); line = null;
   cur = { ...x, moves: ShogiUI.legalMoves(x.moves, x.h) }; view = x.me === -1 ? -1 : 1; at = Math.min(ply ?? 0, cur.moves.length);
   render();
 }
-function look(n) { at = Math.max(0, Math.min(cur.moves.length, n)); render(); }
-function position() { const g = new Game(cur ? cur.h : 0); if (cur) cur.moves.slice(0, at).forEach(m => g.play(m)); return g; }
+function look(n) { line = null; at = Math.max(0, Math.min(cur.moves.length, n)); render(); }
+function position() { const g = new Game(cur ? cur.h : 0); if (cur) cur.moves.slice(0, at).forEach(m => g.play(m)); if (line) line.pv.slice(0, line.k).forEach(m => g.play(m)); return g; }
+// おすすめの手順を、n 手目の局面から1手ずつ盤で見せる
+function onLine(n, pv) {
+  stopAuto(); look(n); const mine = line = { pv, k: 0 }; render(); document.querySelector('.bwrap').scrollIntoView({ block: 'center' });
+  const next = () => { if (line !== mine || mine.k >= pv.length) return; mine.k++; render(); setTimeout(next, 900); };
+  setTimeout(next, 700);
+}
 const sideName = side => (cur && cur.h ? ['下手', '上手'] : ['先手', '後手'])[side > 0 ? 0 : 1];
 const nameOf = side => (cur && cur.names[side > 0 ? 0 : 1]) || sideName(side);
 function piece(p) {
@@ -60,7 +69,7 @@ function piece(p) {
 }
 const outcome = r => !r ? '指しかけ' : r.winner === 0 ? '引き分け（' + r.reason + '）' : `${sideName(r.winner)}の勝ち（${r.reason}）`;
 function render() {
-  const g = position(), last = at ? cur.moves[at - 1] : null, check = g.inCheck() ? g.king[g.side > 0 ? 0 : 1] : -1, attackers = ShogiUI.checkers(g), n = cur ? cur.moves.length : 0;
+  const g = position(), last = line && line.k ? line.pv[line.k - 1] : at ? cur.moves[at - 1] : null, check = g.inCheck() ? g.king[g.side > 0 ? 0 : 1] : -1, attackers = ShogiUI.checkers(g), n = cur ? cur.moves.length : 0;
   $('board').replaceChildren(...Array.from({ length: 81 }, (_, i) => {
     const sq = view > 0 ? i : 80 - i, d = document.createElement('div');
     d.className = 'sq' + (last !== null && ((last >> 7 & 127) === sq || (last & 127) === sq) ? ' last' : '') + (check === sq ? ' chk' : '') + (attackers.includes(sq) ? ' atk' : '');
@@ -82,15 +91,21 @@ function render() {
   ShogiUI.label($('board'), g, view, [sideName(view) + 'の', sideName(-view) + 'の']);
   $('info').textContent = cur ? `${HANDICAPS[cur.h].name}・${at}/${n}手` : '';
   const m = marks[at - 1];
-  $('msg').textContent = !cur ? '下の一覧から選ぶか、棋譜を貼り付けてください'
+  $('msg').textContent = line ? `おすすめの手順 ${line.k}/${line.pv.length}：` + (line.k ? ShogiUI.kifu([...cur.moves.slice(0, at), ...line.pv.slice(0, line.k)], cur.h).pop().text : 'この局面から') : !cur ? '下の一覧から選ぶか、棋譜を貼り付けてください'
     : m ? `${at}手目：${ShogiUI.kifu(cur.moves.slice(0, at), cur.h).pop().text}（${m.name}かも）`
     : at === n ? outcome(cur.r) : at === 0 ? '開始の局面です' : `${at}手目：${ShogiUI.kifu(cur.moves.slice(0, at), cur.h).pop().text}`;
   if (cur) ShogiUI.kifuList($('klist'), cur.moves, cur.h, at, look, marks); else $('klist').textContent = '';
   $('k0').disabled = $('kp').disabled = at === 0;
   $('kn').disabled = $('ke').disabled = at === n;
+  $('seek').max = n; $('seek').value = at; $('seek').disabled = !n; $('seek').setAttribute('aria-valuetext', `${at}手目`);
+  const flags = marks.map((x, i) => x ? i + 1 : 0).filter(Boolean);
+  $('jump').hidden = !flags.length; $('jp').disabled = !flags.some(i => i < at); $('jn').disabled = !flags.some(i => i > at);
+  $('jp').onclick = () => { stopAuto(); look(flags.filter(i => i < at).pop()); }; $('jn').onclick = () => { stopAuto(); look(flags.find(i => i > at)); };
+  const saved = cur && ShogiUI.loadGames().find(x => x.id === cur.id);
+  $('pin').disabled = !saved; $('pin').textContent = saved && saved.pin ? '残しています' : '残しておく'; $('pin').setAttribute('aria-pressed', !!(saved && saved.pin));
   $('auto').disabled = $('kcopy').disabled = !n;
   $('rev').disabled = !n || !!rates.length || !!worker;
-  $('from').disabled = !cur || !!g.result();
+  $('from').disabled = !cur || !!line || !!g.result();
   renderReview(); renderGames();
 }
 function renderReview() {
@@ -100,7 +115,8 @@ function renderReview() {
   $('rstat').textContent = worker ? `計算中 ${rates.length}/${cur.moves.length + 1}` : '×＝悪手　？＝疑問手';
   ShogiUI.graph($('graph'), rates, cur.moves.length, view, at, marks, look, sideName(view));
   if (worker) $('rnote').textContent = '';
-  else ShogiUI.details($('rnote'), { moves: cur.moves, rates, marks, handicap: cur.h, me: view, at, who: sideName(view), onPick: look });
+  else ShogiUI.details($('rnote'), { moves: cur.moves, rates, marks, handicap: cur.h, me: view, at, who: sideName(view), onPick: look, onLine });
+  $('deep').disabled = !!worker;
 }
 function renderGames() {
   const list = ShogiUI.loadGames();
@@ -109,6 +125,7 @@ function renderGames() {
     const b = document.createElement('button'), s = document.createElement('small'), d = new Date(x.t);
     const res = !x.r ? '指しかけ' : x.r.winner === 0 ? '引き分け' : x.me ? (x.r.winner === x.me ? '勝ち' : '負け') : ((x.h ? ['下手', '上手'] : ['先手', '後手'])[x.r.winner > 0 ? 0 : 1] + 'の勝ち');
     if (cur && cur.id === x.id) b.className = 'now';
+    if (x.pin) { const p = document.createElement('i'); p.className = 'pinned'; p.textContent = '残'; p.setAttribute('aria-label', '残した対局'); b.append(p); }
     s.textContent = `${d.getMonth() + 1}/${d.getDate()}　${HANDICAPS[x.h].name}・${x.moves.length}手・${res}`;
     b.append(`${x.names[0] || '先手'} 対 ${x.names[1] || '後手'}`, s);
     b.onclick = () => { open(x, x.r ? 0 : x.moves.length); scrollTo({ top: 0 }); };
@@ -119,25 +136,31 @@ $('k0').onclick = () => { stopAuto(); look(0); };
 $('kp').onclick = () => { stopAuto(); look(at - 1); };
 $('kn').onclick = () => { stopAuto(); look(at + 1); };
 $('ke').onclick = () => { stopAuto(); look(cur.moves.length); };
+let speed = 1200; $('speed').value = speed;
 $('auto').onclick = () => {
   if (timer) { stopAuto(); return; }
   if (at === cur.moves.length) look(0);
   $('auto').textContent = '止める';
-  timer = setInterval(() => { look(at + 1); if (at === cur.moves.length) stopAuto(); }, 1200);
+  timer = setInterval(() => { look(at + 1); if (at === cur.moves.length) stopAuto(); }, speed);
 };
+$('seek').oninput = () => { stopAuto(); look(+$('seek').value); };
+$('speed').onchange = () => { speed = +$('speed').value; const run = !!timer; stopAuto(); if (run) $('auto').onclick(); };
+$('pin').onclick = () => { ShogiUI.togglePin(cur.id); render(); };
+ShogiUI.swipe($('board'), d => { if (cur) { stopAuto(); look(at + d); } });
 $('flip').onclick = () => { view = -view; render(); };
-$('rev').onclick = () => {
+const review = deep => {
   stopReview();
   const w = worker = new Worker('engine.js');
   w.onmessage = e => {
     if (w !== worker) return;
-    rates.push({ v: e.data.v, best: e.data.best });
+    rates.push({ v: e.data.v, best: e.data.best, pv: e.data.pv });
     if (rates.length > cur.moves.length) { marks = ShogiUI.judge(cur.moves, rates, cur.h); w.terminate(); worker = null; render(); } else renderReview();
   };
   w.onerror = () => { if (w === worker) { stopReview(); render(); $('msg').textContent = '計算できませんでした'; } };
-  w.postMessage({ review: true, moves: cur.moves, handicap: cur.h });
+  w.postMessage({ review: true, deep, moves: cur.moves, handicap: cur.h });
   render();
 };
+$('rev').onclick = () => review(false); $('deep').onclick = () => review(true);
 $('kcopy').onclick = () => ShogiUI.copyButton($('kcopy'), ShogiUI.kifText(cur.moves, cur.h, [nameOf(1), nameOf(-1)], cur.r));
 $('read').onclick = () => {
   const k = ShogiUI.parseKif($('text').value), n = k.moves.length;

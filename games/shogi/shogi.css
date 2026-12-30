@@ -134,6 +134,9 @@ label.opt{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14
 .stand .who time.low{width:max-content;line-height:20px;padding:0 6px;border-radius:6px;background:#fbe3d6;color:#a03018;font-weight:700;font-size:15px}
 
 /* 棋譜の再生 */
+#seek{width:100%;height:36px;accent-color:#8a6a38}.seek{margin-top:4px}
+#games button{position:relative}.pinned{position:absolute;right:8px;top:8px;font-style:normal;font-size:12px;line-height:20px;padding:0 7px;border-radius:10px;background:#dff0dc;color:#205c37}
+#pin[aria-pressed=true]{background:#dff0dc;border-color:#8fbf98}
 textarea{width:100%;min-height:110px;padding:8px;font:13px/1.5 ui-monospace,Menlo,monospace;color:#2c332e;background:#fff;border:1px solid #c3baa4;border-radius:8px;user-select:text;-webkit-user-select:text;font-size:16px}
 .panel{width:min(100%,520px);margin-top:10px;background:#fffdf7;border:1px solid #d8cfb8;border-radius:8px;padding:8px}
 .panel[hidden]{display:none}
@@ -179,9 +182,23 @@ textarea{width:100%;min-height:110px;padding:8px;font:13px/1.5 ui-monospace,Menl
 .badges i{flex:none;width:36px;height:36px;border-radius:50%;border:2px dashed #c3baa4;font:700 17px/32px "Hiragino Mincho ProN","Yu Mincho",serif;text-align:center}
 .badges b,.badges span{display:block}.badges b{font-size:14px}.badges span{font-size:12px;line-height:1.5}
 .badges .got{background:#fff6dc;color:#2c332e}.badges .got i{border:2px solid #d5a548;background:#fdf0cc;color:#a03018}
-.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:10px 16px;background:#fff6dc;border:2px solid #d5a548;border-radius:10px;font-size:14px;font-weight:700;z-index:60;box-shadow:0 2px 8px rgba(60,55,45,.2)}
+.toasts{pointer-events:none;position:fixed;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;z-index:60}
+.toast{max-width:100%;padding:10px 16px;background:#fff6dc;border:2px solid #d5a548;border-radius:10px;font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(60,55,45,.2)}
 
 /* 大きい文字の駒・キー操作の目印 */
 :root[data-piece=big] .pc{font-size:calc(var(--c)*.72);padding-top:10%;background:#fffaf0;color:#111;width:94%;height:96%}
 :root[data-piece=big] .pc.pro{color:#b02818}
 .sq:focus-visible,.stand .h:focus-visible,button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #2f6f9f;outline-offset:-2px;z-index:3}
+
+/* 時期ごとの点・自己ベスト・囲い図鑑・ひとこと */
+#review>button{width:100%;margin-top:6px}
+.pcap{display:block;font-size:12px;color:#5a675f;margin-top:4px}
+.phases{display:flex;gap:6px;margin:4px 0 6px}
+.phases div{flex:1;padding:5px 4px;text-align:center;background:#f8f2e2;border:1px solid #e6dcc4;border-radius:8px;line-height:1.4}
+.phases span{font-size:12px;color:#5a675f}.phases b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.bests{font-size:13px;line-height:1.7;text-align:center;color:#4b564f;margin-bottom:8px}
+.gd.got{background:#fff6dc}
+#said{width:min(100%,520px);background:#eaf4e6;border:1px solid #a9cda9;border-radius:8px;padding:7px 10px;text-align:center;font-size:15px}
+#said[hidden]{display:none}
+#talk button{flex:1 1 45%;font-size:13px}
+@media (max-width:340px){.tabs button{font-size:12px;padding:10px 0}}

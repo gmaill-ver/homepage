@@ -128,7 +128,13 @@ function readGames(text) {
     return Array.isArray(a) ? a.filter(x => x && Array.isArray(x.moves) && x.moves.length && HANDICAPS[x.h] && Array.isArray(x.names) && x.names.length === 2 && (!x.r || [1, 0, -1].includes(x.r.winner))) : [];
   } catch (e) { return []; }
 }
-const putGame = (list, x) => [x, ...list.filter(y => y.id !== x.id)].slice(0, GMAX);
+// 印(pin)を付けた対局は、新しい対局が増えても消さない(20局まで)
+function putGame(list, x) {
+  const old = list.find(y => y.id === x.id), all = [old && old.pin && !('pin' in x) ? { ...x, pin: true } : x, ...list.filter(y => y.id !== x.id)];
+  let pins = 0, rest = 0;
+  return all.filter(y => y.pin ? ++pins <= GMAX : ++rest <= GMAX);
+}
+const pinGame = (list, id) => list.map(y => y.id === id ? { ...y, pin: !y.pin } : y);
 
 /* ---- 持ち時間(人の側だけ。コンピュータには時間切れが無い) ---- */
 const LIMITS = [
@@ -226,13 +232,15 @@ const last = g => g.stack.length ? g.stack[g.stack.length - 1][0] >> 7 & 127 : -
 // 1局のまとめ。match = おすすめと同じ手の数、total = 調べた手の数、turning = 形勢がいちばん動いた手(手数の順)
 function digest(moves, rates, marks, handicap, me) {
   let match = 0, total = 0;
-  const big = [];
+  const big = [], loss = [[], [], []];
   moves.forEach((m, i) => {
     const side = (handicap ? -1 : 1) * (i % 2 ? -1 : 1);
-    if (side === me && rates[i] && rates[i].best) { total++; if (rates[i].best === m) match++; }
+    if (side === me && rates[i] && rates[i].best) { total++; if (rates[i].best === m) match++; if (rates[i + 1]) loss[i < 30 ? 0 : i < 80 ? 1 : 2].push(rates[i].best === m ? 0 : Math.max(0, chance(rates[i].v * me) - chance(rates[i + 1].v * me))); }
     if (marks[i]) big.push({ n: i + 1, drop: marks[i].drop, side: marks[i].side, mark: marks[i].mark });
   });
-  return { match, total, turning: big.sort((a, b) => b.drop - a.drop).slice(0, 4).sort((a, b) => a.n - b.n) };
+  // 時期ごとの点: 1手あたり、勝ちやすさをどれだけ落としたか。落とさなければ100点(3手より少ない時期は出さない)
+  const phases = ['序盤', '中盤', '終盤'].map((name, i) => ({ name, n: loss[i].length, score: Math.max(0, Math.round(100 - 500 * loss[i].reduce((a, b) => a + b, 0) / (loss[i].length || 1))) })).filter(x => x.n >= 3);
+  return { match, total, phases, turning: big.sort((a, b) => b.drop - a.drop).slice(0, 4).sort((a, b) => a.n - b.n) };
 }
 
 // rates[i] = i手目のあとの { v: 先手から見た形勢, best: おすすめの手 }。勝ちやすさが大きく下がった手に印を付ける
@@ -244,7 +252,7 @@ function judge(moves, rates, handicap = 0) {
     side = -side;
     if (!a || !b || !a.best || a.best === m) return null;
     const drop = chance(a.v * s) - chance(b.v * s);
-    return drop < .15 ? null : { mark: drop < .3 ? '？' : '×', name: drop < .3 ? '疑問手' : '悪手', best: a.best, side: s, drop, why: reason(g0(i), m, a, b) };
+    return drop < .15 ? null : { mark: drop < .3 ? '？' : '×', name: drop < .3 ? '疑問手' : '悪手', best: a.best, pv: a.pv || [], side: s, drop, why: reason(g0(i), m, a, b) };
   });
 }
 
@@ -269,7 +277,19 @@ function summary(list) {
     if (a.length) rows.push({ name: h.name + (who ? (who === 'cpu' ? '（相手が落とす）' : '（自分が落とす）') : ''), ...count(a) });
   }));
   const levels = BANDS.map(([a, b]) => ({ name: `強さ${a}〜${b}`, ...count(list.filter(x => x.lv >= a && x.lv <= b)) })).filter(x => x.win + x.lose + x.draw);
-  return { all: count(list), rows, levels };
+  // 戦い方ごとの成績と、自己ベスト
+  const styles = [...new Set(list.map(x => x.st).filter(x => typeof x === 'string' && x))].map(name => ({ name, ...count(list.filter(x => x.st === name)) }));
+  const wins = list.filter(x => x.r > 0), flat = wins.filter(x => !x.h);
+  let now = 0, row = 0; for (const x of list) { now = x.r > 0 ? now + 1 : 0; row = Math.max(row, now); }
+  const best = { level: flat.reduce((a, x) => Math.max(a, x.lv), 0), short: wins.reduce((a, x) => x.n > 0 ? Math.min(a, x.n) : a, Infinity), long: list.reduce((a, x) => Math.max(a, x.n || 0), 0), now, row };
+  return { all: count(list), rows, levels, styles, best };
+}
+// 次の対局におすすめの強さ: 最近の平手10局の成績と、その相手の強さから決める。3局より少なければ null
+function advise(list) {
+  const a = list.filter(x => !x.h).slice(-10);
+  if (a.length < 3) return null;
+  const rate = a.reduce((s, x) => s + (x.r > 0 ? 1 : x.r ? 0 : .5), 0) / a.length, lv = a.reduce((s, x) => s + x.lv, 0) / a.length;
+  return { level: Math.max(1, Math.min(100, Math.round(lv + (rate - .5) * 24))), win: a.filter(x => x.r > 0).length, n: a.length };
 }
 
 /* ---- 駒の動き ---- */
@@ -290,7 +310,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -470,6 +490,7 @@ function lookButton(el, changed, assist) {
 }
 const GKEY = 'shogi-games';
 const loadGames = () => { let t = null; try { t = localStorage.getItem(GKEY); } catch (e) {} return readGames(t); };
+function togglePin(id) { try { localStorage.setItem(GKEY, JSON.stringify(pinGame(loadGames(), id))); } catch (e) {} }
 function keepGame(x) { try { localStorage.setItem(GKEY, JSON.stringify(putGame(loadGames(), x))); } catch (e) {} }
 const SAVE = 'shogi-v1', sideOf = cfg => cfg.handicap ? (cfg.who === 'cpu' ? 1 : -1) : cfg.me;
 function keepCpu(s, r) {
@@ -496,9 +517,10 @@ function showRecord(extra = []) {
     return t;
   };
   const day = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  const ways = [make('p', 'bests', [s.best.now > 1 && `いま${s.best.now}連勝中`, s.best.row > 1 && `いちばん長い連勝 ${s.best.row}`, s.best.level && `平手で勝った強さ ${s.best.level}まで`, s.best.short < Infinity && `いちばん早い勝ち ${s.best.short}手`, `いちばん長い対局 ${s.best.long}手`].filter(Boolean).join('　／　'))];
   const recent = make('div', 'recent');
-  list.slice(-10).reverse().forEach(x => recent.append(make('div', '', `${day(x.t)}　${x.r > 0 ? '勝ち' : x.r < 0 ? '負け' : '引き分け'}　強さ${x.lv}・${HANDICAPS[x.h].name}　${x.n}手（${x.why}）`)));
-  sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), table('駒落ち', s.rows), table('相手の強さ', s.levels),
+  list.slice(-10).reverse().forEach(x => recent.append(make('div', '', `${day(x.t)}　${x.r > 0 ? '勝ち' : x.r < 0 ? '負け' : '引き分け'}　強さ${x.lv}・${HANDICAPS[x.h].name}　${x.n}手（${x.why}）${x.st ? '　' + x.st : ''}${x.ca ? '・' + x.ca : ''}`)));
+  sheet('戦績', make('p', 'total', `${s.all.win}勝 ${s.all.lose}敗` + (s.all.draw ? ` ${s.all.draw}分` : '')), ...ways, table('駒落ち', s.rows), table('相手の強さ', s.levels), ...(s.styles.length ? [table('自分の戦い方', s.styles)] : []),
     make('b', 'sub', '最近の対局'), recent, ...extra, make('p', 'note', 'この端末の中だけに保存しています。'));
 }
 // 形勢のグラフ。上に行くほど me の側が有利。押すとその手の局面へ
@@ -518,7 +540,7 @@ function graph(el, rates, total, me, at, marks, onPick, who = 'あなた') {
   el.replaceChildren(svg);
 }
 // グラフの下のくわしい説明。押すと onPick(手数) へ。redo を渡すと「この手の前から指し直す」を出す
-function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた', onPick, redo }) {
+function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた', onPick, redo, onLine }) {
   const out = [], m = marks[at - 1], d = digest(moves, rates, marks, handicap, me), pct = v => Math.round(chance(v * me) * 100);
   if (rates[at]) out.push(make('p', 'pct', `${at ? at + '手目のあと' : '開始の局面'}：${who}の勝ちやすさ 約${pct(rates[at].v)}%` + (at && rates[at - 1] ? `（前の局面は ${pct(rates[at - 1].v)}%）` : '')));
   if (m) {
@@ -527,6 +549,11 @@ function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた',
     box.append(make('b', '', `${m.mark} ${at}手目 ${m.side > 0 ? '▲' : '△'}${moveName(g, moves[at - 1], last(g))}：${m.name}かもしれません`));
     if (m.why) box.append(make('span', '', m.why + '。'));
     box.append(make('span', '', `おすすめは ${moveName(g, m.best, last(g))}`));
+    if (m.pv.length > 1) {
+      const h = new Game(handicap); moves.slice(0, at - 1).forEach(x => h.play(x));
+      box.append(make('span', '', 'そのあとの読み：' + kifu(m.pv, handicap, h).map(k => k.text).join(' ')));
+      if (onLine) { const b = make('button', '', 'おすすめの手順を盤で見る'); b.onclick = () => onLine(at - 1, m.pv); box.append(b); }
+    }
     if (redo && m.side === me) { const b = make('button', '', 'この手の前から指し直す'); b.onclick = () => redo(at - 1); box.append(b); }
     out.push(box);
   }
@@ -535,8 +562,25 @@ function details(el, { moves, rates, marks, handicap, me, at, who = 'あなた',
     d.turning.forEach(t => { const b = make('button', t.n === at ? 'now' : '', `${t.n}手目 ${t.mark}`); b.setAttribute('aria-label', `${t.n}手目、${t.side === me ? who : '相手'}の${t.mark === '×' ? '悪手' : '疑問手'}`); b.onclick = () => onPick(t.n); row.append(b); });
     out.push(row);
   }
+  if (d.phases.length) {
+    const box = make('div', 'phases');
+    d.phases.forEach(p => { const c = make('div'); c.append(make('span', '', p.name), make('b', '', p.score + '点')); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${p.name} ${p.score}点`); box.append(c); });
+    out.push(make('span', 'pcap', `${who}の指し手の点（形勢を落とさないほど高い）`), box);
+  }
   if (d.total) out.push(make('p', 'note', `${who}の手がコンピュータのおすすめと同じだった数：${d.match}/${d.total}手。短く読んだ目安です。`));
   el.replaceChildren(...out);
+}
+
+// 盤を横になぞって前後の手へ。左へなぞると次の手
+function swipe(el, step) {
+  let x = 0, y = 0, on = false;
+  el.addEventListener('touchstart', e => { on = e.touches.length === 1; if (on) { x = e.touches[0].clientX; y = e.touches[0].clientY; } }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!on) return;
+    on = false;
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 /* ---- 読み上げ ---- */
@@ -625,5 +669,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, chance, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, lookButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, tapButton, guide, addRecord, showRecord, graph, judge, chance, FACE, kifu, kifText, checkers, clock, play, soundButton, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

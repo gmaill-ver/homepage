@@ -3,9 +3,9 @@
 (function (root) {
 'use strict';
 const isNode = typeof module !== 'undefined';
-const { Game } = isNode ? require('./engine.js') : root.Shogi;
+const { Game, mateMoves: mates, canMate } = isNode ? require('./engine.js') : root.Shogi;
 
-// [手数, 盤(SFEN), 攻方の持ち駒]。玉方の持ち駒は、残りの駒全部
+// [手数, 盤(SFEN), 攻方の持ち駒, 玉方の持ち駒]。玉方の持ち駒を書かない時(詰将棋は全部これ)は、残りの駒全部
 const PROBLEMS = [
   [1, 'k8/l8/+R8/9/9/9/9/9/9', 'G'],
   [1, '6ks1/8+R/9/9/9/9/9/9/9', 'G'],
@@ -92,10 +92,33 @@ const PROBLEMS = [
   [7, 'kg7/9/1S7/9/9/9/9/9/9', '2G2S'],
   [7, '7+pk/9/6+R2/9/9/9/9/9/9', '2G2S'],
   [7, 'k1B6/B8/1gp6/9/9/9/9/9/9', '2S'],
+  // ここから下はバッチ9で足した分(9手詰めと11手詰め)
+  [9, '2B6/k8/1g7/B8/9/9/9/9/9', 'GL'],
+  [9, '9/6k2/9/6B1+N/9/9/9/9/9', 'GP'],
+  [9, '2k1p4/2s6/3P+S4/1S7/9/9/9/9/9', 'BN'],
+  [9, 'k8/B8/9/2B6/9/9/9/9/9', '2S'],
+  [9, '7s1/7k1/6R2/6R2/9/9/9/9/9', 'NP'],
+  [9, '9/9/kp7/2B6/+S8/9/9/9/9', 'GNL'],
+  [9, '6S1k/6g2/9/8G/9/9/9/9/9', 'RSN'],
+  [9, '1BG6/9/1k7/1p7/9/3R5/9/9/9', 'B'],
+  [9, '9/7k1/9/7B1/6R2/9/9/9/9', 'NP'],
+  [9, '3kn4/3B5/9/5B3/9/9/9/9/9', 'S'],
+  [9, 'kp7/9/l1+S6/1+N7/9/9/9/9/9', '2NP'],
+  [9, '8k/6S2/7g1/8g/9/9/9/9/9', '2GL'],
+  [9, '9/9/Lk7/9/1B7/9/2L6/9/9', 'G2N'],
+  [9, '5G1s1/7k1/6R1+n/8+L/9/9/9/9/9', 'P'],
+  [9, 'k1B6/9/1g7/1B7/9/9/9/9/9', '2S'],
+  [9, '3S5/3k5/2R6/5P3/9/9/9/9/9', '2SN'],
+  [9, 'n8/9/1k7/9/P8/9/2L6/9/9', 'BN'],
+  [9, '2G6/3G5/1k7/1p+p6/9/9/9/9/9', 'BS'],
+  [11, '1sk6/9/3P+S4/1S7/9/9/9/9/9', 'SL'],
+  [11, '9/7k1/6p2/6+NB1/6R2/9/9/9/9', 'P'],
+  [11, 'k1B6/B8/1g7/2g6/9/9/9/9/9', '2S'],
+  [11, '5n3/7k1/6p2/7B1/6R1+B/9/9/9/9', '2P'],
 ];
 const LETTER = { P: 1, L: 2, N: 3, S: 4, G: 5, B: 6, R: 7, K: 8 }, TOTAL = [0, 18, 4, 4, 4, 4, 2, 2];
 
-function load([, sfen, hand]) {
+function load([, sfen, hand, other]) {
   const g = new Game(), left = TOTAL.slice();
   g.board.fill(0); g.king = [-1, -1]; g.stack = [];
   sfen.split('/').forEach((row, r) => {
@@ -108,42 +131,13 @@ function load([, sfen, hand]) {
       if (t === 8) g.king[side > 0 ? 0 : 1] = sq; else left[t]--;
     }
   });
-  let n = 0;
-  for (const ch of hand === '-' ? '' : hand) {
-    if (ch >= '1' && ch <= '9') { n = +ch; continue; }
-    g.hand[0][LETTER[ch]] = n || 1; left[LETTER[ch]] -= n || 1; n = 0;
-  }
-  for (let t = 1; t <= 7; t++) g.hand[1][t] = left[t];
+  const hold = (s, text) => { let n = 0; for (const ch of text === '-' ? '' : text) { if (ch >= '1' && ch <= '9') { n = +ch; continue; } const t = LETTER[ch.toUpperCase()]; g.hand[s][t] = n || 1; left[t] -= n || 1; n = 0; } };
+  hold(0, hand);
+  if (other) hold(1, other); else for (let t = 1; t <= 7; t++) g.hand[1][t] = left[t];
   g.side = 1; g.h1 = g.h2 = 0; g.keys = [g.key()]; g.checks = [false];
   return g;
 }
 const givesCheck = (g, m) => { g.make(m); const c = g.inCheck(); g.unmake(); return c; };
-// n 手以内で必ず詰む手(攻方の番)。limit 個見つかったらやめる。memo は同じ局面を2度読まないための覚え書き
-function mates(g, n, limit = Infinity, memo = new Map()) {
-  const out = [];
-  for (const m of g.pseudo()) {
-    const mover = g.side;
-    g.make(m);
-    let ok = false;
-    if (!g.inCheck(mover) && g.inCheck()) {
-      const replies = g.legal();
-      // 歩を打って詰ますのは反則
-      ok = replies.length ? n > 1 && replies.every(r => { g.make(r); const y = canMate(g, n - 2, memo); g.unmake(); return y; }) : (m & 127) !== 82;
-    }
-    g.unmake();
-    if (ok && out.push(m) >= limit) break;
-  }
-  return out;
-}
-function canMate(g, n, memo) {
-  const key = n + ':' + g.key();
-  let y = memo.get(key);
-  if (y === undefined) {
-    y = (n > 2 && canMate(g, n - 2, memo)) || mates(g, n, 1, memo).length > 0; // 短い詰みから調べる
-    memo.set(key, y);
-  }
-  return y;
-}
 // 攻方が指した後の、玉方の手。詰みを逃れる手があればそれを、無ければいちばん長く粘り、次の正解が少ない手を選ぶ(詰みなら 0)
 function reply(g, n) {
   const memo = new Map(), all = g.legal();
@@ -174,7 +168,7 @@ function solution(p) {
 const dayNo = day => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 864e5); }; // day は 2026-12-30 の形
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function daily(day) {
-  // 2026年のうちは最初の42問から(前の版と同じ問題)。2027年からは足した分も入る。7手詰めは時間がかかるので入れない
+  // 2026年のうちは最初の42問から(前の版と同じ問題)。2027年からは足した分も入る。7手より長い詰みは時間がかかるので入れない
   const some = day < '2027-01-01' ? PROBLEMS.slice(0, 42) : PROBLEMS, pool = some.map((p, i) => i).filter(i => PROBLEMS[i][0] === 3 || PROBLEMS[i][0] === 5), n = pool.length, gcd = (a, b) => b ? gcd(b, a % b) : a;
   let step = 7; while (gcd(step, n) > 1) step++; // 全部の問題を1回ずつ、とびとびの順に出す
   return pool[dayNo(day) * step % n];
