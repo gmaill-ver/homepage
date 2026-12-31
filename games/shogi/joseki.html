@@ -30,7 +30,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const { Game } = Shogi, { LESSONS, movesOf, noteAt } = Joseki;
-const KEY = 'shogi-book', KINDS = [['囲い', '囲い（玉を守る形）'], ['戦法', '戦法（攻め方）'], ['駒落ち', '駒落ちの指し方（相手の駒が少ない時）'], ['中盤', '中盤の手筋（駒を得する）'], ['手筋', '終盤の手筋（詰み・必至・受け）'], ['囲いくずし', '囲いくずし（囲いの玉を詰ます）']];
+const KEY = 'shogi-book', KINDS = [['囲い', '囲い（玉を守る形）'], ['戦法', '戦法（攻め方）'], ['受け方', '相手の攻めの受け方'], ['駒落ち', '駒落ちの指し方（相手の駒が少ない時）'], ['中盤', '中盤の手筋（駒を得する）'], ['手筋', '終盤の手筋（詰み・必至・受け）'], ['囲いくずし', '囲いくずし（囲いの玉を詰ます）']];
 let cur = 0, moves = [], at = 0, timer = 0, job = 0;      // cur: 見ている手順 / at: 何手目か
 let drill = false, sel = null, pend = null, say = '', miss = 0, clean = true; // 自分で指す練習 / 同じ手でまちがえた回数 / 最初から自分で指しているか
 const open = i => { stop(); cur = i; moves = movesOf(LESSONS[i]); at = 0; drill = false; reset(); try { localStorage.setItem(KEY, LESSONS[i].id); } catch (e) {} render(); };

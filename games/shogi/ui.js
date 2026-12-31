@@ -206,7 +206,7 @@ function reason(g, m, a, b) {
   g.make(m);
   let out = '';
   if (b.best && g.pseudo().includes(b.best)) {
-    const r = b.best, t = r >> 7 & 127, hit = Math.abs(g.board[t]), from = r & 127, mover = from > 80 ? from - 81 : Math.abs(g.board[from]), name = moveName(g, r);
+    const r = b.best, t = r >> 7 & 127, hit = Math.abs(g.board[t]), from = r & 127, mover = from > 80 ? from - 81 : Math.abs(g.board[from]), name = moveName(g, r, to).replace('　', ''); // すぐ取り返す手は「同角」のように言う
     g.make(r);
     if (now < -WON) out = `このあと${name}から、玉が詰まされそうです`;
     else {
@@ -289,6 +289,14 @@ function judge(moves, rates, handicap = 0) {
   });
 }
 
+/* ---- あぶない手を知らせる(指す前の確認) ---- */
+// g は指す前の局面、a と b は指す前と後の { v: 先手から見た形勢, best }。駒を取られる・詰まされるなど、理由をはっきり言える時だけ文を返す(おすすめの手は言わない)
+function slipText(g, m, a, b) {
+  if (chance(a.v * g.side) - chance(b.v * g.side) < .15) return '';
+  const why = reason(g, m, a, b);
+  return why.startsWith('このあと') ? why : '';
+}
+
 /* ---- 復習ノート: 振り返りで印の付いた自分の手を、問題にして残す(この端末の中だけ) ---- */
 // 1件 { id: 対局の番号-手数, t, h: 駒落ち, moves: その局面までの手, me, best: おすすめ, pv: その先の読み, bad: 自分が指した手, why, drop, ok: 続けて正解した回数, at: 最後に解いた時刻 }
 const NMAX = 40, DONE = 3; // 残す数 / 続けて何回正解したら「覚えた」にするか
@@ -320,11 +328,11 @@ const nextDue = (list, now, not = '') => { const a = dueNotes(list, now), b = a.
 // 悪手の種類。印の付いた手の説明(reason の文)から分ける。[番号, 名前, 言葉, 練習のすすめ, 行き先]
 const HABITS = [
   ['mate', '詰みの見のがし', /からの詰みがありました/, '詰将棋で、詰みの形にたくさんふれるのがおすすめです。', 'tsume.html', '詰将棋へ'],
-  ['mated', '自分の玉の詰み', /詰まされそう|詰んでしまい/, '「戦法と手筋」の終盤の受けを見ておくと、あぶない形に気づけます。', 'joseki.html', '戦法と手筋へ'],
-  ['fork', '両取り', /取りになります|同時にねらわれ/, '「戦法と手筋」の中盤の手筋で、両取りの形を覚えるのがおすすめです。', 'joseki.html', '戦法と手筋へ'],
-  ['hang', '駒を損する手', /取られてしまいます|先に動かすところ/, '指す前に「その駒は取られないか」を見ましょう。メニューの「設定」で、危ない駒に印を付けられます。', './', '対局へ'],
-  ['promo', '飛車や角の成りこみ', /成りこまれます/, '相手の飛車と角の通り道を、ときどき見ましょう。', 'joseki.html', '戦法と手筋へ'],
-  ['miss', '駒を取る手の見のがし', /取る手がありました|作る手がありました/, '相手が指したら、まず「取れる駒はないか」を見ましょう。', './', '対局へ'],
+  ['mated', '自分の玉の詰み', /詰まされそう|詰んでしまい/, '「次の一手」の受けの問題で、詰まされる形に慣れておきましょう。', 'next.html?k=3', '受けの問題へ'],
+  ['fork', '両取り', /取りになります|同時にねらわれ/, '「戦法と手筋」の中盤の手筋で、両取りの形を覚えるのがおすすめです。', 'joseki.html?id=fundoshi', '中盤の手筋へ'],
+  ['hang', '駒を損する手', /取られてしまいます|先に動かすところ/, '指す前に「その駒は取られないか」を見ましょう。メニューの「設定」で、あぶない手を指す前に知らせるようにもできます。', './', '対局へ'],
+  ['promo', '飛車や角の成りこみ', /成りこまれます/, '「戦法と手筋」の受け方で、飛車先の守りをたしかめておきましょう。', 'joseki.html?id=uhisha', '受け方へ'],
+  ['miss', '駒を取る手の見のがし', /取る手がありました|作る手がありました/, '相手が指したら、まず「取れる駒はないか」を見ましょう。「次の一手」のやさしい問題が、いい練習になります。', 'next.html?k=0', 'やさしい次の一手へ'],
   ['other', '形勢をそこねた手', /./, 'おすすめの手を、盤で1手ずつ見てみましょう。', 'kifu.html', '棋譜の再生へ']
 ];
 const habitOf = why => (HABITS.find(h => h[2].test(why || '')) || HABITS[HABITS.length - 1])[0];
@@ -430,7 +438,7 @@ function shape(type) {
   return a;
 }
 
-if (isNode) { module.exports = { story, grade, DAN, goods, GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
+if (isNode) { module.exports = { slipText, story, grade, DAN, goods, GAPS, wait, dueNotes, nextDue, HABITS, habitOf, countHabits, habits, memoGame, readNotes, addNotes, markNote, nextNote, NMAX, DONE, addScore, readScores, growth, months, advise, pinGame, reason, digest, moveName, yomi, HORDER, kifu, kifText, checkers, clock, square, chance, judge, readRecord, putRecord, summary, GUIDE, shape, parseKif, readSave, readGames, putGame, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED }; return; }
 
 /* ---- 効果音(その場で作るので音のファイルは無い) ---- */
 const SKEY = 'shogi-sound';
@@ -573,11 +581,11 @@ const CHOICES = {
   text: ['文字の大きさ', [['mid', 'ふつう'], ['large', '大きい']]],
   vol: ['音の大きさ', [['low', '小さい'], ['mid', 'ふつう'], ['high', '大きい']]]
 };
-const opt = { board: 'wood', piece: 'plain', text: 'mid', vol: 'mid', danger: false, take: false, voice: false };
+const opt = { board: 'wood', piece: 'plain', text: 'mid', vol: 'mid', danger: false, take: false, slip: false, voice: false };
 try {
   const o = JSON.parse(localStorage.getItem(LKEY)) || {};
   for (const k in CHOICES) if (CHOICES[k][1].some(c => c[0] === o[k])) opt[k] = o[k];
-  opt.danger = o.danger === true; opt.take = o.take === true; opt.voice = o.voice === true;
+  opt.danger = o.danger === true; opt.take = o.take === true; opt.slip = o.slip === true; opt.voice = o.voice === true;
 } catch (e) {}
 const wear = () => { document.documentElement.dataset.board = opt.board; document.documentElement.dataset.piece = opt.piece; document.documentElement.dataset.text = opt.text; };
 wear();
@@ -602,6 +610,7 @@ function settingRows(changed, { assist = false, tap = true } = {}) {
   if (tap) { const b = make('button'); tapButton(b, changed); rows.push(b, make('p', 'note', 'オンにすると、行き先のマスをもう一度押した時だけ指します。押しまちがいを防げます。')); }
   rows.push(...picks);
   for (const [k, name, text, extra] of [['voice', '指した手を読み上げる', '「ななろく ふ」のように声で知らせます。声が出ない端末もあります。'],
+    ['slip', '指す前にあぶない手を知らせる', '駒をただで取られる手や、詰まされる手を指そうとした時に、一度たずねます。指すまでに少し時間がかかります。', 1],
     ['danger', '危ない駒を知らせる', '取られると損になりそうな自分の駒に、オレンジの三角を付けます。動かすと取られそうな行き先は、オレンジの丸になります。', 1],
     ['take', '取れる駒を知らせる', '今すぐ取れる相手の駒に、緑の三角を付けます。取ると得になりそうな駒は、濃い緑です。', 1]]) {
     if (extra && !assist) continue;
@@ -822,7 +831,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && t.matches && t.matches('.sq,.stand .h')) { e.preventDefault(); byKey = true; t.click(); }
   if (e.key === 'Escape') { // いちばん上の窓を「やめる・閉じる」
     const w = [...document.querySelectorAll('.over')].filter(x => !x.hidden).pop();
-    const b = w && w.querySelector('#pcancel,#rn,#close,.sheet>.go');
+    const b = w && w.querySelector('#pcancel,#rn,#slback,#close,.sheet>.go');
     if (b) b.click();
   }
 });
@@ -860,5 +869,5 @@ function draw(o) {
   label(board, g, view, view > 0 ? s : s.reverse());
   return face;
 }
-root.ShogiUI = { story, grade, DAN, goods, HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
+root.ShogiUI = { slipText, story, grade, DAN, goods, HABITS, wait, dueNotes, nextDue, loadScores, habits, habitOf, habitPanel, DONE, markNote, nextNote, loadNotes, saveNotes, learnFrom, setMemo, chance, advise, pinGame, putRecord, readRecord, swipe, loadRecord, details, digest, reason, moveName, HORDER, speak, sayMove, label, draw, sheet, make, opt, dress, settingRows, settingButton, menuButton, yomi, togglePin, loadGames, keepGame, keepCpu, stash, sideOf, SAVE, parseKif, readSave, LIMITS, remain, risky, captures, unsafe, legalMoves, AGREED, twice, guide, addRecord, showRecord, graph, judge, FACE, kifu, kifText, checkers, clock, play, flash, coords, copyButton, kifuList, askPromotion };
 })(this);

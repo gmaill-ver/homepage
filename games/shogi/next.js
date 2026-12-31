@@ -1,7 +1,7 @@
 // 「次の一手」の問題。自動対局に出てきた局面から、いい手がほとんど1つだけの所を選び、長く読み直して確かめたもの。next.html とテスト(node)で使う。
 (function (root) {
 'use strict';
-const KINDS = ['やさしい', 'ふつう', 'むずかしい', '受け', '詰み'], SAVE = 3, MATE = 4; // SAVE: 詰まされるのを防ぐ / MATE: 決まった手数で詰ませる(手数は読みの長さ)
+const KINDS = ['やさしい', 'ふつう', 'むずかしい', '受け', '詰み', '寄せ'], SAVE = 3, MATE = 4, YOSE = 5; // YOSE: 王手をかけずに必至にする(読みは、いちばん長く粘られた時の詰みまで) / SAVE: 詰まされるのを防ぐ / MATE: 決まった手数で詰ませる(手数は読みの長さ)
 // [番号, むずかしさ, 平手の始めからその局面までの手, おすすめの手と、そのあとの読み, ヒント, 説明]
 // 手は engine.js の数を36進数の3文字にしたもの。番号は「解けた」の保存に使うので、変えない。足す時は最後に足し、badge.js の NEXT・NKIND と daily も見る
 const LIST = [
@@ -126,15 +126,40 @@ const LIST = [
     '２四の角、２五の香車を続けて捨てます。龍が２三へ入って王手をしたら、最後は３六に金を打って詰み。３七の歩が、金を支えています。'],
   ['t12', 4, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w0iz46de5p36ongqh6rx3zd69s26k5oj3vs56l4696gv4rr5kx0eb3ax2eo42p36f5nt4d46v856462t4dw3ax3e44v549u6ob1dw3w12z94vb3dl6dm1l26va3z36gh2vo6rn1z57np3o45o81bf6v839p5a65nl5oh6l46hj4vc4vu6oi56l3vi7gyj426gp4t36agieo6rp4sa46s4og4dx6vm6vi0lr57649u5le3sf4ac6z666n3h63e34df6o459o4oo4o62huit11ll1l25oh4rz09h13e1qq07f2j61ow66o2mq6kr5si7k36ol6ocjay6od6s67gj6v84l35rk53p2c43ai5z915e1364ab5ve6nt6nv6ob5w75ojgxn2ap4rr6gp7h15hd2az4hj', '3md3l92oi2sk1xu1wc21i', '銀を捨てて玉を呼び、歩で追いかけましょう',
     '９五に銀を捨て、９四の歩、８三の歩で追いかけます。最後は７三に金を打って詰み。７二の飛車が、金を支えています。安い歩が、よく働きました。'],
+  // ここから下はバッチ21で足した分。y=寄せ(王手でない手のうち、必至になるのはこの1手だけ。相手が王手をかける手のほかは、どう指しても7手以内に詰む。短い詰みはなく、9手まで読んでも必至はほかにない)
+  ['y01', 5, '4oo2s36kq3a05ky16q56l1dy6ry1hh6h732u7cx2vo6va1z56yt3o44s82z94l33vi3w0iz46dm2fr7dj2303ou3oc5044kl1xu1vu3aqi3y2tu2s3e1t1e75hci3g0np', '6gn6kq7h26oc6kh', '金を打てば詰む形を、先に作りましょう',
+    '龍を７八へ寄せます。次に６九へ金を打てば詰みです。６八に角を上がって守っても、６九の金で玉を追い、角を龍で取って詰み。金は、とどめまで残しておきましょう。'],
+  ['y02', 5, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u6ob1e76va1ab3sf26k3w03z36rn2oi56l1s14hi3dl5l52dj6z24696h649u4ac49k5762vo4ac3682w64peen1i7j3bo1hq5kx03u4l32dr13o1vl2xe57862tjhw6v13a0en11zn1zf2e91045787r91eg00a3h64si52i3bo1hq4434685306vm6vhjhw6vi5623f80pb0603ti', 'd4x1oo1na', '持ち駒に金がほしい形です。取れる金は、どこにありますか',
+    '飛車で４一の金を取って、龍を作ります。次に、取った金を打てば詰みです。２二に打つ金は、３四の桂馬が支えています。'],
+  ['y03', 5, '4oo3a056l36f6ry1e24vu16s6ks13g6gy0zv3sf42o6khiz46dm13e7k21ad6ob6hj6af4yx6ksiia6gy6nv6od42640n1oodgo3s95le1na7gh50272e2dj5s442u6rriia5voii15vn7o86obki50k85024ze1hs1oo1e5d8l0lr2c22a638236f6kj6z36oj7ye2kx7h46gyk7f7o57o04l36oc5hd3mc4hj', '6df3ou3pc3ot2tx4o53th3vz2z9', '玉を守っている銀に、手がとどく駒があります',
+    '龍で８八の銀を取ります。次に８七へ銀を打つねらいです。角で取られても、龍で取り返して詰みまで続きます。守りの銀がいなくなると、受けが足りません。'],
+  ['y04', 5, '56l2s34ac3oc6h71hh3e33dl3eu2j66xu4kl4l34ju5hu3ou4hi1dy6kq16q5e110l6ry2z93f63dl3eu3vi2j60ls4oo4lu4l34ju5ky10u2tu6z66xu2ru4lu3f63ou2zg6k82vy5kx2hb56u3a04s94rr4s41l224y07g4vk136dud16r5300az5zj2e13l91i05h4iz46d33x34s14o711z0w0cne3wy4og4nx03k7dk7h0jt65ky5oz5hz6dk6odk3d7g7i7j6hf', '6vp5oj7o66oc6go6h76gw6k94t0', '４九に金を打ちたい形です。その金を支える駒を、先に置きましょう',
+    '３八に銀を打ちます。次に４九へ金を打つねらいで、銀がその金を支えます。５八の金をよけて逃げ道を作っても、４九の金から追いかけて詰みです。'],
+  ['y05', 5, '4oo3a056l36f6ry1e24vu16s6ks13g6gy0zv3zl1376kh2dj3sf1ad6od1715302oi4hi1s13l93kr3m042o4l32qa2p03663ma3h65s41dy4sg2a65e13dl5zj2zk3ou4ri4sa4lz5lk3la6h64ia0ya0w01sr1s943g42g2qa2oi7cyi785kgill72ei0d4pj32u33c62keu726k6rr5hw5hd', 'i6o6h76dx6dd6d27gq7di', '角の通り道の先に、守りの銀があります',
+    '角で７七の銀を取って、馬を作ります。次に、と金が８八へ寄れば詰みです。金を６八へ動かして逃げ道を作られても、８八のと金から追って詰みます。'],
+  ['y06', 5, '4oo3a056l36f6ry1e24vu16s6ks13g6gy0zv5302vo6kh32u5l51hi6od2dr5s32a64hi2oi7k41ad3p42s34l33dl6o613e6v726v5e016z4sg3oc2sw21g3ou13g46r3v84sa2z93ai1eg72d1s13w03vi31003vdy61au1jq0nq1lb1l225313hefw1s021g001cyc4lz6o2i0e1xy5sj5s34446nu5sm7nn4hi0ya0wb', '0770zt03m03u0yb', '玉の近くにいる守りの銀をねらいましょう',
+    '成桂で７一の銀を取ります。次に、成桂が８一へ入れば詰みです。飛車で８一を守られても、成桂で８一へ入ってから、香車か取った銀を打って詰みます。'],
+  ['y07', 5, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w026k3sf0eb6vh3z353036e6ob42o5z91dw6rn3dl6v849u5a63h666n2kn7uu2oi2zr2z930i18y5l526m7fi1au4dx4vc4vu5633hoipg62k4vdf8j2ko3f82hb4b65aq4zf5766yl65x66o5aq5a65962w663762t62c62u72u6vjit15z12vo3w85p0e9s1l26h66z66ojkhy4w37rj7r95sn6s56ym7nyjzu7d7jztdyp7vc6od7h15vn0lh1qv3h53130wa', '56k2lf3iq3h64eq2lf3iu', '１五に歩を打つ手が、ねらいになります。その歩を支えましょう',
+    '金を２六へ上がります。次に１五へ歩を打ち、１三へ逃げたら１四に金を打って詰みです。２六の金が、１五の歩を支えています。'],
+  ['y08', 5, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w03z34si46953052i52o1e74vu4vc1mo1l24vn5p36nljw96dm5op3sf5sk7kbkai7nw6nt6od6hk3bo0em6rn2ds1ci1ac4t3hc15lj36f47m5p23745kp5kw3vz4rk34i57a6hje8x4rr4s81lk5sogqp5zj36x5oy6hj4ak3dlf8r2kn40i49u52s3f85yr4444vuill5z8ibl3w04vt4vb3z35o16l46on5sm7uu6nu6ntjb63bq42o3dt46h3bo0ls53o6vm6vi7gj7rm4t372n', 'kds56l66m66f7yj72v4er62m72o', '大きな駒を、もう１枚、玉に近づけましょう',
+    '角で３九の歩を取って、馬を作ります。次に、もう１枚の馬が１七の歩を取れば詰みです。大きな駒が３枚集まると、守りきれません。'],
+  ['y09', 5, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u5kw4693w01ab1mg1l272o1oo4zf40n6dm4yw6rx26k6vi1e57ra36f7ny42o4l32ds5kw3dl7kd13e5a60zv6ob3h666n36e5vn3zm4s84yw7np2kn7h32hb6gy3a04zf4yx09j1vufsy5p26dd2dq3ij3h5', '2e857b4et4dw4dx4df5aq59o57a', '１五に銀を打ちたい形です。その前に、馬を玉に近づけましょう',
+    '馬で３三の金を取ります。次に１五へ銀を打てば詰みです。１五に歩や角を打って守られても、１六の歩で取って追いつめ、取った金でとどめをさします。'],
+  ['y10', 5, '56l2s34ac3oc6h71hh3e33dl3eu2j66xu4kl4l34ju5hu10u6kq0hw4hi1ab6ry32u3f63dl3eu2ru2j62hbf4y0ed1jq1hi1ll6z61hskhy0pb0k47t30as0r30gm0sn6361l43z361c26d2il4lu4l33h63pv3a4crp1363a103v2e90zl0601372tw1vv', '3th2vo3mc1zndmp1041xx1zedqr', '玉が上へ逃げると、つかまえにくくなります',
+    '７五に銀を打って、上への逃げ道をせまくします。次に７二へ角を打てば詰みです。金で７二を守ってきたら、９五の桂馬と８五の角で詰ませます。'],
+  ['y11', 5, '4oo3a04s92s36kq3oc5kw16q5oi1ab6h732u6ry1dw3sf2oi6nt4693w05jk5l526k5p31hi3p54t35np3sg3ax4rq42p1s13ah2dj5nl2ru4hi2z915e6ducujjwg6a07d56dd3o23p53oc5oj3vp3w8j00euf26m6nt69s03m0w00zl1s90wa1xy3pw4t3eg51sj1s91tc1y03rmemr2504lx17107o4rq7b6j002x65hb3ou4l36ky5kw5p23zs4vu53o3zljlf33c1ee4op7a07gz7uu07x0ed4kvh8p0nr0lq0ea0k61g61l2', '0hw3h60nr1ow1hh1n7e86', '守りの金と銀を、１枚ずつはがしましょう',
+    '龍で４一の金を取ります。次に３二の銀も龍で取れば詰みです。銀で龍を取ってきたら３一へ角を打ち、銀が２一へ引いたら３二へ金を打って、詰みまで続きます。'],
+  ['y12', 5, '4oo3a04s92s36km16q6rw1dw6v81hq6yt32u3w03z34si46953052i52o1e746r53m52i0em46r3684a23dl3e31hi49u4vc4vu3h637k36fe975p32fm2dj3bmkahf1d5766vi62c61c57656l6rx5zr5z85ys4ev1i05yk5zj1hh34k26k3zl53m72e5yr5z97rse1r1e7636', 'imm6z957856l63962u6za', 'とどめに使う金は、残しておきましょう',
+    '飛車で３七の銀を取って、龍を作ります。次に２八へ金を打てば詰みです。２八に銀や角を打って守られたら、２六へ桂馬を打って追いつめます。'],
 ];
 const read = s => (s.match(/.{3}/g) || []).map(x => parseInt(x, 36));
 const PROBLEMS = LIST.map(([id, kind, moves, pv, hint, why]) => ({ id, kind, moves, pv: read(pv), best: read(pv)[0], hint, why }));
 const movesOf = p => read(p.moves);
-// 今日の1問: 同じ日なら家族みんな同じ問題。2026年のうちは前の版と同じ36問から、2027年からは足した分も入れて、とびとびの順で60日で全部をひとまわり
+// 今日の1問: 同じ日なら家族みんな同じ問題。2026年のうちは前の版と同じ36問から、2027年からは足した分も入れて、とびとびの順で72日で全部をひとまわり
 function daily(day) { // day は 2026-12-30 の形
   const [y, m, d] = day.split('-').map(Number);
-  return Math.floor(Date.UTC(y, m - 1, d) / 864e5) * 13 % (day < '2027-01-01' ? 36 : PROBLEMS.length); // 13は、36とも60とも割り切り合わない数
+  return Math.floor(Date.UTC(y, m - 1, d) / 864e5) * 13 % (day < '2027-01-01' ? 36 : PROBLEMS.length); // 13は、36とも72とも割り切り合わない数
 }
-const api = { KINDS, SAVE, MATE, PROBLEMS, movesOf, daily };
+const api = { KINDS, SAVE, MATE, YOSE, PROBLEMS, movesOf, daily };
 if (typeof module !== 'undefined') module.exports = api; else root.Next = api;
 })(this);

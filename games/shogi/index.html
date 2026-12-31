@@ -37,6 +37,7 @@
 </div></div>
 <div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
 <div class="over" id="confirm" hidden><div class="box">投了しますか？<button class="go" id="ry">投了する</button><button id="rn">続ける</button></div></div>
+<div class="over" id="slip" hidden><div class="box"><b>あぶない手かもしれません</b><span id="sltext"></span><button class="go" id="slback">考え直す</button><button id="slgo">このまま指す</button></div></div>
 
 <script src="engine.js"></script>
 <script src="ui.js"></script>
@@ -55,6 +56,7 @@ let game, sel = null, last = null, thinking = false, job = 0, worker = null, ask
 let pend = null, peek = null; // 2度押しで待っているマス / 動きを見ている相手の駒
 let rates = [], marks = [], reviewer = null; // 振り返りの形勢と印
 let over = null, viewAt = null, hint = null, hinting = false, line = null, found = null; // 対局の結果 / 棋譜で見ている手数 / ヒントの手 / ヒントを計算中 / 盤で見ているおすすめの手順 / この対局で組んだ囲い
+let checking = null, got = []; // 指す前にたしかめている手 / その前後の形勢
 const WAIT = 1000; // 自分が指してから相手が指すまでの最短の時間(ミリ秒)
 { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} ({ cfg, moves, resigned, why, time, used, turn, gid } = ShogiUI.readSave(t)); }
 if (!gid) gid = Date.now();
@@ -63,7 +65,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cfg, moves
 const mySide = () => ShogiUI.sideOf(cfg), limit = () => cfg.limit ? ShogiUI.LIMITS[cfg.limit] : null;
 const result = () => resigned ? { winner: -resigned, reason: why || '投了' } : game.result();
 // 計算中の思考やヒント、棋譜の表示をやめて、今の対局に戻す
-function settle() { job++; thinking = false; hinting = false; hint = null; sel = pend = peek = null; viewAt = line = null; stopReview(); }
+function settle() { job++; thinking = false; hinting = false; hint = checking = null; sel = pend = peek = null; viewAt = line = null; stopReview(); }
 function stopReview() { if (reviewer) reviewer.terminate(); reviewer = null; rates = []; marks = []; }
 // 終わった対局を最初から短く読み直す(1手あたり0.1秒くらい。deep は0.4秒くらい)。画面は止めない
 function review(deep) {
@@ -117,9 +119,10 @@ function giveUp() { settle(); render(); $('msg').innerHTML = '計算できませ
 function newWorker() {
   if (worker) worker.terminate();
   const w = worker = new Worker('engine.js'); broken = false;
-  worker.onerror = () => { if (w !== worker) return; broken = true; if (thinking || hinting) giveUp(); };
+  worker.onerror = () => { if (w !== worker) return; broken = true; if (checking) apply(checking); else if (thinking || hinting) giveUp(); };
   worker.onmessage = e => {
     if (e.data.id !== job) return;
+    if (checking) { got.push(e.data); if (got.length === 2) checked(); return; }
     if (hinting) { hinting = false; hint = e.data.move || null; render(); return; }
     setTimeout(() => {
       if (e.data.id !== job) return; // 待っている間に「待った」などがあれば捨てる
@@ -147,6 +150,23 @@ function apply(m) {
   else ShogiUI.play(take ? 'take' : 'move');
   if (game.side === mySide()) ShogiUI.sayMove(moves, cfg.handicap, over ? over.reason : game.inCheck() ? '王手' : ''); // 相手の手だけ読む
   cpu();
+}
+// 設定で「指す前にあぶない手を知らせる」がオンの時は、指す前と後を少し読んでから指す
+function put(m) {
+  game.make(m); const done = !game.hasLegal(); game.unmake();
+  if (!ShogiUI.opt.slip || broken || done || limit() && ShogiUI.remain(limit(), used, turn).left < 5000) { apply(m); return; } // 残りが5秒より少ない時は、すぐ指す
+  settle(); checking = m; got = []; render();
+  const params = { ms: 250, plus: true };
+  worker.postMessage({ id: job, moves, handicap: cfg.handicap, params }); worker.postMessage({ id: job, moves: [...moves, m], handicap: cfg.handicap, params });
+}
+function checked() {
+  const m = checking, s = game.side, text = ShogiUI.slipText(game, m, { v: got[0].score * s, best: got[0].move }, { v: -got[1].score * s, best: got[1].move });
+  if (!text) { apply(m); return; }
+  settle(); render(); const id = job;
+  $('sltext').textContent = `${ShogiUI.moveName(game, m, last === null ? -1 : last >> 7 & 127)}だと、${text}。`;
+  $('slback').onclick = () => { $('slip').hidden = true; };
+  $('slgo').onclick = () => { $('slip').hidden = true; if (id === job && !over) apply(m); };
+  $('slip').hidden = false; $('slback').focus({ preventScroll: true });
 }
 // 自分の囲いができたら知らせて、図鑑に残す(手順の途中から始めた対局は数えない)
 function castle(tell) {
@@ -191,7 +211,7 @@ function reach() {
   return list;
 }
 function targets() {
-  if (sel === null || viewAt !== null || over || thinking) return []; // 左上の隅は0番なので !sel にしない
+  if (sel === null || viewAt !== null || over || thinking || checking) return []; // 左上の隅は0番なので !sel にしない
   return game.legal().filter(m => (m & 127) === sel);
 }
 function render() {
@@ -241,7 +261,7 @@ function render() {
       h.className = 'h' + (active && sel === 81 + t ? ' sel' : '') + (active && tip !== null && (tip & 127) === 81 + t ? ' hint' : '');
       h.appendChild(piece(t * side));
       if (n > 1) { const b = document.createElement('b'); b.textContent = n; h.appendChild(b); }
-      h.onclick = () => { if (active && side === me && !thinking && !res) { sel = sel === 81 + t ? null : 81 + t; pend = peek = null; render(); } };
+      h.onclick = () => { if (active && side === me && !thinking && !checking && !res) { sel = sel === 81 + t ? null : 81 + t; pend = peek = null; render(); } };
       el.appendChild(h);
     }
   }
@@ -254,14 +274,14 @@ function render() {
     : !live ? `${viewAt}手目の局面です（「今の局面」で戻ります）`
     : res ? (res.winner === 0 ? '引き分け' : res.winner === me ? 'あなたの勝ち' : 'あなたの負け') + '（' + res.reason + '）'
     : thinking ? (checked ? '王手をかけました。相手が考えています…' : '考えています…')
-    : hinting ? 'ヒントを考えています…'
+    : hinting ? 'ヒントを考えています…' : checking ? 'その手で大丈夫か、たしかめています…'
     : tip !== null ? 'ヒント：' + ShogiUI.kifu([...moves, tip], cfg.handicap).pop().text
     : pend !== null ? '同じマスをもう一度押すと指します'
     : peek !== null ? '相手の駒が動ける所です（青）'
     : checked ? '王手をされています。玉を守ってください' : danger.length ? 'あなたの番です（オレンジの駒が危ない）' : 'あなたの番です';
   $('undo').disabled = !moves.some((m, i) => moverAt(i) === me);
   $('hint').hidden = $('resign').hidden = !!res; // 終わったら使わないので、場所をあける
-  $('hint').disabled = !!res || thinking || hinting || !live;
+  $('hint').disabled = !!res || thinking || hinting || !!checking || !live;
   $('end').hidden = !res;
   $('rev').hidden = !moves.length;
   renderKifu();
@@ -287,14 +307,14 @@ function showTime() {
   mine.classList.toggle('low', sec <= 10);
 }
 function timeUp() {
-  for (const id of ['promo', 'confirm']) $(id).hidden = true;
+  for (const id of ['promo', 'confirm', 'slip']) $(id).hidden = true;
   settle(); resigned = mySide(); why = '時間切れ'; save(); render(); finish();
 }
 let tickAt = Date.now(), beep = 0;
 setInterval(() => {
   const now = Date.now(), d = Math.min(now - tickAt, 2000); // 画面を閉じていた間は数えない
   tickAt = now;
-  if (document.hidden || over || !$('setup').hidden) return;
+  if (document.hidden || over || checking || !$('setup').hidden) return; // あぶない手かどうかを調べている間は、時計を止める
   time[game.side > 0 ? 0 : 1] += d;
   if (limit() && game.side === mySide()) {
     turn += d;
@@ -311,14 +331,14 @@ addEventListener('pagehide', save);
 // i 手目を指した側
 const moverAt = i => (cfg.handicap ? -1 : 1) * (i % 2 ? -1 : 1);
 function tap(sq) {
-  if (viewAt !== null || thinking || over || game.side !== mySide()) return;
+  if (viewAt !== null || thinking || checking || over || game.side !== mySide()) return;
   const cand = targets().filter(m => (m >> 7 & 127) === sq);
   if (cand.length && ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
   pend = null;
   if (cand.length === 2) {
     const p = game.board[sel];
-    ShogiUI.askPromotion(piece(p), piece(p + 8 * game.side), up => apply(cand.find(m => !!(m >> 14) === up)));
-  } else if (cand.length === 1) apply(cand[0]);
+    ShogiUI.askPromotion(piece(p), piece(p + 8 * game.side), up => put(cand.find(m => !!(m >> 14) === up)));
+  } else if (cand.length === 1) put(cand[0]);
   else {
     peek = game.board[sq] * game.side < 0 && peek !== sq ? sq : null;
     sel = game.board[sq] * game.side > 0 && sel !== sq ? sq : null; render();
@@ -338,7 +358,7 @@ $('ry').onclick = () => {
 };
 // ヒント: 相手と同じ思考を短い時間だけ使う
 $('hint').onclick = () => {
-  if (viewAt !== null || thinking || hinting || over || game.side !== mySide()) return;
+  if (viewAt !== null || thinking || hinting || checking || over || game.side !== mySide()) return;
   if (broken) { giveUp(); return; }
   settle(); hinting = true; render();
   worker.postMessage({ id: job, moves, handicap: cfg.handicap, params: { ms: 700, plus: true } });
@@ -362,9 +382,9 @@ ShogiUI.menuButton($('menu'), () => { const due = dueNow(); return [
     { label: 'はじめての練習', text: '駒の動きから1局の流れまで', href: 'learn.html' },
     { label: '駒の動き', text: '動かし方の図', run: ShogiUI.guide },
     { label: fest && fest.open ? '詰将棋（お正月）' : '詰将棋', text: '1手詰めから11手詰めまで', href: 'tsume.html' },
-    { label: '次の一手', text: '対局の途中の、いい手・受け・詰みをさがす', href: 'next.html' },
+    { label: '次の一手', text: 'いい手・受け・詰み・寄せをさがす', href: 'next.html' },
     { label: '3分チャレンジ', text: '3分で何問解けるか', href: 'rush.html' },
-    { label: '戦法と手筋', text: '囲い・攻め方・駒落ち・いい手の形', href: 'joseki.html' },
+    { label: '戦法と手筋', text: '囲い・攻め方・受け方・駒落ち・手筋', href: 'joseki.html' },
     { label: '復習ノート' + (due ? `（今日${due}問）` : ''), text: '自分の悪手をもう一度考える', href: 'note.html' }] },
   { name: '記録', items: [
     { label: 'この対局の棋譜', text: '前の局面を見る・コピーする', run: showKifu },

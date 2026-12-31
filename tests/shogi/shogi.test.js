@@ -318,8 +318,8 @@ test('駒落ち: 前からの8種は番号も中身も同じ。足した3種は�
 
 test('囲いと戦法: 全部の手が指せて、最後は説明どおりの形になる', () => {
   const { LESSONS, movesOf, noteAt, sq } = Joseki;
-  assert.deepEqual(LESSONS.filter(l => !l.start && !l.h).map(l => l.id), Badge.BOOK); assert.equal(Badge.BOOK.length, 12); assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length);
-  for (const l of LESSONS.filter(l => !l.start && !l.h)) {
+  assert.deepEqual(LESSONS.filter(l => !l.start && !l.h && l.kind !== '受け方').map(l => l.id), Badge.BOOK); assert.equal(Badge.BOOK.length, 12); assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length);
+  for (const l of LESSONS.filter(l => !l.start && !l.h && l.kind !== '受け方')) {
     const g = new Game(), ms = movesOf(l);
     ms.forEach((m, i) => { assert.ok(g.legal().includes(m), `${l.id} ${i + 1}手目`); g.play(m); });
     for (const k in l.goal) assert.equal(g.board[sq(k)], l.goal[k], l.id + ' ' + k);
@@ -333,7 +333,7 @@ test('悪手の理由: 駒のただ取り・詰みの見のがし・両取りな
   const K = [[at(5, 9), 8], [at(5, 1), -8]];
   // 飛車を香の利きに置いてしまう
   let g = setup([...K, [at(3, 5), 7], [at(2, 1), -2]]), before = snap(g);
-  assert.match(reason(g, mv(at(3, 5), at(2, 5)), { v: 0, best: mv(at(3, 5), at(3, 1), true) }, { v: -900, best: mv(at(2, 1), at(2, 5)) }), /２五香で、飛車をただで取られて/);
+  assert.match(reason(g, mv(at(3, 5), at(2, 5)), { v: 0, best: mv(at(3, 5), at(3, 1), true) }, { v: -900, best: mv(at(2, 1), at(2, 5)) }), /このあと同香で、飛車をただで取られて/);
   assert.equal(snap(g), before);
   // 頭金の見のがし
   g = setup([...K, [at(5, 3), 1]], 1, [{ 5: 1 }, {}]); before = snap(g);
@@ -436,7 +436,7 @@ test('終盤の手筋: 詰み・必至・受けが、説明どおりであるこ
 test('囲いの見分け: 見本手順の最後が正しい名前になり、後手でも分かる', () => {
   const { LESSONS, CASTLES, castleOf, movesOf, styleOf, bookMove } = Joseki, by = {};
   assert.equal(new Set(CASTLES.map(c => c.id)).size, CASTLES.length);
-  for (const l of LESSONS.filter(l => !l.start && !l.h)) { const g = new Game(); movesOf(l).forEach(m => g.play(m)); const c = castleOf(g, 1); by[l.id] = c && c.id; if (c) { const f = new Game(); f.board = f.board.map((_, q) => -g.board[80 - q]); assert.equal(castleOf(f, -1), c); } }
+  for (const l of LESSONS.filter(l => !l.start && !l.h && l.kind !== '受け方')) { const g = new Game(); movesOf(l).forEach(m => g.play(m)); const c = castleOf(g, 1); by[l.id] = c && c.id; if (c) { const f = new Game(); f.board = f.board.map((_, q) => -g.board[80 - q]); assert.equal(castleOf(f, -1), c); } }
   assert.equal(by.mino, 'mino'); assert.equal(by.yagura, 'kinyagura'); assert.equal(by.funa, 'funa'); assert.equal(by.anaguma, 'anaguma-f');
   assert.equal(castleOf(new Game(), 1), null); assert.equal(castleOf(new Game(), -1), null);
   const st = (id, s = 1) => styleOf(movesOf(LESSONS.find(l => l.id === id)), s, new Game());
@@ -514,7 +514,7 @@ test('中盤の手筋: 1手目のあと、相手がどう指しても説明の�
     assert.ok(!g.inCheck() && !g.inCheck(-1), l.id); g.make(ms[0]);
     for (const r of g.legal()) { g.make(r); const top = Math.max(...g.legal().map(m => { g.make(m); const v = -q(g, -1e9, 1e9, 6); g.unmake(); return v; })); assert.ok(top - was >= l.win, `${l.id} ${moveName(g, r)} ${top - was}`); g.unmake(); }
   }
-  assert.ok(Joseki.LESSONS.every(l => ['囲い', '戦法', '駒落ち', '中盤', '手筋', '囲いくずし'].includes(l.kind)));
+  assert.ok(Joseki.LESSONS.every(l => ['囲い', '戦法', '受け方', '駒落ち', '中盤', '手筋', '囲いくずし'].includes(l.kind)));
 });
 
 test('復習ノート: 自分の悪手だけが入り、正解の回数を残し、いっぱいなら覚えた問題から消える', () => {
@@ -639,21 +639,21 @@ test('設定: どの画面からも1つのボタンで開き、前と同じ保�
 const Next = require(dir + 'next.js');
 test('次の一手: 全問が実際に指せる手順で、おすすめは飛びぬけていい手。説明の駒の場所も合う', () => {
   const { PROBLEMS, KINDS, movesOf } = Next; assert.equal(PROBLEMS.length, Badge.NEXT); assert.equal(new Set(PROBLEMS.map(p => p.id)).size, PROBLEMS.length); assert.equal(new Set(PROBLEMS.map(p => p.moves)).size, PROBLEMS.length);
-  assert.deepEqual(KINDS.map((_, k) => PROBLEMS.filter(p => p.kind === k).length), [12, 12, 12, 12, 12]);
+  assert.deepEqual(KINDS.map((_, k) => PROBLEMS.filter(p => p.kind === k).length), [12, 12, 12, 12, 12, 12]);
   PROBLEMS.forEach((p, i) => {
     const g = new Game(), ms = movesOf(p); ms.forEach(m => { assert.ok(g.legal().includes(m), p.id); g.play(m); });
     const last = ms[ms.length - 1] >> 7 & 127, name = UI.moveName(g, p.best, last); assert.ok(!g.result() && (!g.inCheck() || p.kind === Next.SAVE), p.id);
     const h = new Game(); ms.forEach(m => h.play(m)); assert.ok(p.pv.length >= 3); for (const m of p.pv) { assert.ok(h.legal().includes(m), p.id); h.play(m); }
     assert.ok(p.hint.length > 5 && p.why.length > 20 && !p.hint.includes(name.replace(/打$/, '')), p.id); assert.equal(p.best, p.pv[0]);
-    if (p.kind === Next.MATE || !mineOf(PROBLEMS).includes(p)) return; // 読み直しは時間がかかるので、SHARD で分けられる
+    if (p.kind === Next.MATE || p.kind === Next.YOSE || !mineOf(PROBLEMS).includes(p)) return; // 読み直しは時間がかかるので、SHARD で分けられる
     const [a, b] = Engine.candidates(g, 2, 700); assert.equal(a.move, p.best, p.id); assert.ok(UI.chance(a.score) - UI.chance(b.score) > .1, `${p.id} ${a.score} ${b.score}`);
   });
   // 説明に書いた「金で取ってきたら２三龍で詰み」
   const q = PROBLEMS.find(p => p.id === 'n17'), g = new Game(); movesOf(q).forEach(m => g.play(m)); g.play(q.best); g.play(mv(at(4, 3), at(4, 4))); g.play(mv(at(6, 3), at(2, 3))); assert.equal(g.result().reason, '詰み');
 });
-test('次の一手: 今日の1問は同じ日なら同じで、60日で全部出る。2026年のうちは前の版と同じ', () => {
-  const day = i => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), a = Array.from({ length: 60 }, (_, i) => Next.daily(day(i)));
-  assert.equal(Next.daily('2026-12-30'), Math.floor(Date.UTC(2026, 11, 30) / 864e5) * 13 % 36); assert.equal(Next.daily('2026-12-31'), Math.floor(Date.UTC(2026, 11, 31) / 864e5) * 13 % 36); assert.equal(new Set(a).size, 60); assert.equal(Next.daily('2027-01-01'), Next.daily('2027-01-01')); assert.ok(a.every(i => Next.PROBLEMS[i]));
+test('次の一手: 今日の1問は同じ日なら同じで、72日で全部出る。2026年のうちは前の版と同じ', () => {
+  const day = i => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), a = Array.from({ length: 72 }, (_, i) => Next.daily(day(i)));
+  assert.equal(Next.daily('2026-12-30'), Math.floor(Date.UTC(2026, 11, 30) / 864e5) * 13 % 36); assert.equal(Next.daily('2026-12-31'), Math.floor(Date.UTC(2026, 11, 31) / 864e5) * 13 % 36); assert.equal(new Set(a).size, 72); assert.equal(Next.daily('2027-01-01'), Next.daily('2027-01-01')); assert.ok(a.every(i => Next.PROBLEMS[i]));
 });
 test('級と段: 前からの戦績だけで決まり、平手で2回勝つと上がる。駒落ちは11級まで', () => {
   const x = (r, lv, h = 0) => ({ r, lv, h }), at = l => { const g = UI.grade(l); return [g.name, g.next]; };
@@ -733,9 +733,50 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 40);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 44);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
   const days = [1, 2, 3, 4, 5].map(n => `2027-01-0${n}`); assert.deepEqual(got(L({ full: days })), ['full5']); assert.deepEqual(Badge.readLog(JSON.stringify({ full: [...days, 'x', 3] })).full, days);
+});
+
+/* ---- バッチ21: 寄せ・攻めの受け方・あぶない手の知らせ・おすすめの練習 ---- */
+test('次の一手の寄せ: まだ詰みはなく、王手でない手のうち必至になるのは1つだけ。読みは詰みまで', () => {
+  const sure = (g, d = 7, cap = Infinity) => { let n = 0; for (const r of g.legal()) { g.make(r); const ok = g.inCheck() || !!Engine.findMate(g, d, cap); if (!g.inCheck()) n++; g.unmake(); if (!ok) return false; } return n > 0; };
+  for (const p of mineOf(Next.PROBLEMS.filter(p => p.kind === Next.YOSE))) {
+    const g = new Game(); Next.movesOf(p).forEach(m => g.play(m)); assert.equal(p.id[0], 'y'); assert.ok(!g.inCheck() && !Engine.findMate(g, 15, 300000), p.id + ' 詰みがある');
+    for (const m of g.legal()) { g.make(m); const check = g.inCheck(), y = !check && !Engine.findMate(g, 5, 20000) && (m === p.best ? sure(g) : sure(g, 9, 20000)); g.unmake(); // ほかの手は9手まで読む
+      if (m === p.best) assert.ok(y, p.id); else assert.ok(!y || (m & 16383) === (p.best & 16383), `${p.id} ${m} も必至`); }
+    g.play(p.best); assert.ok(UI.chance(-think(g, { ms: 600, plus: true }).score) > .9, p.id + ' 王手をかけられても勝ち'); // 相手の王手もふくめて読む
+    p.pv.slice(1).forEach(m => { assert.ok(g.legal().includes(m), p.id); g.play(m); }); assert.equal(g.result().reason, '詰み', p.id); assert.equal(p.pv.length % 2, 1);
+  }
+});
+test('攻めの受け方: 全部の手が指せて説明どおりの形になり、自分の手は形勢を大きく落とさない。最後は互角か、よくなっている', () => {
+  const { LESSONS, movesOf, sq, bookMove } = Joseki, list = LESSONS.filter(l => l.kind === '受け方'); assert.equal(list.length, 5); assert.deepEqual(list.map(l => l.id), Badge.GUARD); assert.ok(!Badge.BOOK.some(id => Badge.GUARD.includes(id))); assert.equal(Badge.BOOK.length, 12);
+  for (const l of list) {
+    const g = new Game(), ms = movesOf(l); assert.equal(ms.length % 2, 1); let v = null; // 最後は自分の手
+    ms.forEach((m, i) => { assert.ok(g.legal().includes(m), `${l.id} ${i + 1}手目`); const s = g.side; if (!mineOf(list).includes(l)) return g.play(m); if (v === null) v = think(g, { ms: 20000, maxDepth: 4, plus: true }).score; g.play(m); const w = -think(g, { ms: 20000, maxDepth: 4, plus: true }).score; if (s > 0) assert.ok(v - w < 200, `${l.id} ${i + 1}手目 ${v}→${w}`); v = -w; });
+    if (v !== null) assert.ok(-v > -100, `${l.id} ${-v}`);
+    for (const k in l.goal) assert.equal(g.board[sq(k)], l.goal[k], l.id + ' ' + k); assert.ok(l.points.length >= 3 && !g.result() && l.notes[0] && l.notes[ms.length]);
+  }
+  for (let i = 0; i < 40; i++) { const m = bookMove([], i / 40); assert.ok(LESSONS.some(l => (l.kind === '囲い' || l.kind === '戦法') && movesOf(l)[0] === m)); } // コンピュータは、受け方の相手の攻めをまねしない
+  assert.equal(bookMove(movesOf(list.find(l => l.id === 'uoni')).slice(0, 4)), 0);
+});
+test('あぶない手の知らせ: 駒をただで取られる手と詰まされる手だけ。おすすめの手は言わない', () => {
+  const look = (g, m) => { const s = g.side, a = think(g, { ms: 300, plus: true }), snap0 = snap(g); g.make(m); const b = think(g, { ms: 300, plus: true }); g.unmake(); assert.equal(snap(g), snap0); return [UI.slipText(g, m, { v: a.score * s, best: a.move }, { v: -b.score * s, best: b.move }), UI.moveName(g, a.move)]; };
+  const mk = u => { const g = new Game(); u.split(' ').filter(Boolean).forEach(x => g.play(Joseki.toMove(x))); return g; };
+  const g = mk('7g7f 3c3d 2g2f 8c8d 2f2e 8d8e'), [t, best] = look(g, Joseki.toMove('2h2f')); assert.equal(typeof t, 'string'); assert.ok(!t || !t.includes(best));
+  const h = mk('7g7f 3c3d'), [bad] = look(h, Joseki.toMove('8h5e')); assert.ok(bad.startsWith('このあと') && bad.includes('同角で、角をただで取られて'), bad); // 角の前へ、ただで出る手
+  const k = mk('7g7f 3c3d'), [ok] = look(k, Joseki.toMove('2g2f')); assert.equal(ok, '');
+  const w = mk('7g7f 3c3d 2g2f 8c8d'); w.side = -1; assert.equal(look(w, Joseki.toMove('8d8e'))[0], ''); // 後手でも符号が合う
+  const n = setup([[at(5, 9), 8], [at(5, 7), -5], [at(1, 9), 2], [at(5, 1), -8], [at(9, 7), 1]], 1, [{}, { 5: 1 }]), [dead] = look(n, mv(at(9, 7), at(9, 6))); assert.ok(dead === '' || dead.includes('詰まされ')); // どう指しても詰む時は、だまっている
+  assert.equal(UI.slipText(h, Joseki.toMove('2g2f'), { v: 900, best: 1 }, { v: -900, best: 0 }), ''); // 理由を言えない時は出さない
+});
+test('設定と画面: 新しい設定は最初はオフ。前の保存もそのまま。いつも出すボタンはふやさない', () => {
+  const ui = readFileSync(dir + 'ui.js', 'utf8'), h = readFileSync(dir + 'index.html', 'utf8'), next = readFileSync(dir + 'next.html', 'utf8'), j = readFileSync(dir + 'joseki.html', 'utf8');
+  assert.ok(ui.includes("slip: false") && ui.includes("o.slip === true")); assert.ok(h.includes("['promo', 'confirm', 'slip']")); assert.ok(j.includes("['受け方', '相手の攻めの受け方']")); assert.ok(next.includes("get('k')"));
+  for (const [id, , , tip, href] of UI.HABITS) { assert.ok(tip, id); const q = href.match(/^(next|joseki)\.html\?(k|id)=(.+)$/); if (q) assert.ok(q[1] === 'next' ? Next.KINDS[+q[3]] : Joseki.LESSONS.some(l => l.id === q[3]), href); }
+  const got = log => Badge.badges({ record: [], tsume: { solved: [], days: [] }, log: { ...Badge.readLog(null), ...log }, day: '2027-02-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got({ next: Next.PROBLEMS.filter(p => p.kind === Next.YOSE).map(p => p.id) }), ['next10', 'yose']); assert.deepEqual(got({ drill: Badge.GUARD }), ['guard']);
+  assert.ok(got({ castle: Joseki.CASTLES.slice(0, 10).map(c => c.id) }).includes('castle10')); assert.ok(got({ full: Array.from({ length: 20 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`) }).includes('full20'));
 });

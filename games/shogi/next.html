@@ -28,7 +28,7 @@
 <script src="next.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const { PROBLEMS, KINDS, SAVE, MATE, movesOf, daily } = Next, { make } = ShogiUI, { today } = Tsume;
+const { PROBLEMS, KINDS, SAVE, MATE, YOSE, movesOf, daily } = Next, { make } = ShogiUI, { today } = Tsume;
 // x: 見ている問題 / past: その局面までの手 / state: play=考え中 wait=調べ中 ok=正解 ng=ちがう show=答え / clean: まちがい・ヒント・答えなし
 let x = null, past = [], g, sel, pend, last, tip, state, note, clean, tries = 0, job = 0, worker = null, face = null;
 const log = () => ShogiBadge.load(), base = () => { const h = new Shogi.Game(); past.forEach(m => h.play(m)); return h; };
@@ -38,7 +38,7 @@ function stop() { if (worker) worker.terminate(); worker = null; }
 let shown = false, hinted = 0; // 答えを見たあとか(見たあとに指した正解は、解けた数に入れない) / ヒントを見た回数
 function open(p, keep = false) {
   job++; stop(); if (!keep) { clean = true; shown = false; tries = hinted = 0; }
-  x = p; past = movesOf(p); g = base(); last = past[past.length - 1]; sel = pend = tip = null; state = 'play'; note = p.kind === MATE ? `${p.pv.length}手で詰みます。はじめの1手は？` : p.kind === SAVE ? (g.inCheck() ? '王手です。詰まされない受けは？' : '詰まされそうです。どう受けますか？') : 'あなたの番です。いちばんいい手は？';
+  x = p; past = movesOf(p); g = base(); last = past[past.length - 1]; sel = pend = tip = null; state = 'play'; note = p.kind === MATE ? `${p.pv.length}手で詰みます。はじめの1手は？` : p.kind === YOSE ? '王手をかけずに、受けのない形にする手は？' : p.kind === SAVE ? (g.inCheck() ? '王手です。詰まされない受けは？' : '詰まされそうです。どう受けますか？') : 'あなたの番です。いちばんいい手は？';
   $('promo').hidden = true; $('flash').classList.remove('go'); render();
 }
 const targets = () => sel === null || state !== 'play' ? [] : g.legal().filter(m => (m & 127) === sel);
@@ -49,8 +49,8 @@ function render() {
   $('msg').className = state === 'ok' ? 'fin' : state === 'ng' ? 'warn' : ''; $('msg').textContent = pend !== null ? '同じマスをもう一度押すと指します' : note;
   $('hint').disabled = $('answer').disabled = state !== 'play' && state !== 'ng'; $('retry').disabled = state === 'play' || state === 'wait';
   $('why').hidden = state !== 'ok' && state !== 'show';
-  $('about').textContent = x.kind === MATE ? 'コンピュータ同士の対局に出てきた、本物の詰みです。王手を続けて、決まった手数で詰ませます。正解の手は1つだけです。答えると、詰みまでの手順を盤で見られます。' : x.kind === SAVE ? '正しく受けないと、すぐに詰まされる局面です。逃げる・取る・間に駒を入れる、のどれがよいか考えましょう。' : 'コンピュータ同士の対局に出てきた局面から、いい手がほとんど1つだけの所を集めました。おすすめとちがう手も、読んで形勢がほとんど変わらなければ正解にします。詰む手とはかぎりません。';
-  $('pv').textContent = x.kind === MATE ? '詰みまでを盤で見る' : 'そのあとの読みを盤で見る';
+  $('about').textContent = x.kind === MATE ? 'コンピュータ同士の対局に出てきた、本物の詰みです。王手を続けて、決まった手数で詰ませます。正解の手は1つだけです。答えると、詰みまでの手順を盤で見られます。' : x.kind === YOSE ? 'すぐに詰ませる手は見つからない局面です。王手で追わずに、次の詰みをふつうの受けでは防げない形（必至）にします。相手が王手をかけて、時間をかせぐことはあります。' : x.kind === SAVE ? '正しく受けないと、すぐに詰まされる局面です。逃げる・取る・間に駒を入れる、のどれがよいか考えましょう。' : 'コンピュータ同士の対局に出てきた局面から、いい手がほとんど1つだけの所を集めました。おすすめとちがう手も、読んで形勢がほとんど変わらなければ正解にします。詰む手とはかぎりません。';
+  $('pv').textContent = x.kind === MATE || x.kind === YOSE ? '詰みまでを盤で見る' : 'そのあとの読みを盤で見る';
   $('wtitle').textContent = 'おすすめは ' + nameOf(x.best); $('wtext').textContent = x.why;
   $('kinds').replaceChildren(...KINDS.map((name, k) => { const b = make('button', '', name); b.setAttribute('aria-pressed', x.kind === k && x !== day); b.onclick = () => { const a = PROBLEMS.filter(p => p.kind === k); open(a.find(p => !done(p) && p !== day) || a.find(p => !done(p)) || a[0]); }; return b; }),
     (() => { const b = make('button', '', '今日' + (dayOk ? ' ○' : '')); b.setAttribute('aria-label', '今日の1問' + (dayOk ? '（解けた）' : '')); b.setAttribute('aria-pressed', x === day); b.onclick = () => open(day); return b; })());
@@ -70,8 +70,9 @@ function finish(right, text) {
 // おすすめと同じなら正解。ちがう手は、指したあとを少し読んで、形勢がほとんど落ちていなければ正解
 function play(m) {
   const name = nameOf(m); sel = pend = tip = null; g.play(m); last = m; ShogiUI.play('move');
-  if (m === x.best) { finish(true, clean ? '正解です' : '正解です。おすすめの手です'); return; }
+  if (m === x.best || x.kind === YOSE && (m & 16383) === (x.best & 16383)) { finish(true, clean ? '正解です' : '正解です。おすすめの手です'); return; }
   if (x.kind === MATE) { finish(false, g.inCheck() ? `${name}は王手ですが、${x.pv.length}手では詰みません` : `${name}は、王手になっていません`); return; } // 正解は1つだけなので、読まなくても分かる
+  if (x.kind === YOSE) { finish(false, g.inCheck() ? `${name}は王手ですが、短い詰みはありません。王手をかけない手をさがしましょう` : `${name}だと、まだ受ける手があります`); return; }
   const end = g.result(); if (end) { finish(end.winner === -g.side, end.winner === -g.side ? '詰みました' : '勝ちにはなりません'); return; }
   state = 'wait'; note = '調べています…'; render();
   const id = ++job, got = [], w = worker = new Worker('engine.js'), params = { ms: 700, plus: true, pv: true };
@@ -116,7 +117,9 @@ $('pv').onclick = () => {
   setTimeout(go, 500);
 };
 ShogiUI.settingButton($('look'), () => { pend = null; render(); });
-{ const solved = log().next, day = pick(); open(!log().nday.includes(today()) ? day : PROBLEMS.find(p => !solved.includes(p.id)) || day); }
+{ const solved = log().next, day = pick(), k = new URLSearchParams(location.search).get('k'), a = PROBLEMS.filter(p => String(p.kind) === k); // ?k=3 のように来たら、その種類から
+  if (k !== null) history.replaceState(null, '', 'next.html');
+  open(a.length ? a.find(p => !solved.includes(p.id)) || a[0] : !log().nday.includes(today()) ? day : PROBLEMS.find(p => !solved.includes(p.id)) || day); }
 </script>
 </body>
 </html>

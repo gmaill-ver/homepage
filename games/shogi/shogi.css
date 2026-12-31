@@ -288,3 +288,6 @@ details.panel[open] summary{margin-bottom:8px}
 .why.sum span{margin-top:3px;line-height:1.6}
 .cal .full{background:#a9d3af}
 .hbook{display:block;padding:8px 0;font-size:14px;color:#2f6a9a;text-align:center}.hbook[hidden]{display:none}
+
+/* バッチ21: 次の一手のタブ7つ・あぶない手の知らせ */
+#slip .box{text-align:left}#sltext{font-size:15px;line-height:1.7}:root[data-text=large] #sltext{font-size:17px}
