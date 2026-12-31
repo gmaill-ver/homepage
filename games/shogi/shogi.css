@@ -318,3 +318,7 @@ body.mini{--c:min(17.4vw,88px,9.6dvh);--w:calc(var(--c)*5 + 4px)}
 .mini .panel .note{margin:2px 0}
 .mini label[hidden]{display:none}
 .mini .stand .who{white-space:normal}
+
+/* 盤を見る練習 */
+.eye #msg.ask{min-height:30px;font-size:19px;line-height:1.4}:root[data-text=large] .eye #msg.ask{font-size:21px}
+.eye .row[hidden]{display:none}
