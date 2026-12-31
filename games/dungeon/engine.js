@@ -1704,6 +1704,7 @@ function puzzle(q) {
     const x = X + i, y = Y + j; s.map[at(x, y)] = Object.hasOwn(TILE, c) ? TILE[c] : 1; if (c === '@') { s.p.x = x; s.p.y = y; } if (c === '>') s.stairs = { x, y };
     if (Object.hasOwn(q.mons, c)) { const [id, o] = q.mons[c]; s.mons.push(g.spawn(id, x, y, { hide: 0, mhp: o.hp, hunt: 12, ...o })); }
   }));
+  for (const [i, j, id, n] of q.items || []) { g.learn(id); s.items.push(Object.assign(g.make(id, 0, n), { x: X + i, y: Y + j })); } // 床の道具(つくった問題だけ)
   s.mark = { x: s.p.x, y: s.p.y, hp: s.p.hp, mp: s.p.mp, food: s.p.food }; g.look(); g.ev = []; s.log = []; return g;
 }
 const solved = (q, g) => !g.s.over && (q.goal === 'stairs' ? g.s.p.x === g.s.stairs.x && g.s.p.y === g.s.stairs.y : !g.s.mons.some(m => !m.ally));

@@ -585,7 +585,7 @@ function ending() {
 }
 $('menu').onclick = () => {
   if (!game || aim) return;
-  if (run.dojo) return open([h('h2', {}, 'メニュー'), btns(btn('問題にもどる', close, 'go'), btn('はじめから やりなおす', () => dojoPlay(run.dojo)), btn('設定', () => settings($('menu').onclick)), btn('道場にもどる', dojoLeave))]);
+  if (run.dojo) return open([h('h2', {}, 'メニュー'), btns(btn('問題にもどる', close, 'go'), btn('はじめから やりなおす', () => run.craft ? craftPlay(run.craft.p, run.craft.from) : dojoPlay(run.dojo)), btn('設定', () => settings($('menu').onclick)), run.craft ? btn(CRAFT_BACK[run.craft.from], () => craftLeave(run.craft.from)) : btn('道場にもどる', dojoLeave))]);
   if (run.drill) return open([h('h2', {}, 'メニュー'), btns(btn('れんしゅうに もどる', close, 'go'), btn('はじめから やりなおす', () => { if (run.tour) { tourSave(run.tour.i, run.tour.t); tourStart(); } else drillPlay(run.drill); }), btn('設定', () => settings($('menu').onclick)), btn('図鑑にもどる', drillLeave))]);
   if (run.lesson) return open([h('h2', {}, 'メニュー'), btns(btn('練習にもどる', close, 'go'), btn('設定', () => settings($('menu').onclick)), btn('練習を やめる', toTitle))]);
   open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go')), h('div', { className: 'btns two' }, btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', () => help())), btns(btn('設定', () => settings($('menu').onclick)), game.canHome() ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
@@ -780,6 +780,7 @@ const HELP = [
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまねが遊べます。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
+    ['道場の問題を つくる', 'ちえの道場の 窓から つくれます。かべ・主人公・階段・敵・道具を 置いて、「ためす」で じぶんで とけたら、20問まで のこせて、リンクで 家族に 送れます。リンクに 入るのは 問題と 名前だけです。'],
     ['ゆうびんポスト', '毎日 3通の おねがいが とどきます。その日に おえた冒険の 合計で かなうと、「おれい券」が もらえます。'],
     ['じぶんの部屋', 'おれい券で 家具を もらって、すきな場所に かざれます。主をたおすと ぬいぐるみも ふえます。ポストか、村の我が家から 入れます。'],
     ['鍛冶屋・占い・つり・宿屋', '持ち帰ったお金の合計で、鍛冶屋が装備を強くしてくれます。占いは1日1回。つりは池で。宿屋のごちそうは スタンプの数で増えます。']]],
@@ -988,6 +989,7 @@ function song() { // おとまね: 光った順に タップする
 const dojoDone = id => (ownLog('dg.dojo')[id] === 1 ? 1 : 0);
 function dojo() {
   toyN++; open([head('ハンコ', 'ちえの道場'), h('p', {}, '決まった手数で といてみよう。くじ運は なし。おなじことをすれば、いつも おなじ結果になるよ。'), h('p', { className: 'goal' }, `とけた問題　${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`),
+    Craft ? h('div', { className: 'btns' }, btn('道場の問題を つくる', craftHome)) : null,
     h('div', { className: 'list' }, ...DOJO.map((q, i) => row(dojoDone(q.id) ? '🌟' : CLS[q.cls].e, `${i + 1}. ${q.n}`, `${dojoGoal(q)}・${CLS[q.cls].n}`, dojoDone(q.id) ? 'とけた！' : '', () => dojoPlay(q)))), h('p', { className: 'dim' }, 'はじめて とけると、じぶんの部屋で つかえる おれい券が 1まい もらえます。冒険の記録や図鑑には 入りません。'), btns(btn('あそび小屋へ', toyhouse))], toyhouse);
 }
 const dojoGoal = q => `${q.max}手で ${q.goal === 'stairs' ? '階段の上まで 行く' : '敵を ぜんぶ たおす'}`;
@@ -996,11 +998,129 @@ function dojoPlay(q) { stopAuto(); close(); run = { lesson: 1, dojo: q, n: 0, av
 function dojoLeave() { toTitle(); enterVillage(); dojo(); }
 const dojoWay = q => q.way.map(([t, id, d], i) => `${i + 1}. ${t === 'wait' ? '足ぶみ' : `${t === 'move' ? '' : `${t === 'cast' ? SPELL[id].n : ITEM[id].n}を `}${LABEL[KEY.indexOf(d)]}へ${t === 'move' ? ' うごく' : ''}`}`);
 function dojoEnd(ok) {
+  if (run.craft) return craftEnd(ok);
   stopAuto(); release(); const q = run.dojo, first = ok && !dojoDone(q.id), i = DOJO.indexOf(q), next = DOJO[i + 1]; if (first) { ownLog('dg.dojo', o => { o[q.id] = 1; }); roomSet(r => { r.t++; }); }
   Snd.play(ok ? 'win' : 'trap'); if (ok) buzz([20, 40, 30]); const menu = () => { toTitle(); enterVillage(); dojo(); };
   open([h('h2', {}, ok ? 'おみごと！' : 'ざんねん…'), h('p', {}, ok ? `「${q.n}」を ${run.n}手で といた！` : `${game.s.over ? 'たおれてしまった。' : '手数を 使いきった。'}なんどでも やりなおせるよ。`), first ? h('p', { className: 'goal' }, 'おれい券を 1まい もらった！') : null,
     btns(ok && next ? btn('つぎの問題', () => dojoPlay(next), 'go') : null, btn('もう一度', () => dojoPlay(q), ok ? '' : 'go'), ok ? null : btn('答えを見る', () => open([h('h2', {}, `「${q.n}」の 答え`), ...dojoWay(q).map(t => h('p', {}, t)), btns(btn('やってみる', () => dojoPlay(q), 'go'), btn('道場にもどる', menu))], null)), btn('道場にもどる', menu))], null);
 }
+// ---- 道場の問題を つくる ---- 記録は この端末の中だけ(dg.craft)。list=のこした問題(リンクの文字) done=とけた問題の印
+const Craft = typeof DungeonCraft !== 'undefined' ? DungeonCraft : null; // craft.js が読めなくても、ほかは動く
+const CRAFT_BACK = { edit: 'つくる画面に もどる', saved: 'のこした問題に もどる', link: 'タイトルへ' };
+let draft = null, draftWho = null, tool = 'wall'; // draft=つくりかけ(solved は しまわない)。draftWho=その持ち主
+function craftRec() {
+  const o = ownLog('dg.craft'), list = [...new Set(Array.isArray(o.list) ? o.list : [])].filter(c => Craft.decode(c)).slice(0, Craft.KEEP);
+  return { list, done: (Array.isArray(o.done) ? o.done : []).filter(k => typeof k === 'string').slice(-200), draft: Craft.draftOf(o.draft) };
+}
+const craftSet = f => { const o = craftRec(); f(o); ownLog('dg.craft', () => o); };
+const keepDraft = () => craftSet(o => { o.draft = draft ? { ...draft.p, n: Craft.cleanName(draft.p.n) } : null; });
+function syncDraft() { // 持ち主が かわったら(はじめて開く時も)、その人の つくりかけに 切りかえる。とけた印は つけない
+  const who = whoami(); if (draftWho === who) return false;
+  draftWho = who; const p = craftRec().draft; draft = p ? { p, solved: '' } : null; return true;
+}
+const craftStale = () => { if (!syncDraft()) return false; draft ? craftEdit() : craftHome(); return true; }; // 前の人の画面は 使わない
+function craftWho() { // 記録の持ち主が わかった・かわった時。ひらいている 前の人の画面を かえる
+  if (!Craft || !syncDraft() || $('over').hidden) return;
+  if ($('box').querySelector('.craft-tools')) draft ? craftEdit() : craftHome(); else if ($('box').querySelector('.craft-own')) craftHome();
+}
+const craftDone = p => craftRec().done.includes(Craft.body(p));
+const craftGoal = p => dojoGoal({ max: p.max, goal: p.g });
+const craftName = id => (Object.hasOwn(Craft.MONS, id) ? MON[id].n : Object.hasOwn(Craft.ITEMS, id) ? ITEM[id].n : { '': 'ゆか', wall: 'かべ', hero: '主人公', stairs: '階段', erase: 'けす' }[id]);
+function craftPic(id) { // 盤と えらぶ所の 絵
+  if (id === 'hero') return [face(pref.av)]; if (id === 'stairs') return [h('b', {}, '段')]; if (id === 'erase') return [h('b', {}, '✕')];
+  if (Object.hasOwn(Craft.MONS, id)) return [face(MON[id].e)]; if (Object.hasOwn(Craft.ITEMS, id)) return [face(ITEM[id].e), h('small', {}, Craft.ITEMS[id].s)]; return [];
+}
+const craftKind = id => (Object.hasOwn(Craft.ITEMS, id) ? 'item' : Object.hasOwn(Craft.MONS, id) ? 'mon' : id);
+function craftCell(el, id, i) {
+  el.className = craftKind(id); el.replaceChildren(...craftPic(id).map(x => { if (x.setAttribute) x.setAttribute('aria-hidden', 'true'); return x; }));
+  el.setAttribute('aria-label', `上から${Math.floor(i / Craft.SIZE) + 1}・左から${i % Craft.SIZE + 1}：${craftName(id)}`);
+}
+const bagText = p => (p.bag.length ? p.bag.map(craftName).join('・') : 'なし');
+const twice = (text, fn) => { const b = btn(text, () => { if (b.dataset.sure) return fn(); b.dataset.sure = 1; b.textContent = `もう一度おすと ${text}`; guard(); }); return b; }; // けす時は 2回押し
+function craftHome() {
+  syncDraft(); const o = craftRec();
+  open([head('ハンコ', '問題を つくる'), h('p', { className: 'craft-own' }, 'じぶんで 道場の問題を つくれます。じぶんで とけたら、のこしたり、リンクで 家族に 送ったり できます。'),
+    btns(btn(draft ? 'つくりかけを ひらく' : 'あたらしく つくる', () => { if (craftStale()) return; draft = draft || { p: Craft.blank(), solved: '' }; craftEdit(); }, 'go'), draft ? twice('つくりかけを けす', () => { if (!syncDraft()) { draft = null; keepDraft(); } craftHome(); }) : null),
+    h('h3', {}, `のこした問題　${o.list.length} / ${Craft.KEEP}`),
+    o.list.length ? h('div', { className: 'list' }, ...o.list.map(c => { const p = Craft.decode(c); return row('ハンコ', p.n, craftGoal(p), o.done.includes(Craft.body(p)) ? 'とけた！' : '', () => craftView(c)); })) : h('p', { className: 'dim' }, 'まだ ありません。'),
+    h('p', { className: 'dim' }, '問題は この端末の中だけに のこります。おれい券や 冒険の記録は かわりません。'), btns(btn('道場にもどる', dojo))], dojo);
+}
+function craftView(c) { // のこした問題
+  const p = Craft.decode(c); if (!p) return craftHome();
+  syncDraft(); open([h('p', { className: 'craft-own dim' }, 'のこした問題'), ...craftInfo(p), btns(btn('この問題に いどむ', () => craftPlay(p, 'saved'), 'go'), btn('リンクを送る', () => craftSend(p, () => craftView(c))), (draft ? twice : btn)(draft ? 'つくりかけを けして これを もとに つくる' : 'これを もとに つくる', () => { if (syncDraft()) return craftHome(); draft = { p: Craft.decode(c), solved: Craft.body(p) }; craftEdit(); }), twice('けす', () => { craftSet(o => { o.list = o.list.filter(x => x !== c); }); craftHome(); }), btn('もどる', craftHome))], craftHome);
+}
+function craftInfo(p) { // 中身の確かめ。名前は 文字として出す
+  const board = h('div', { className: 'craft view' }, ...p.b.map((v, i) => { const e = h('span', {}); craftCell(e, v, i); e.setAttribute('role', 'img'); return e; }));
+  return [head('ハンコ', p.n), h('p', { className: 'goal' }, craftGoal(p), craftDone(p) ? h('span', {}, '　とけた！') : null), board, h('p', { className: 'dim' }, `体力 ${Craft.HPS[p.hp]}・はじめの もちもの：${bagText(p)}`)];
+}
+function craftOpen(code) { // 送られてきたリンク
+  const p = code === null ? null : Craft.decode(code);
+  if (!p) return open([h('h2', {}, 'ひらけませんでした'), h('p', {}, 'この問題のリンクは こわれているか、この版では 開けません。送ってくれた人に もう一度 送ってもらってください。'), btns(btn('とじる', close, 'go'))]);
+  open([h('p', { className: 'dim' }, '道場の問題が とどきました。'), ...craftInfo(p), btns(btn('この問題に いどむ', () => craftPlay(p, 'link'), 'go'), btn('とじる', close))]);
+}
+function craftEdit() {
+  const d = draft, p = d.p, N = Craft.SIZE, info = h('p', { role: 'status', className: 'goal' });
+  const cells = p.b.map((v, i) => h('button', { onclick: () => put(i) })), board = h('div', { className: 'craft' }, ...cells);
+  board.onkeydown = e => { const i = cells.indexOf(e.target), k = { ArrowLeft: i % N ? -1 : 0, ArrowRight: i % N < N - 1 ? 1 : 0, ArrowUp: -N, ArrowDown: N }[e.key]; if (i < 0 || k === undefined) return; e.preventDefault(); const c = cells[i + k]; if (c) c.focus(); };
+  const tools = ['wall', 'hero', 'stairs', 'erase', ...Object.keys(Craft.MONS), ...Object.keys(Craft.ITEMS)].map(id => { const b = btn('', () => { tool = id; info.textContent = Object.hasOwn(Craft.MONS, id) ? `${craftName(id)}：${Craft.MONS[id].d}` : Object.hasOwn(Craft.ITEMS, id) ? `${craftName(id)}：${ITEM[id].d}` : id === 'erase' ? 'けすマスを タップ' : `${craftName(id)}を 置くマスを タップ`; paint(); }); b.replaceChildren(...craftPic(id)); b.dataset.tool = id; b.setAttribute('aria-label', craftName(id)); return b; });
+  const goalB = btn('', () => { p.g = p.g === 'kill' ? 'stairs' : 'kill'; paint(); }), hpB = btn('', () => { p.hp = (p.hp + 1) % Craft.HPS.length; paint(); }), moves = h('b', {}), less = btn('−', () => { p.max = Math.max(1, p.max - 1); paint(); }), more = btn('＋', () => { p.max = Math.min(Craft.MOVES, p.max + 1); paint(); });
+  less.setAttribute('aria-label', '手数を へらす'); more.setAttribute('aria-label', '手数を ふやす');
+  const hold = btn('', () => { if (full()) return say(); p.bag.push(tool); paint(); }), bag = h('div', { className: 'craft-bag' });
+  const name = h('input', { type: 'text', value: p.n, maxLength: Craft.NAME, placeholder: 'わたしの問題', autocomplete: 'off', oninput: () => { p.n = name.value; if (!craftStale()) keepDraft(); } }); name.setAttribute('aria-label', `問題の名前(${Craft.NAME}文字まで)`);
+  const state = h('p', { className: 'dim', role: 'status' });
+  const named = () => ({ ...p, n: Craft.cleanName(p.n) || 'わたしの問題' });
+  const save = btn('のこす', () => { if (craftStale()) return; const c = Craft.encode(named()); if (!c || !ok()) return; const o = craftRec(); if (o.list.includes(c)) { state.textContent = 'もう のこして あります。'; return; } if (o.list.length >= Craft.KEEP) { state.textContent = `のこせるのは ${Craft.KEEP}問まで。いらない問題を けしてください。`; return; } craftSet(o => { o.list.unshift(c); }); if (!craftRec().list.includes(c)) { state.textContent = 'この端末には のこせませんでした。リンクを 送ってください'; return; } Snd.play('chest'); state.textContent = `のこしました。（${o.list.length + 1} / ${Craft.KEEP}）`; });
+  const send = btn('リンクを送る', () => { if (!craftStale() && ok()) craftSend(named(), craftEdit); });
+  const test = btn('ためす', () => { if (craftStale()) return; const f = Craft.fault(p); if (f) { info.textContent = f; return; } craftPlay(named(), 'edit'); }, 'go');
+  const ok = () => !!d.solved && Craft.body(p) === d.solved; // じぶんで とけた形のままのときだけ
+  const full = () => p.b.filter(v => Object.hasOwn(Craft.ITEMS, v)).length + p.bag.length >= Craft.MAXITEM, say = () => { info.textContent = `道具は ぜんぶで ${Craft.MAXITEM}こまでです`; };
+  const put = i => {
+    const old = p.b[i], v = tool === 'erase' || old === tool ? '' : tool;
+    if (Object.hasOwn(Craft.MONS, v) && !Object.hasOwn(Craft.MONS, old) && p.b.filter(x => Object.hasOwn(Craft.MONS, x)).length >= Craft.MAXMON) { info.textContent = `敵は ${Craft.MAXMON}匹までです`; return; }
+    if (Object.hasOwn(Craft.ITEMS, v) && !Object.hasOwn(Craft.ITEMS, old) && full()) return say();
+    if (v === 'hero' || v === 'stairs') p.b.forEach((x, j) => { if (x === v) p.b[j] = ''; });
+    p.b[i] = v; Snd.play('place'); info.textContent = v ? `${craftName(v)}を 置きました` : old ? `${craftName(old)}を どけました` : ''; paint();
+  };
+  const paint = () => {
+    if (craftStale()) return; keepDraft();
+    cells.forEach((c, i) => craftCell(c, p.b[i], i));
+    for (const b of tools) { const on = b.dataset.tool === tool; b.className = on ? 'sel' : ''; b.setAttribute('aria-pressed', String(on)); }
+    goalB.textContent = `目標：${p.g === 'kill' ? '敵を ぜんぶ たおす' : '階段の上まで 行く'}`; hpB.textContent = `体力：${Craft.HPS[p.hp]}`; moves.textContent = `${p.max}手`; less.disabled = p.max <= 1; more.disabled = p.max >= Craft.MOVES;
+    hold.hidden = !Object.hasOwn(Craft.ITEMS, tool); hold.textContent = hold.hidden ? '' : `「${craftName(tool)}」を はじめから もつ`;
+    bag.replaceChildren(h('span', {}, `はじめの もちもの：${p.bag.length ? '' : 'かさ だけ'}`), ...p.bag.map((id, k) => { const b = btn('', () => { p.bag.splice(k, 1); paint(); }); b.replaceChildren(...craftPic(id)); b.setAttribute('aria-label', `もちものの ${craftName(id)}を はずす`); return b; }));
+    save.disabled = send.disabled = !ok(); state.textContent = ok() ? 'じぶんで とけました。のこしたり 送ったり できます。' : '「ためす」で じぶんで とけると、のこす・送るが できます。';
+  };
+  open([head('ハンコ', '問題を つくる'), h('p', { className: 'dim' }, '下から えらんで、マスを タップ。同じものを もう一度 置くと どきます。'), board, info, h('div', { className: 'craft-tools' }, ...tools), hold, bag,
+    h('div', { className: 'btns' }, goalB), h('div', { className: 'craft-row' }, h('span', {}, '手数'), less, moves, more, hpB), h('label', { className: 'craft-name' }, `名前（${Craft.NAME}文字まで）`, name), state,
+    h('div', { className: 'btns' }, test), h('div', { className: 'btns two' }, save, send), btns(twice('ぜんぶ けす', () => { if (craftStale()) return; draft = { p: Craft.blank(), solved: '' }; craftEdit(); }), btn('もどる', craftHome))], craftHome);
+  paint();
+}
+function craftSend(p, back) {
+  const code = Craft.encode(p); if (!code) return back();
+  const url = `${location.origin}${location.pathname}#q=${code}`, note = h('p', { role: 'status', className: 'goal' }), box = h('textarea', { className: 'link', readOnly: true, rows: 4, value: url }); box.setAttribute('aria-label', '問題のリンク');
+  const copy = () => { const no = () => { box.focus(); box.select(); note.textContent = 'うえの文字を 長押しして コピーしてください。'; }; if (!navigator.clipboard) return no(); navigator.clipboard.writeText(url).then(() => { note.textContent = 'コピーしました。'; }, no); };
+  open([head('てがみ', 'リンクを送る'), h('p', { className: 'craft-own' }, `「${p.n}」のリンクです。入っているのは 問題と 名前だけです。`), box, note,
+    btns(btn('コピーする', copy, 'go'), navigator.share ? btn('共有する', () => { navigator.share({ title: '我が家ダンジョンの問題', url }).catch(() => {}); }) : null, btn('もどる', back))], back);
+}
+function craftPlay(p, from) { const q = Craft.build(p); if (!q) return; stopAuto(); close(); run = { lesson: 1, dojo: q, n: 0, av: pref.av, craft: { p, from, who: whoami() } }; start(puzzle(q)); dojoGuide(); view.resize(); view.refresh(); }
+function craftLeave(from) { toTitle(); if (from === 'link') return; enterVillage(); syncDraft(); if (from === 'edit' && draft) craftEdit(); else craftHome(); }
+function craftEnd(ok) {
+  stopAuto(); release(); const q = run.dojo, { p, from, who } = run.craft, n = run.n, key = Craft.body(p);
+  syncDraft(); const mineNow = from === 'edit' && !!draft && who === whoami(); // 途中で 持ち主が かわったら、とけた印は つけない
+  if (ok) { craftSet(o => { o.done = [...o.done.filter(k => k !== key), key]; }); if (mineNow) draft.solved = key; }
+  Snd.play(ok ? 'win' : 'trap'); if (ok) buzz([20, 40, 30]);
+  open([h('h2', {}, ok ? 'おみごと！' : 'ざんねん…'), h('p', {}, ok ? `「${q.n}」を ${n}手で といた！` : `${game.s.over ? 'たおれてしまった。' : '手数を 使いきった。'}なんどでも やりなおせるよ。`), ok && mineNow ? h('p', { className: 'goal' }, 'これで のこしたり 送ったり できます。') : null,
+    btns(btn('もう一度', () => craftPlay(p, from), ok ? '' : 'go'), btn(CRAFT_BACK[from], () => craftLeave(from), ok ? 'go' : ''))], null);
+}
+function craftLink() { // URL の # の後ろの問題。読んだら # は消す(開き直すたびに 出ないように)
+  if (!Craft || !location.hash.startsWith('#q=')) return;
+  const code = location.hash.slice(3); history.replaceState(history.state, '', location.pathname + location.search);
+  if (!$('play').hidden) { save(); toTitle(); } // とちゅうの冒険は 保存してから
+  if (!$('village').hidden) $('vBack').onclick(); // 村にいたら、もどるボタンと同じ片づけ(村の曲も止める)
+  craftOpen(code);
+}
+window.addEventListener('hashchange', craftLink);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) craftWho(); });
 // ---- ゆうびんポスト ---- 記録は この端末の中だけ(dg.post)。毎日3通。その日におえた冒険の合計で かなう
 const LETTERS = Object.freeze(['kills', 'floor', 'event', 'chest', 'medals', 'magic', 'friends', 'boss', 'coin', 'lv']);
 function postNow() { const o = ownLog('dg.post'), ok = o.day === today(), n = {}; for (const k of LETTERS) n[k] = ok ? Math.max(0, Math.min(1e6, Math.floor(Number((o.n || {})[k]) || 0))) : 0; return { day: today(), n, got: [0, 1, 2].map(i => ok && Array.isArray(o.got) && o.got[i] ? 1 : 0), last: typeof o.last === 'string' ? o.last : '' }; }
@@ -1058,9 +1178,10 @@ window.addEventListener('resize', () => { if (game) { view.resize(); view.refres
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });
 document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on) Snd.bgm('title'); }, { once: true });
 if (window.DungeonScene) DungeonScene.banner($('scene'));
-bigText(); Net.init(title);
+bigText(); Net.init(() => { craftWho(); title(); });
 // 結果の画面を閉じずに終わった冒険があれば、記録だけつける
 for (const k of SLOTS) settleFallen(k);
 title();
+craftLink();
 if (/[?&]debug\b/.test(location.search)) window.__dg = { get game() { return game; }, act, view };
 })();
