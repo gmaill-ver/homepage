@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ミニ将棋</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="mini">
+<nav><a href="./">← 将棋</a><h1>ミニ将棋</h1><span id="info"></span></nav>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div id="msg" role="status"></div>
+<div class="row"><button class="go" id="new">新しい対局</button><button id="undo">待った</button><button id="hint">ヒント</button></div>
+<div class="row"><button id="how">あそび方</button><button id="look">設定</button></div>
+<div class="panel" id="rec"></div>
+
+<div class="over" id="setup" hidden><div class="box">
+  <b>新しい対局</b>
+  <label><span>相手</span><select id="mode"></select></label>
+  <label id="who"><span>あなた</span><select id="me"><option value="1">先手（先に指す）</option><option value="-1">後手（後から指す）</option></select></label>
+  <button class="go" id="start">始める</button><button id="close">閉じる</button>
+</div></div>
+<div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="mini.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { Mini, LEVELS, FACE, name, readMini } = MiniShogi;
+const KEY = 'shogi-mini';
+let { cfg, moves, counted, rec } = readMini((() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })());
+let g = new Mini(moves), sel = null, pend = null, tip = null, note = '', back = false, worker = null, job = 0, busy = ''; // busy: cpu=相手が考え中 tip=ヒントを計算中 / counted: この対局を成績に数えたか
+// 成績は、書くたびに読み直してから足す(別のタブで指した分を消さないため)
+const save = add => { try { rec = readMini(localStorage.getItem(KEY)).rec; } catch (e) {} if (add) add(); try { localStorage.setItem(KEY, JSON.stringify({ cfg, moves: g.log, counted, rec })); } catch (e) {} };
+const cpu = () => cfg.mode === 'c', view = () => cpu() ? cfg.me : 1, mine = () => !busy && !g.result() && (!cpu() || g.side === cfg.me), side = s => s > 0 ? '先手' : '後手';
+const who = s => cpu() ? s === cfg.me ? 'あなた' : `コンピュータ（${LEVELS[cfg.level].n}）` : side(s);
+
+function stop() { job++; if (worker) worker.terminate(); worker = null; busy = ''; }
+function ask(kind, level, fn) { // 別の場所で考えさせる(画面を止めない)
+  stop(); busy = kind; const id = job, t0 = Date.now(), w = worker = new Worker('mini.js');
+  w.onmessage = e => setTimeout(() => { if (id !== job) return; stop(); fn(e.data.move); }, kind === 'cpu' ? Math.max(0, 700 - (Date.now() - t0)) : 0);
+  w.onerror = () => { if (id !== job) return; stop(); note = '計算できませんでした。通信をたしかめて、「待った」か「新しい対局」を押してください'; render(); };
+  w.postMessage({ id, moves: g.log, level }); render();
+}
+function next() { if (cpu() && !g.result() && g.side !== cfg.me) ask('cpu', cfg.level, m => { if (m) apply(m); else render(); }); }
+function apply(m) {
+  if (!g.legal().includes(m)) { sel = pend = null; render(); return; }
+  let add = null; const take = g.board[m >> 7 & 127] !== 0; sel = pend = tip = null; note = ''; back = false; g.play(m); const r = g.result();
+  if (r) {
+    if (cpu() && !counted) { counted = true; add = () => { rec[cfg.level][!r.winner ? 2 : r.winner === cfg.me ? 0 : 1]++; }; ShogiBadge.note(r.winner === cfg.me ? { mini: String(cfg.level) } : {}); }
+    ShogiUI.play(!cpu() || r.winner === cfg.me ? 'win' : 'move'); ShogiUI.flash(r.reason === '詰み' ? '詰み' : '終局');
+  } else if (g.inCheck()) { ShogiUI.play('check'); ShogiUI.flash('王手'); } else ShogiUI.play(take ? 'take' : 'move');
+  save(add); render(); if (!r) next();
+}
+const targets = () => sel === null || !mine() ? [] : g.legal().filter(m => (m & 127) === sel);
+function tap(sq) {
+  if (!mine()) return;
+  const hit = targets().filter(m => (m >> 7 & 127) === sq);
+  if (hit.length && ShogiUI.twice() && pend !== sq) { pend = sq; note = ''; back = false; render(); return; }
+  pend = null; note = ''; back = false;
+  if (hit.length === 2) { render(); const p = Math.abs(g.board[sel]); ShogiUI.askPromotion(piece(p), piece(p + 8), up => apply(hit.find(m => !!(m >> 14) === up))); }
+  else if (hit.length) apply(hit[0]);
+  else { sel = g.board[sq] * g.side > 0 && sel !== sq ? sq : null; render(); }
+}
+function piece(p) { const t = Math.abs(p), d = make('div', 'pc' + (t > 8 ? ' pro' : '') + (p * view() < 0 ? ' gote' : ''), ShogiUI.FACE[t]); return ShogiUI.dress(d, t); }
+function stand(el, s) {
+  const h = g.hand[s > 0 ? 0 : 1], r = g.result(); el.classList.toggle('turn', !r && g.side === s); el.replaceChildren(make('span', 'who', who(s)));
+  for (const t of [7, 6, 5, 4, 1]) if (h[t]) {
+    const x = make('button', 'h' + (g.side === s && sel === 81 + t ? ' sel' : '') + (g.side === s && tip === 81 + t ? ' hint' : '')); x.append(piece(t * s)); if (h[t] > 1) x.append(make('b', '', h[t]));
+    x.setAttribute('aria-label', `${who(s)}の持ち駒 ${FACE[t]} ${h[t]}枚`); x.onclick = () => { if (!mine() || g.side !== s) return; sel = sel === 81 + t ? null : 81 + t; pend = null; render(); }; el.append(x);
+  }
+}
+function render() {
+  const v = view(), r = g.result(), list = targets(), last = g.log[g.log.length - 1], check = !r && g.inCheck() || r && r.reason === '詰み' ? g.king(g.side) : -1, order = Array.from({ length: 25 }, (_, i) => v > 0 ? i : 24 - i);
+  $('files').replaceChildren(...[...(v > 0 ? '５４３２１' : '１２３４５')].map(c => make('span', '', c))); $('ranks').replaceChildren(...[...(v > 0 ? '一二三四五' : '五四三二一')].map(c => make('span', '', c)));
+  $('board').replaceChildren(...order.map(sq => {
+    const p = g.board[sq], can = list.some(m => (m >> 7 & 127) === sq), d = make('button', 'sq' + (last !== undefined && ((last >> 7 & 127) === sq || (last & 127) === sq) ? ' last' : '') + (sel === sq ? ' sel' : '') + (check === sq ? ' chk' : '') + (pend === sq ? ' pend' : '') + (tip === sq ? ' hint' : '') + (can ? ' can' + (p ? ' cap' : '') : ''));
+    if (p) d.append(piece(p)); d.setAttribute('aria-label', MiniShogi.place(sq) + (p ? ` ${who(Math.sign(p))}の${FACE[Math.abs(p)]}` : '') + (can ? '（ここへ動かせます）' : '')); d.onclick = () => tap(sq); return d;
+  }));
+  stand($('st-top'), -v); stand($('st-bot'), v);
+  $('msg').textContent = r ? (r.winner ? cpu() ? r.winner === cfg.me ? 'あなたの勝ちです' : 'あなたの負けです' : `${side(r.winner)}の勝ち` : '引き分け') + `（${r.reason}）` : busy === 'cpu' ? '相手が考えています…' : busy ? 'いい手をさがしています…' : note || (pend !== null ? '同じマスをもう一度押すと指します' : (back ? 'もどしました。' : '') + (g.inCheck() ? '王手です。' : '') + (cpu() ? 'あなたの番です' : `${side(g.side)}の番です`));
+  $('msg').className = r ? 'fin' : g.inCheck() && !busy ? 'warn' : '';
+  $('info').textContent = `${g.log.length}手`; $('new').textContent = r ? 'もう一局' : '新しい対局'; $('hint').disabled = !mine(); $('undo').disabled = !(cpu() ? g.log.length > (cfg.me > 0 ? 0 : 1) : g.log.length);
+  const done = rec.map((x, i) => [LEVELS[i].n, x]).filter(x => x[1].some(Boolean));
+  $('rec').replaceChildren(make('b', '', 'これまでの成績'), ...(done.length ? done.map(([n, x]) => make('p', 'note', `${n}：${x[0]}勝${x[1]}敗${x[2] ? `${x[2]}分` : ''}`)) : [make('p', 'note', 'コンピュータと最後まで指すと、強さごとの勝ち負けがここに出ます。')]));
+}
+function begin() { stop(); g = new Mini(); counted = false; sel = pend = tip = null; note = ''; back = false; $('flash').classList.remove('go'); save(); render(); next(); }
+$('mode').replaceChildren(...LEVELS.map((l, i) => { const o = make('option', '', `コンピュータ：${l.n}`); o.value = i; return o; }), (() => { const o = make('option', '', 'この端末で2人'); o.value = 'duo'; return o; })());
+$('mode').onchange = () => { $('who').hidden = $('mode').value === 'duo'; };
+$('new').onclick = () => { $('mode').value = cpu() ? cfg.level : 'duo'; $('me').value = cfg.me; $('mode').onchange(); $('setup').hidden = false; };
+$('close').onclick = () => { $('setup').hidden = true; };
+$('start').onclick = () => { $('setup').hidden = true; cfg = $('mode').value === 'duo' ? { ...cfg, mode: '2' } : { mode: 'c', level: +$('mode').value, me: +$('me').value }; begin(); };
+$('undo').onclick = () => { // コンピュータが相手の時は、自分の番までもどす。成績は1局に1回だけ数える
+  stop(); const l = g.log.slice(0, -1); if (cpu() && (l.length % 2 ? -1 : 1) !== cfg.me) l.pop(); g = new Mini(l); sel = pend = tip = null; note = ''; back = true; $('flash').classList.remove('go'); save(); render(); next();
+};
+$('hint').onclick = () => { if (!mine()) return; ask('tip', 3, m => { if (!m) { render(); return; } tip = m & 127; sel = pend = null; note = `ヒント：${name(g, m)}`; render(); }); };
+$('how').onclick = () => ShogiUI.sheet('あそび方', ...['5×5の小さな盤で指す将棋です（5五将棋）。駒は玉・金・銀・角・飛・歩が1枚ずつ。短い時間で1局おわります。', '動かし方や、取った駒を打てること、玉を詰ませたら勝ちなのは、ふつうの将棋と同じです。', '成れるのは、いちばん奥の1段だけです。そこへ入る時か、そこから出る時に成れます。', '二歩（同じ筋に自分の歩を2つ）と、歩を打って詰ますのは反則なので、指せないようになっています。', '同じ局面が4回出たら、先手の負けです。ただし、ずっと王手をかけ続けていた時は、王手をかけた側の負けです。', '動かせる手がなくなった側も負けです。200手まで進んだら引き分けです。', 'コツ：玉のまわりがせまいので、すぐに王手がかかります。まず「次に王手をされないか」を見ましょう。'].map(t => make('p', 'note', t)), (() => { const b = make('button', '', '駒の動きを見る'); b.onclick = ShogiUI.guide; return b; })());
+ShogiUI.settingButton($('look'), render);
+render(); next();
+</script>
+</body>
+</html>

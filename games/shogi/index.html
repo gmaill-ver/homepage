@@ -395,6 +395,7 @@ ShogiUI.menuButton($('menu'), () => { const due = dueNow(); return [
     { label: '囲い図鑑', text: '対局で組んだ囲い', run: ShogiBadge.castles }] },
   { name: '対戦', items: [
     { label: '2人で指す・観戦', text: 'この端末で2人、またはコンピュータ同士', href: 'duo.html' },
+    { label: 'ミニ将棋', text: '5×5の小さな盤。すぐ終わる、はじめての人にも', href: 'mini.html' },
     { label: '家族とオンライン対戦', text: '別々のスマホから', href: 'online.html' }] },
   { name: '設定', rows: () => ShogiUI.settingRows(() => { pend = null; render(); }, { assist: true }) }
 ]; });

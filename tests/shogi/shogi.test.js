@@ -362,7 +362,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -733,7 +733,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 47);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 49);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -818,4 +818,57 @@ test('つくる: 保存はこわれていても読める。題名は12文字ま�
   const r = Maker.readMake(JSON.stringify({ list: [...list, list[31]], draft: c(1), name: ' a\u202eb\n ' })); assert.equal(r.list.length, Maker.KEEP); assert.equal(r.list[29].code, c(31)); assert.equal(r.list[0].name.length, 12); assert.equal(r.name, 'ab'); assert.equal(r.draft, c(1));
   const got = log => Badge.badges({ record: [], tsume: { solved: [], days: [] }, log: { ...Badge.readLog(JSON.stringify(log)) }, day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
   assert.deepEqual(got({ made: ['a'] }), ['make1']); assert.deepEqual(got({ made: ['a', 'b', 'c', 'd', 'e'] }), ['make1', 'make5']); assert.deepEqual(got({ guest: ['a'] }), ['guest1']); assert.deepEqual(got({}), []);
+});
+
+/* ---- バッチ25: ミニ将棋(5×5) ---- */
+const Ms = require('../../games/shogi/mini.js');
+test('ミニ将棋: 手の数え上げが、5五将棋の決まった数と合う', () => {
+  const perft = (g, d) => { if (!d) return 1; let n = 0; for (const m of g.legal()) { const w = g.make(m); n += perft(g, d - 1); g.undo(m, w); } return n; };
+  assert.deepEqual([1, 2, 3, 4].map(d => perft(new Ms.Mini(), d)), [14, 181, 2512, 35401]);
+});
+// 局面をじかに作る: 盤の文字(大文字が先手)と先手・後手の持ち駒
+const mini = (rows, a = '', b = '', side = 1) => { const g = new Ms.Mini(), T = { P: 1, S: 4, G: 5, B: 6, R: 7, K: 8 }; g.board = Int8Array.from([...rows.replaceAll('/', '')].map(c => c === '.' ? 0 : T[c.toUpperCase()] * (c < 'a' ? 1 : -1))); g.hand = [a, b].map(h => { const x = new Int8Array(8); for (const c of h) x[T[c]]++; return x; }); g.side = side; g.keys = [g.key()]; g.chk = [g.inCheck()]; return g; };
+const mmv = (from, to, up = 0) => to << 7 | from | up << 14;
+test('ミニ将棋: 成り・二歩・動けない所・打ち歩詰め・王手をほうっておけない', () => {
+  let g = mini('....k/...../P..../...../K....', 'P'), l = g.legal();
+  assert.ok(!l.includes(mmv(82, 0)) && !l.some(m => (m & 127) === 82 && (m >> 7) % 5 === 0) && l.includes(mmv(82, 11))); // いちばん奥と、二歩の筋には打てない
+  g = mini('....k/P..../...../...../K....'); l = g.legal(); assert.ok(l.includes(mmv(5, 0, 1)) && !l.includes(mmv(5, 0))); // 歩は奥で必ず成る
+  g = mini('....k/S..../...../...../K....'); l = g.legal(); assert.ok(l.includes(mmv(5, 0, 1)) && l.includes(mmv(5, 0)));
+  g = mini('....k/..R../...../...../K....'); assert.ok(g.legal().includes(mmv(7, 2, 1)) && !g.legal().includes(mmv(7, 8, 1))); // 奥へ入る時だけ成れる
+  g = mini('..R.k/...../...../...../K....', '', '', 1); assert.ok(g.legal().includes(mmv(2, 12, 1))); // 奥から出る時も成れる
+  g = mini('...rk/...../...G./...../...K.'); assert.ok(!g.legal().includes(mmv(13, 12))); // 玉の前の駒は、王手になるので動けない
+  // 打ち歩詰め: １二に歩を打つと詰む形は指せない。同じ形で金なら打てる
+  g = mini('..Rgk/...../...G./...../K....', 'PG'); assert.ok(!g.legal().includes(mmv(82, 9))); assert.ok(g.legal().includes(mmv(86, 9)));
+  g.play(mmv(86, 9)); assert.deepEqual(g.result(), { winner: 1, reason: '詰み' });
+});
+test('ミニ将棋: 同じ局面4回・王手をかけ続けた反則・200手で引き分け', () => {
+  const again = (g, l) => { let r = null; for (let i = 0; i < 40 && !(r = g.result()); i++) { assert.ok(g.legal().includes(l[i % l.length]), `${i}`); g.play(l[i % l.length]); } return r; };
+  assert.deepEqual(again(new Ms.Mini(), [mmv(21, 16), mmv(3, 8), mmv(16, 21), mmv(8, 3)]), { winner: -1, reason: '同じ局面が4回' });
+  // 先手の飛車が王手をかけ続け、後手の玉が行ったり来たりする → 先手の負け。後手がかけ続けたら後手の負け
+  assert.deepEqual(again(mini('....k/...../...R./...../K....'), [mmv(13, 14), mmv(4, 3), mmv(14, 13), mmv(3, 4)]), { winner: -1, reason: '王手をかけ続けた反則' });
+  assert.deepEqual(again(mini('....k/...../.r.../...../.K...'), [mmv(21, 20), mmv(11, 10), mmv(20, 21), mmv(10, 11)]), { winner: 1, reason: '王手をかけ続けた反則' });
+  const long = new Ms.Mini(); long.log = Array(Ms.MAXN).fill(0); assert.equal(long.result().winner, 0);
+});
+test('ミニ将棋: 思考は反則をしない・1手詰めをのがさない・強いほうが勝つ・手の名前がかぶらない', () => {
+  let s = 5; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647, win = [0, 0];
+  for (let i = 0; i < 8; i++) { const g = new Ms.Mini(), me = i % 2 ? -1 : 1; let r; while (!(r = g.result())) { const before = g.key(), t = Ms.think(g, g.side === me ? 2 : 0, rnd), l = g.legal(); assert.equal(g.key(), before); assert.ok(l.includes(t.move)); const n = l.map(m => Ms.name(g, m)); assert.equal(new Set(n).size, n.length, n.join()); assert.ok(!n.some(x => /undefined/.test(x))); g.play(t.move); } if (r.winner) win[r.winner === me ? 0 : 1]++; assert.deepEqual(new Ms.Mini(g.log).key(), g.key()); }
+  assert.ok(win[0] >= 7, win.join());
+  for (const lv of [0, 1, 2, 3, 4]) for (let i = 0; i < 5; i++) { const g = mini('...k./...../...G./...../K....', 'G'); g.play(Ms.think(g, lv, rnd).move); assert.equal(g.result() && g.result().reason, '詰み', `${lv}`); }
+  assert.equal(Ms.think(mini('...k./...G./...G./...../K....', '', '', -1), 2).move, 0);
+});
+test('ミニ将棋: 思考は打ち歩詰めを勝ちと読まない・王手をかけ続ける反則で負けない', () => {
+  const g = new Ms.Mini([2198,770,1816,1801,2069,2446,2704,1665,1681,19475,1623,1542,1431,2391,2445,984,1811,1810,907,899,3032,341,2069,727,3095,2060,2068,19333,2968,1494,2704,1931,2197,210]);
+  for (const lv of [2, 3]) { const t = Ms.think(g, lv); assert.equal(Ms.name(g, t.move), '１二歩', `${lv}`); }
+  // 後手の飛が王手をかけ続ける形。4回目になる手は選ばない(ほかの手がある時)
+  const q = mini('....k/...../r..../....G/K...G'), l = [mmv(20, 21), mmv(10, 11), mmv(21, 20), mmv(11, 10)];
+  for (let i = 0; i < 11; i++) { assert.ok(q.legal().includes(l[i % 4])); q.play(l[i % 4]); } assert.equal(q.result(), null);
+  for (const lv of [2, 3]) assert.notEqual(Ms.think(q, lv).move, l[3]);
+  q.play(l[3]); assert.deepEqual(q.result(), { winner: 1, reason: '王手をかけ続けた反則' });
+});
+test('ミニ将棋: 保存はこわれていても読める・とちゅうから続く・バッジ', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"cfg":7,"moves":"x","rec":5}', '{"moves":[null,"a",1e9,-1],"rec":[[-1,1.5,"x"]]}']) { const r = Ms.readMini(t); assert.ok(!r.moves.length && r.rec.length === 5 && r.rec.flat().every(x => x === 0) && r.cfg.level === 0 && r.cfg.me === 1 && !r.counted, String(t)); }
+  const g = new Ms.Mini(); for (let i = 0; i < 6; i++) g.play(Ms.think(g, 0).move);
+  const r = Ms.readMini(JSON.stringify({ cfg: { mode: 'c', level: 3, me: -1 }, moves: g.log, rec: [[1, 2, 3]] })); assert.deepEqual([r.moves, r.cfg, r.rec[0]], [g.log, { mode: 'c', level: 3, me: -1 }, [1, 2, 3]]);
+  const log = Badge.readLog('{"mini":["4","9",3,"x"]}'); assert.deepEqual(log.mini, ['4']);
+  const got = Badge.badges({ record: [], tsume: Tsu.readTsume(null), log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.ok(got.includes('mini1') && got.includes('mini5'));
 });

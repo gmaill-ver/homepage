@@ -304,3 +304,17 @@ details.panel[open] summary{margin-bottom:8px}
 #name{flex:1;min-width:0;min-height:44px;padding:6px 10px;font-size:16px;color:#2c332e;background:#fff;border:1px solid #c3baa4;border-radius:8px;user-select:text;-webkit-user-select:text}
 :root[data-text=large] #pal span{font-size:12px}
 @media (max-height:600px){body.mk{--c:min(9vw,4.95dvh);--w:calc(var(--c)*9 + 4px)}.mk .plus{min-height:36px}}
+
+/* ミニ将棋(5×5) */
+body.mini{--c:min(17.4vw,88px,9.6dvh);--w:calc(var(--c)*5 + 4px)}
+.mini #files,.mini #board{grid-template-columns:repeat(5,var(--c))}
+.mini #ranks{grid-template-rows:repeat(5,1fr)}
+.mini .sq{min-height:0;min-width:0;padding:0;border-radius:0;background:none;color:inherit}
+.mini .sq.last{background:var(--last,#f5dfae)}.mini .sq.sel{background:#fff0a8}.mini .sq.hint{background:#bfe0c4}.mini .sq.chk{background:#f0a08a}.mini .sq.pend{background:#cfe6d2}
+.mini .stand{min-height:calc(var(--c)*.8 + 6px)}
+.mini .stand .h{width:calc(var(--c)*.74);height:calc(var(--c)*.8);min-height:0;min-width:0;padding:0;border:0;background:none}
+.mini .stand .h.sel{background:#fff0a8}.mini .stand .h.hint{background:#bfe0c4}
+.mini .stand .pc{font-size:calc(var(--c)*.44)}
+.mini .panel .note{margin:2px 0}
+.mini label[hidden]{display:none}
+.mini .stand .who{white-space:normal}
