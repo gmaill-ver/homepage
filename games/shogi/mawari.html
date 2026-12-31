@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>まわり将棋</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="mawari">
+<nav><a href="./">← 将棋</a><h1>まわり将棋</h1><span id="info"></span></nav>
+<div id="board"><div id="mid"><b id="turn"></b><div id="dice" aria-hidden="true"></div><div id="say"></div><div id="ev" role="status"></div></div></div>
+<div id="msg" role="status"></div>
+<div class="row" id="play"><button class="go" id="roll">金をふる</button><button class="go" id="go">進む</button><button id="re">ふり直す</button></div>
+<div id="players"></div>
+<div class="row"><button id="new">新しい対局</button><button id="how">あそび方</button><button id="look">設定</button></div>
+<div class="panel" id="rec"></div>
+
+<div class="over" id="setup" hidden><div class="box">
+  <b>新しい対局</b>
+  <label><span>人数</span><select id="count"><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option></select></label>
+  <label><span>1番 ●</span><select id="s0"></select></label>
+  <label><span>2番 ▲</span><select id="s1"></select></label>
+  <label><span>3番 ■</span><select id="s2"></select></label>
+  <label><span>4番 ◆</span><select id="s3"></select></label>
+  <button class="go" id="start">始める</button><button id="close">閉じる</button>
+</div></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="mawari.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { N, RANKS, REROLL, NIL, KINDS, Mawari, total, faceName, decide, readMawari } = MawariShogi;
+const KEY = 'shogi-mawari', MARK = ['●', '▲', '■', '◆'];
+const PACE = { roll: 600, step: 130, after: 300, cpu: 800 }; // 動きと間の長さ(ミリ秒)
+const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+const fresh = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] || 1; } catch (e) { return Math.random() * 0xffffffff >>> 0 || 1; } };
+const stored = () => { try { return localStorage.getItem(KEY); } catch (e) { return undefined; } }; // undefined: 読めない
+const idOf = s => `${s.seed}:${s.seats}:${s.log}`; // どの局の、どこまでか
+let { seats, seed, log, counted, told, rec } = readMawari(stored());
+let seen = idOf(readMawari(stored())), failed = false, held = null; // seen: 保存にあると分かっている局面 / failed: 書きこめなかった / held: 駒が着くまで画面に出しておく成績
+let g = new Mawari(seats, seed || (seed = fresh()), log), lock = false, rolling = false, walk = null, job = 0, timer = 0; // walk: 駒を1マスずつ進めている途中の見せ方
+// 成績は、書くたびに読み直してから足す(別のタブで遊んだ分を消さないため)。読めない時や、前に書きこめなかった時は、今の値のまま
+const merge = () => { const text = stored(); if (failed || text === undefined) return; const old = readMawari(text); rec = old.rec; counted = old.counted || counted; told = old.told || told; };
+const save = add => {
+  merge(); if (add) add();
+  try { localStorage.setItem(KEY, JSON.stringify({ seats: g.seats, seed: g.seed, log: g.log, counted, told, rec })); failed = false; seen = idOf(g); } catch (e) { failed = true; }
+};
+const cpu = p => g.seats[p] > 0, tag = p => `${p + 1}番${MARK[p]}`;
+const later = (ms, fn) => { const id = job; return setTimeout(() => { if (id === job) fn(); }, ms); };
+
+// 局が終わった時: 人が1人で相手がコンピュータなら成績に数える(保存はすぐ。画面の成績は駒が着いてから)
+const solo = () => g.seats.filter(x => !x).length === 1 && g.seats.some(x => x);
+function count() {
+  if (!solo() || counted === g.seed) return;
+  held = rec.map(x => x.slice()); counted = g.seed; rec[Math.max(...g.seats) - 1][g.seats[g.winner] === 0 ? 0 : 1]++;
+}
+// バッジと「遊んだ日」は、駒が着いてから1局に1回。着く前に閉じた時は、閉じる時か次に開いた時に付ける
+function award() {
+  if (g.winner === null || !g.seats.includes(0)) return;
+  merge(); if (told === g.seed) return;
+  save(() => { told = g.seed; });
+  const won = solo() && g.seats[g.winner] === 0;
+  ShogiBadge.note(won ? { mawari: String(Math.max(...g.seats) - 1) } : {});
+  if (won && g.n === 4 && g.seats.filter(x => x === 2).length === 3) ShogiBadge.note({ mawari: 'k' });
+}
+// 保存が、ほかの画面で変わっていたら読み直す(出た目を見てから選び直せないように)。読み直した時は true
+function sync() {
+  const text = stored(); if (text === undefined) return false;
+  const s = readMawari(text);
+  if (idOf(s) === seen) { if (!failed && !walk) { rec = s.rec; render(); } return false; }
+  job++; clearTimeout(timer); lock = rolling = false; walk = held = null;
+  ({ counted, told, rec } = s); seen = idOf(s); failed = false; g = new Mawari(s.seats, s.seed || fresh(), s.log);
+  render(); schedule(); return true;
+}
+// 出た目を、画面の文のほかに読み上げる
+const say = text => { if (ShogiUI.opt.voice) ShogiUI.speak(ShogiUI.yomi(text.replace(/[●▲■◆]/g, ''))); };
+function act(a) {
+  if (lock || sync() || !g.act(a)) return;
+  lock = true; clearTimeout(timer); save(g.winner !== null ? count : null);
+  if (a !== 'f') walk = { l: g.last, at: g.last.from }; // 着くまでは、駒を元の場所に見せる
+  if (a === 's') return step();
+  // 金がころがる(動きを減らす設定の時は、すぐに出た面を見せる)
+  rolling = !still(); ShogiUI.play('tick'); render();
+  later(rolling ? PACE.roll : PACE.after, () => {
+    rolling = false; say(`${a === 'r' ? 'ふり直し！' : ''}${tag(a === 'r' ? g.last.p : g.turn)}、${total(g.faces)}すすむ`);
+    if (a === 'r') { render(); later(PACE.after, step); } else done();
+  });
+}
+function step() { // 1マスずつ進む。相手がもどるのと出世は、着いてから
+  const l = g.last; let k = still() ? l.n : 0;
+  const tick = () => {
+    if (k >= l.n) { walk = null; arrive(); return; }
+    walk = { l, at: (l.from + ++k) % N }; ShogiUI.play('move'); render(); later(PACE.step, tick);
+  };
+  tick();
+}
+function arrive() {
+  const l = g.last; held = null; award();
+  if (g.winner !== null) { ShogiUI.play(cpu(g.winner) && g.seats.includes(0) ? 'lose' : 'win'); }
+  else if (l.knocked.length) ShogiUI.play('take'); else if (l.rank > l.was) ShogiUI.play('check');
+  if (events().length) say(events().join(''));
+  done();
+}
+// 少しのあいだ押せないままにしてから、次へ(連打で二重に進まないように)
+function done() { render(); later(PACE.after, () => { lock = false; render(); schedule(); }); }
+// コンピュータの番と、ふり直しを使い切った人は、自動で進める
+function schedule() {
+  clearTimeout(timer); if (lock || g.winner !== null) return;
+  const auto = cpu(g.turn) ? (g.rolled ? () => decide(g) : () => 'f') : g.rolled && !g.left[g.turn] ? () => 's' : null;
+  if (auto) timer = later(PACE.cpu, () => { if (document.querySelector('.over:not([hidden])')) schedule(); else act(auto()); }); // 窓を開いている間は待つ
+}
+function events() {
+  const l = g.last; if (!l || l.to === undefined) return [];
+  const out = l.again ? [`${tag(l.p)}：ふり直し！${l.n}すすみました`] : [];
+  if (l.win) return [...out, `${tag(l.p)}が玉で1周！`];
+  if (l.lap) out.push('1周！'); if (l.bonus) out.push('すみにぴったり！');
+  if (l.rank > l.was) out.push(`${tag(l.p)}が${RANKS[l.rank]}に出世！`);
+  for (const k of l.knocked) out.push(`${tag(k.p)}を すみへもどしました。`);
+  return out;
+}
+
+// 外まわり i 番目のマスの [列, 段](0〜8)
+const spot = i => i <= 8 ? [8, 8 - i] : i <= 16 ? [16 - i, 0] : i <= 24 ? [0, i - 16] : [i - 24, 8];
+const cells = Array.from({ length: N }, (_, i) => { const d = make('div', 'cell' + (i % 8 ? '' : ' corner')), [x, y] = spot(i); d.style.gridColumn = x + 1; d.style.gridRow = y + 1; d.setAttribute('role', 'img'); $('board').append(d); return d; });
+// 画面に見せる駒の場所と出世(動いている途中は、着く前のまま)
+function shown(p) {
+  if (walk) { const l = walk.l; if (p === l.p) return [walk.at, l.was]; const k = l.knocked.find(x => x.p === p); if (k) return [k.from, g.rank[p]]; }
+  return [g.pos[p], g.rank[p]];
+}
+function board(now) {
+  const at = g.seats.map((_, p) => shown(p));
+  cells.forEach((d, i) => {
+    // here は、今の番(いなければ次に番が来る駒)が先頭
+    const here = at.map(([q], p) => q === i ? p : -1).filter(p => p >= 0).sort((a, b) => (a - now + g.n) % g.n - (b - now + g.n) % g.n), owner = g.start.indexOf(i);
+    d.className = 'cell' + (i % 8 ? '' : ' corner') + (here.length > 1 ? ' many' : '') + (here.includes(now) ? ' now' : '');
+    d.replaceChildren(...here.map((p, j) => {
+      const k = make('div', 'mw p' + p + (here.length > 1 ? j ? ' back b' + j : ' front' : ''));
+      if (!j) k.append(make('span', '', RANKS[at[p][1]])); // うしろの駒は印だけ(段は下の一覧と読み上げで分かる)
+      k.append(make('i', '', MARK[p])); return k;
+    }));
+    if (!here.length && owner >= 0) d.append(make('em', '', MARK[owner]));
+    d.setAttribute('aria-label', `${i + 1}番目のマス${i % 8 ? '' : '（すみ）'}${owner >= 0 ? `、${tag(owner)}のスタート` : ''}${here.map(p => `、${tag(p)}の${RANKS[at[p][1]]}`).join('')}`);
+  });
+}
+function dice() {
+  const faces = g.faces || [1, 1, 1, 1];
+  $('dice').replaceChildren(...faces.map((v, i) => {
+    const d = make('div', 'kin v' + v + (rolling ? ' roll' : '') + (g.faces ? '' : ' idle')); d.style.animationDelay = `${i * 40}ms`;
+    d.append(make('b', '', v ? '金' : ''), make('small', '', !g.faces || rolling ? '　' : faceName(v))); return d;
+  }));
+}
+function render() {
+  const over = g.winner !== null && !walk && !rolling, l = g.last, now = walk ? walk.l.p : g.winner !== null ? g.winner : g.turn;
+  board(now); dice();
+  $('turn').className = 'p' + now; $('turn').textContent = over ? '決着' : `${tag(now)}の番`;
+  const n = g.faces && !rolling ? total(g.faces) : 0, why = n && g.faces.every(x => !x) ? '全部裏！ ' : '';
+  const again = l && l.again && !g.rolled ? 'ふり直し！ ' : ''; // コンピュータがふり直した時も分かるように
+  $('say').textContent = rolling ? `${again}ころころ…` : n ? `${again}${why}${l && !g.rolled && !again ? `${tag(l.p)}は ` : ''}${n} すすむ` : '';
+  const lines = over ? g.ranking().map(({ p, place }) => `${place}位 ${tag(p)}${cpu(p) ? '（コンピュータ）' : ''}・${RANKS[g.rank[p]]}`) : walk ? [] : events();
+  if ($('ev').dataset.text !== lines.join('\n')) { $('ev').dataset.text = lines.join('\n'); $('ev').replaceChildren(...lines.map(t => make('span', '', t))); } // 同じ文は読み直させない
+  const asking = !over && !walk && !rolling && !cpu(g.turn) && g.rolled;
+  $('msg').textContent = over ? `${tag(g.winner)}の勝ちです` : rolling ? '金をふっています…' : walk ? `${again}${tag(walk.l.p)}が ${walk.l.n}すすみます` : g.rolled ? (cpu(g.turn) ? `${tag(g.turn)}（コンピュータ）：${n}すすむ` : g.left[g.turn] ? `${n}すすむ。進む？ ふり直す？` : `${n}すすむ。このまま進みます`) : cpu(g.turn) ? `${tag(g.turn)}（コンピュータ）の番です` : `${tag(g.turn)}の番です。金をふってください`;
+  $('msg').className = over ? 'fin' : '';
+  $('roll').hidden = asking; $('go').hidden = $('re').hidden = !asking;
+  $('roll').textContent = over ? 'もう一回' : '金をふる'; $('roll').disabled = lock || (!over && (cpu(g.turn) || g.rolled));
+  const left = g.left[g.turn]; $('go').disabled = lock || !left; $('re').disabled = lock || !left; $('re').textContent = `ふり直す（あと${left}回）`;
+  $('players').replaceChildren(...g.seats.map((kind, p) => {
+    const d = make('div', 'pl p' + p + (!over && p === now ? ' turn' : '')), rank = shown(p)[1];
+    d.append(make('b', '', `${tag(p)} ${kind ? KINDS[kind].replace('コンピュータ', 'CPU') : '人'}`), make('span', '', `${RANKS[rank]}（${rank + 1}/${RANKS.length}）・ふり直し${g.left[p]}`)); return d;
+  }));
+  $('info').textContent = `${g.turns}回`;
+  const names = ['弱い相手だけ', 'ふつうの相手がいる'], done = (held || rec).map((x, i) => [names[i], x]).filter(x => x[1].some(Boolean));
+  $('rec').replaceChildren(make('b', '', 'これまでの成績'), ...(done.length ? done.map(([t, x]) => make('p', 'note', `${t}：勝ち${x[0]}回・負け${x[1]}回`)) : [make('p', 'note', '人が1人で、ほかがコンピュータの対局を最後まで遊ぶと、ここに出ます。')]));
+}
+function begin(next) { award(); job++; clearTimeout(timer); lock = rolling = false; walk = held = null; g = new Mawari(next, fresh()); save(); render(); schedule(); }
+for (let i = 0; i < 4; i++) $('s' + i).replaceChildren(...KINDS.map((t, v) => { const o = make('option', '', t); o.value = v; return o; }));
+const rows = () => { for (let i = 0; i < 4; i++) $('s' + i).parentNode.hidden = i >= +$('count').value; };
+$('count').onchange = rows;
+$('new').onclick = () => { $('count').value = g.n; for (let i = 0; i < 4; i++) $('s' + i).value = i < g.n ? g.seats[i] : 2; rows(); $('setup').hidden = false; };
+$('close').onclick = () => { $('setup').hidden = true; };
+$('start').onclick = () => { $('setup').hidden = true; begin(Array.from({ length: +$('count').value }, (_, i) => +$('s' + i).value)); };
+$('roll').onclick = () => { if (lock || sync()) return; if (g.winner !== null) begin(g.seats); else if (!cpu(g.turn)) act('f'); };
+$('go').onclick = () => { if (!cpu(g.turn) && g.left[g.turn]) act('s'); };
+$('re').onclick = () => { if (!cpu(g.turn)) act('r'); };
+$('how').onclick = () => ShogiUI.sheet('あそび方', ...[
+  '将棋盤の外まわりを、金をふって出た数だけ回る すごろくです。2〜4人で遊べます。人が何人かいる時は、1台を順番にわたしてください。',
+  `金4枚をふり、1枚ごとの数を足します。表＝1、裏＝0、横に立つ＝5、上下に立つ＝10。4枚とも裏の時は、特別に ${NIL} すすみます。`,
+  'たいていは表か裏です。横に立つのは1枚につき100回に5回くらい、上下に立つのは100回に1回くらいです。',
+  '駒は歩から始まります。自分のスタートのすみを通るか、ぴったり止まると、1つ出世します。歩→香→桂→銀→角→飛→玉の順です。',
+  'ほかのすみに ぴったり止まっても、1つ出世します（玉より上はありません）。',
+  '玉になってから、自分のスタートを通るか止まると勝ちです。',
+  `金をふったら「進む」か「ふり直す」をえらびます。ふり直しは1局に${REROLL}回まで。ふり直した時は、その数でかならず進みます。`,
+  'じゃま：ほかの駒がいるマスに ぴったり止まると、その駒は 直前のすみへもどります（出世はそのまま）。すみにいる駒はもどされません。通りこすだけなら何も起こりません。',
+  'コツ：相手をもどせる時や、すみに止まれる時は進みましょう。小さい数の時に、ふり直しを使うか考えます。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), render, { tap: false });
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) sync(); });
+addEventListener('pageshow', () => sync());
+addEventListener('pagehide', () => award());
+award(); render(); schedule();
+</script>
+</body>
+</html>

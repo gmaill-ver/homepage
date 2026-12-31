@@ -362,7 +362,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -733,7 +733,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 55);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 57);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1010,4 +1010,89 @@ test('はさみ将棋: 思考は反則をしない・取れば勝ちの手をの
     }
     assert.ok(win > lose && win * 2 >= n, `${hi}対${lo}: ${win}勝${lose}敗`);
   }
+});
+
+/* ---- バッチ33: まわり将棋 ---- */
+const Mw = require('../../games/shogi/mawari.js');
+// 決まった面を出させて1手すすめる
+const mwGo = (g, faces) => { g.faces = faces; g.rolled = true; assert.ok(g.act('s')); return g.last; };
+const mwPlay = (seats, seed, pick = g => Mw.decide(g)) => { const g = new Mw.Mawari(seats, seed); while (g.winner === null) { assert.ok(g.act('f') && g.act(pick(g)), `seed ${seed}`); } return g; };
+test('まわり将棋: 金の数の合計と確率の表', () => {
+  for (const [f, n] of [[[1, 1, 1, 1], 4], [[0, 0, 0, 0], 8], [[1, 0, 0, 0], 1], [[5, 1, 0, 1], 7], [[10, 10, 5, 0], 25], [[10, 10, 10, 10], 40]]) assert.equal(Mw.total(f), n, f.join());
+  assert.equal(Mw.FACES.reduce((a, f) => a + f[1], 0), 100);
+  assert.ok(Math.abs(Mw.ODDS.reduce((a, o) => a + o[1], 0) - 1) < 1e-9 && Mw.ODDS.every(o => o[0] > 0));
+  // 全部表・全部裏の確率(8は全部裏のほかに 5+1+1+1 でも出る)
+  assert.ok(Math.abs(Mw.ODDS.find(o => o[0] === 8)[1] - (.47 ** 4 + 4 * .05 * .47 ** 3)) < 1e-9);
+});
+test('まわり将棋: 確率の実測が表と合う・同じ種なら同じ', () => {
+  const g = new Mw.Mawari([0, 2], 99), faces = {}, sums = {}, K = 100000;
+  for (let i = 0; i < K; i++) { const f = g.throwGold(); for (const v of f) faces[v] = (faces[v] || 0) + 1; const n = Mw.total(f); sums[n] = (sums[n] || 0) + 1; }
+  for (const [v, p] of Mw.FACES) assert.ok(Math.abs(faces[v] / (4 * K) - p / 100) < .004, `${v}: ${faces[v] / (4 * K)}`);
+  for (const [n, p] of Mw.ODDS) assert.ok(Math.abs((sums[n] || 0) / K - p) < .006, `${n}: ${(sums[n] || 0) / K} ${p}`);
+  const a = mwPlay([2, 1, 2], 1234), b = mwPlay([2, 1, 2], 1234), c = mwPlay([2, 1, 2], 1235);
+  assert.deepEqual([a.log, a.pos, a.rank, a.winner], [b.log, b.pos, b.rank, b.winner]); assert.notEqual(a.log + a.pos, c.log + c.pos);
+  const r = new Mw.Mawari([2, 1, 2], 1234, a.log); assert.deepEqual([r.log, r.pos, r.rank, r.winner, r.left, r.state], [a.log, a.pos, a.rank, a.winner, a.left, a.state]);
+});
+test('まわり将棋: 進み方・出世・すみ・勝ち', () => {
+  assert.deepEqual([2, 3, 4].map(n => new Mw.Mawari(Array(n).fill(0)).pos), [[0, 16], [0, 8, 16], [0, 8, 16, 24]]);
+  let g = new Mw.Mawari([0, 0]); let l = mwGo(g, [1, 1, 1, 0]); assert.deepEqual([g.pos[0], g.rank[0], g.turn, l.lap, l.bonus], [3, 0, 1, 0, false]);
+  // ほかのすみに ぴったり: 出世。通りこすだけでは出世しない
+  g.turn = 0; g.pos[0] = 5; l = mwGo(g, [1, 1, 1, 0]); assert.deepEqual([g.pos[0], g.rank[0], l.bonus], [8, 1, true]);
+  g.turn = 0; g.pos[0] = 15; mwGo(g, [1, 1, 0, 0]); assert.deepEqual([g.pos[0], g.rank[0]], [17, 1]);
+  // 自分のスタートを通る・ぴったり止まる: どちらも1つだけ出世
+  g.turn = 0; g.pos[0] = 30; l = mwGo(g, [5, 0, 0, 0]); assert.deepEqual([g.pos[0], g.rank[0], l.lap, l.bonus], [3, 2, 1, false]);
+  g.turn = 0; g.pos[0] = 27; l = mwGo(g, [5, 0, 0, 0]); assert.deepEqual([g.pos[0], g.rank[0], l.lap, l.bonus], [0, 3, 1, false]);
+  // 2番のスタートは16。0は「ほかのすみ」
+  g.turn = 1; g.pos[1] = 14; mwGo(g, [1, 1, 0, 0]); assert.deepEqual([g.pos[1], g.rank[1]], [16, 1]);
+  // 大きい数で 自分のスタートを2回通る
+  g.turn = 0; g.pos[0] = 30; g.rank[0] = 0; l = mwGo(g, [10, 10, 10, 5]); assert.deepEqual([g.pos[0], g.rank[0], l.lap], [1, 2, 2]);
+  // 玉より上はない。玉で通れば勝ち(駒はスタートに置く)
+  g.turn = 0; g.pos[0] = 5; g.rank[0] = Mw.KING; mwGo(g, [1, 1, 1, 0]); assert.deepEqual([g.rank[0], g.winner], [Mw.KING, null]);
+  g.turn = 0; g.pos[0] = 30; mwGo(g, [5, 0, 0, 0]); assert.deepEqual([g.winner, g.pos[0]], [0, 0]); assert.ok(!g.act('f')); assert.deepEqual(g.ranking()[0], { p: 0, place: 1 });
+  // 飛から すみにぴったりで玉になるだけでは勝たない
+  g = new Mw.Mawari([0, 0]); g.rank[0] = 5; g.pos[0] = 6; mwGo(g, [1, 1, 0, 0]); assert.deepEqual([g.rank[0], g.winner], [6, null]);
+});
+test('まわり将棋: じゃま(直前のすみへ・すみは安全・通りこしは何もなし)', () => {
+  const at = (pos, faces = [1, 1, 1, 0]) => { const g = new Mw.Mawari([0, 0, 0, 0]); g.pos = pos; g.rank = [0, 3, 0, 0]; return [g, mwGo(g, faces)]; };
+  let [g, l] = at([10, 13, 20, 13]); assert.deepEqual([g.pos, g.rank[1], l.knocked.map(k => [k.p, k.from, k.to])], [[13, 8, 20, 8], 3, [[1, 13, 8], [3, 13, 8]]]);
+  [g, l] = at([10, 12, 20, 25]); assert.deepEqual([g.pos, l.knocked], [[13, 12, 20, 25], []]); // 通りこし
+  [g, l] = at([5, 8, 8, 25]); assert.deepEqual([g.pos, l.knocked], [[8, 8, 8, 25], []]); // すみにいる駒はもどされない
+});
+test('まわり将棋: ふり直しは1局に3回・その数で進む・順番のまちがいは受けつけない', () => {
+  const g = new Mw.Mawari([0, 0], 5);
+  assert.ok(!g.act('s') && !g.act('r') && !g.act('x') && g.log === '');
+  for (let i = 0; i < 3; i++) { assert.ok(g.act('f') && !g.act('f') && g.act('r')); assert.equal(g.last.n, Mw.total(g.faces)); assert.ok(g.last.again && !g.rolled); assert.equal(g.turn, 1); assert.ok(g.act('f') && g.act('s')); }
+  assert.deepEqual(g.left, [0, 3]); assert.ok(g.act('f') && !g.act('r') && g.act('s')); assert.equal(g.left[0], 0);
+});
+test('まわり将棋: コンピュータは期待値で考える', () => {
+  const g = new Mw.Mawari([2, 2], 3); g.pos = [5, 20]; g.rolled = true; g.faces = [1, 1, 1, 0]; // すみにぴったり
+  assert.equal(Mw.decide(g, 2), 's'); assert.equal(Mw.decide(g, 1), 's');
+  g.pos = [1, 20]; g.faces = [1, 0, 0, 0]; assert.equal(Mw.decide(g, 1), 'r');
+  g.left[0] = 0; assert.equal(Mw.decide(g, 2), 's');
+  g.left[0] = 3; g.rank[0] = Mw.KING; g.pos[0] = 30; g.faces = [1, 1, 0, 0]; assert.equal(Mw.decide(g, 2), 's'); // 勝てる
+});
+test('まわり将棋: かならず終わる(2〜4人 各500局)・先の人にかたよらない', () => {
+  for (const [n, max, lo, hi] of [[2, 160, .45, .57], [3, 220, .27, .42], [4, 260, .19, .33]]) {
+    let sum = 0, most = 0; const wins = Array(n).fill(0);
+    for (let i = 1; i <= 500; i++) { const g = mwPlay(Array(n).fill(2), i * 7919); sum += g.turns; most = Math.max(most, g.turns); wins[g.winner]++; }
+    console.log(`まわり将棋 ${n}人: 平均${(sum / 500).toFixed(1)}回 最大${most}回 勝ち ${wins.join('/')}`);
+    assert.ok(most <= max && sum / 500 < max / 2, `${n}人 ${sum / 500} ${most}`);
+    for (const w of wins) assert.ok(w / 500 > lo && w / 500 < hi, `${n}人 ${wins.join()}`);
+  }
+});
+test('まわり将棋: 直前の出来事は次の駒が動くまで残る・知らせた局の番号を保存できる', () => {
+  const g = new Mw.Mawari([0, 0], 5); assert.ok(g.act('f') && g.act('r')); const l = g.last; assert.ok(l.again);
+  assert.ok(g.act('f')); assert.equal(g.last, l); assert.ok(g.act('s')); assert.notEqual(g.last, l); assert.ok(!g.last.again);
+  assert.deepEqual(new Mw.Mawari([0, 0], 5, 'frf').last, l);
+  assert.equal(Mw.readMawari('{"seats":[0,2],"seed":7,"told":7}').told, 7);
+});
+test('まわり将棋: こわれた保存でも開く・とちゅうから続く・バッジ', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"seats":7,"log":5,"rec":5}', '{"seats":[0,9],"seed":4,"log":"f"}', '{"seats":[0],"seed":4}', '{"seats":[0,2],"seed":-1,"log":"fs","rec":[[-1,1.5]]}']) {
+    const r = Mw.readMawari(t); assert.deepEqual(r, { seats: [0, 2], seed: 0, log: '', counted: 0, told: 0, rec: [[0, 0], [0, 0]] }, String(t));
+  }
+  const r = Mw.readMawari('{"seats":[0,1,2],"seed":77,"log":"fsfzzz","counted":3,"rec":[[2,1],[0,4]]}');
+  assert.deepEqual(r, { seats: [0, 1, 2], seed: 77, log: 'fsf', counted: 3, told: 0, rec: [[2, 1], [0, 4]] }); assert.equal(Mw.readMawari('{"seats":[0,2],"seed":7,"log":7}').log, '');
+  assert.deepEqual(Badge.readLog('{"mawari":["0","k","7",1]}').mawari, ['0', 'k']); assert.deepEqual(Badge.readLog('{"hasami":["1"]}').mawari, []);
+  const got = mawari => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ mawari })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got([]), []); assert.deepEqual(got(['0']), ['mawari1']); assert.deepEqual(got(['1', 'k']), ['mawari1', 'mawari4']);
 });

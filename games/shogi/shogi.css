@@ -332,3 +332,42 @@ body.mini{--c:min(17.4vw,88px,9.6dvh);--w:calc(var(--c)*5 + 4px)}
 .sq.gone{background:#f3c4b0}
 .sq.gone .pc{opacity:.35}
 .stand .need{flex:none;font-size:13px;font-weight:700;color:#5a4a2a;padding:0 4px}
+
+/* まわり将棋: 外まわり32マスと、まん中の金。マスは div(ボタンの見た目を持たない) */
+body.mawari{--c:min(10.4vw,56px,6.4dvh);--w:calc(var(--c)*9 + 4px)}
+.mawari #board{display:grid;width:var(--w);grid-template-columns:repeat(9,var(--c));grid-template-rows:repeat(9,var(--c));background:var(--bd,#ecca8a);border:2px solid var(--edge,#8a6a38);border-radius:3px}
+.mawari .cell{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;min-width:0;min-height:0;overflow:hidden;border:.5px solid var(--line,#9a7b48)}
+.mawari .cell.corner{background:var(--last,#f5dfae)}
+.mawari .cell.now{box-shadow:inset 0 0 0 2px #a03018}
+.mawari .cell em{font-style:normal;font-size:calc(var(--c)*.4);opacity:.35}
+.mawari .mw{display:flex;flex-direction:column;align-items:center;justify-content:center;width:90%;height:94%;clip-path:polygon(50% 0,86% 18%,100% 100%,0 100%,14% 18%);color:#1d140a;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;line-height:1;font-size:calc(var(--c)*.46);padding-top:8%}
+.mawari .mw i{font-style:normal;font-size:.62em;line-height:1}
+.mawari .many{position:relative;justify-content:flex-start}
+.mawari .mw.front{width:72%;font-size:calc(var(--c)*.46);position:relative;z-index:1}
+.mawari .mw.back{position:absolute;right:0;width:32%;height:33.3%;padding:0;clip-path:none;border:1px solid var(--line,#9a7b48);font-size:calc(var(--c)*.45)}
+.mawari .mw.b1{top:0}.mawari .mw.b2{top:33.3%}.mawari .mw.b3{top:66.6%}
+.mawari .mw.p0,.mawari .pl.p0{background:#f7bcae}.mawari .mw.p1,.mawari .pl.p1{background:#bdd8f5}.mawari .mw.p2,.mawari .pl.p2{background:#c3e5b6}.mawari .mw.p3,.mawari .pl.p3{background:#e0caf0}
+.mawari #mid{grid-column:2/9;grid-row:2/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--c)*.12);min-width:0;min-height:0;overflow:hidden;text-align:center}
+.mawari #turn{padding:2px 14px;border-radius:14px;font-size:calc(var(--c)*.5);color:#1d140a}
+.mawari #turn.p0{background:#f7bcae}.mawari #turn.p1{background:#bdd8f5}.mawari #turn.p2{background:#c3e5b6}.mawari #turn.p3{background:#e0caf0}
+.mawari #dice{display:flex;gap:calc(var(--c)*.2)}
+.mawari .kin{display:flex;flex-direction:column;align-items:center;width:calc(var(--c)*1.2)}
+.mawari .kin b{display:flex;align-items:center;justify-content:center;width:calc(var(--c)*1.05);height:calc(var(--c)*1.2);clip-path:polygon(50% 0,86% 18%,100% 100%,0 100%,14% 18%);background:#e8b93c;color:#3a2600;font:700 calc(var(--c)*.6)/1 "Hiragino Mincho ProN","Yu Mincho",serif}
+.mawari .kin small{font-size:12px;line-height:1.4}
+.mawari .kin.v0 b{background:#a8833f}
+.mawari .kin.v5 b{transform:rotate(90deg);background:#f6d25a;box-shadow:inset 0 0 0 3px #a03018}
+.mawari .kin.v10 b{width:calc(var(--c)*.55);background:#f6d25a;box-shadow:inset 0 0 0 3px #a03018}
+.mawari .kin.idle{opacity:.5}
+.mawari .kin.roll b{animation:kin .3s linear infinite}
+@keyframes kin{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-30%) rotate(180deg) scaleY(.3)}100%{transform:translateY(0) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mawari .kin.roll b{animation:none}}
+.mawari #say{font-size:calc(var(--c)*.5);font-weight:700;min-height:1.3em}
+.mawari #ev{display:flex;flex-direction:column;font-size:max(12px,calc(var(--c)*.34));line-height:1.35;color:#8a2f18;font-weight:700;min-height:2.7em}
+.mawari #play button[hidden]{display:none}
+.mawari #players{width:min(100%,520px);display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}
+.mawari .pl{min-width:0;padding:3px 6px;border-radius:8px;border:2px solid transparent;font-size:12px;line-height:1.4;color:#1d140a}
+.mawari .pl.turn{border-color:#a03018}
+.mawari .pl b,.mawari .pl span{display:block}
+.mawari .panel .note{margin:2px 0}
+.mawari label[hidden]{display:none}
+:root[data-text=large] .mawari .pl{font-size:13.5px}
