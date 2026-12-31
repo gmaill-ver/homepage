@@ -322,3 +322,8 @@ body.mini{--c:min(17.4vw,88px,9.6dvh);--w:calc(var(--c)*5 + 4px)}
 /* 盤を見る練習 */
 .eye #msg.ask{min-height:30px;font-size:19px;line-height:1.4}:root[data-text=large] .eye #msg.ask{font-size:21px}
 .eye .row[hidden]{display:none}
+
+/* 勝ち切る練習 */
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
+.fgrid button{min-width:0;padding:6px 2px;line-height:1.35}.fgrid small{display:block;font-size:12px;color:#5a675f}
+.fgrid .ok{background:#dff0dc;border-color:#8fbf98}.fgrid .now{outline:3px solid #d5a548;outline-offset:-1px}
