@@ -302,7 +302,7 @@ class View {
     if (f) { const k = Math.sin(Math.PI * (now - f.t) / f.d) * .38; p.x += clamp(f.x - o.x, -1, 1) * k; p.y += clamp(f.y - o.y, -1, 1) * k; }
     return p;
   }
-  marks(o, x, y, T) { const l = []; if (o.sleep > 0) l.push('💤'); if (o.conf > 0) l.push('💫'); if (o.stop > 0 || o.root > 0) l.push('⛓️'); if (o.down > 0 || o.daze > 0) l.push('💫'); if (o.calm > 0) l.push('💕'); if (o.bait > 0) l.push('🍪'); l.forEach((e, i) => this.emoji(e, x + T * (.32 - i * .34), y - T * .36, T * .34)); }
+  marks(o, x, y, T) { const l = []; if (o.sleep > 0) l.push('💤'); if (o.conf > 0) l.push('💫'); if (o.stop > 0 || o.root > 0) l.push('⛓️'); if (o.down > 0 || o.daze > 0) l.push('💫'); if (o.calm > 0) l.push('💕'); if (o.bait > 0) l.push('🍪'); if (o.te !== undefined && !o.ally) l.unshift(DungeonData.JANKEN[o.te]); l.forEach((e, i) => this.emoji(e, x + T * (.32 - i * .34), y - T * .36, T * .34)); }
   hero(now, mid, T) {
     const c = this.c, p = this.g.s.p, veil = p.veil > 0 ? .55 : undefined, o = this.sp.get(0), b = this.bumped(0, o, now), [x, y] = mid(b.x, b.y), u = T / 16, f = this.blink(0, now);
     this.oval(x, y + u * 6.5, 7, 3, '#000', 0, .34); this.oval(x, y + u * 6.5, 8, 3, p.poison > 0 ? '#c58bff' : '#ffecb4', 1);
