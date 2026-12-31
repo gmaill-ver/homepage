@@ -848,7 +848,7 @@ const HELP = [
     ['うらの冒険', '15階の大魔王をたおすと、16階から始まる「うらの冒険」で遊べます。21階から「ゆめの我が家」、31階から「おもいでの我が家」、41階から「これからの我が家」。'],
     ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数、今日の最高点、とびらの印だけが、この端末に のこります。とちゅうで とじると、その回は おわりです。おわった後の「挑戦状を 送る」で、同じ地形の冒険を 家族に リンクで 送れます。「今日の ちょこっと冒険」は、その日は みんな 同じ職業・同じ地形です。「とびら帳」には、とおって やりとげた とびらが 職業ごとに のこります。'],
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
-    ['あそび小屋', '絵あわせ・ほこりたたき・おとまねが遊べます。1日1回、つぎの冒険の おこづかいが もらえます。'],
+    ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・にもつはこびが遊べます。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
     ['道場の問題を つくる', 'ちえの道場の 窓から つくれます。かべ・主人公・階段・敵・道具を 置いて、「ためす」で じぶんで とけたら、20問まで のこせて、リンクで 家族に 送れます。リンクに 入るのは 問題と 名前だけです。'],
     ['ゆうびんポスト', '毎日 3通の おねがいが とどきます。その日に おえた冒険の 合計で かなうと、「おれい券」が もらえます。'],
@@ -1019,7 +1019,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo)), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo)), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1055,6 +1055,41 @@ function song() { // おとまね: 光った順に タップする
   const over = (n, right) => { mine = false; info.replaceWith(toyDone('song', n, (a, b) => a > b, n >= 20 ? 'ぜんぶ まねできた！ すごい耳！' : `おしまい！ ${n}回 まねできたよ。${right !== undefined ? `（つぎは「${MON[who[right]].n}」）` : ''}`)); foot.replaceChildren(btn('もう一度', song, 'go'), btn('あそび小屋へ', toyhouse)); };
   open([head('🐸', 'おとまね'), info, h('div', { className: 'cells two' }, ...pads), foot], toyhouse); setTimeout(turn, 500);
 }
+// ---- にもつはこび ---- とけた問題の、おした回数の いちばん少ない数だけ のこす(dg.push)。とちゅうの盤は のこさない
+const Push = typeof DungeonPush === 'undefined' ? null : DungeonPush, pushBest = q => whole(ownLog('dg.push')[q.id]);
+function pushHome() {
+  toyN++; const l = Push.PUSH, n = l.filter(q => pushBest(q)).length, star = l.filter(q => pushBest(q) && pushBest(q) <= q.best).length;
+  open([head('📦', 'にもつはこび'), h('p', {}, 'たるを おして、ぜんぶの たるを 目じるしの上へ。たるは おすだけで、ひっぱれません。2つ いっぺんにも おせません。'), h('p', { className: 'goal' }, `とけた ${n} / ${l.length}　★ ${star}`),
+    h('div', { className: 'cells pushes' }, ...l.map((q, i) => { const b = pushBest(q), s = b ? b <= q.best ? '★' : '✓' : '', e = h('button', { className: b ? 'ok' : '', onclick: () => pushPlay(i) }, h('b', {}, `${i + 1}`), h('small', {}, s || '　')); e.setAttribute('aria-label', `${i + 1}. ${q.n}：${b ? `とけた。おした回数 ${b}回${s === '★' ? '、いちばん少ない' : ''}` : 'まだ'}`); return e; })),
+    h('p', { className: 'dim' }, '✓は とけた問題、★は いちばん少ない回数で とけた問題です。どの問題からでも 遊べます。'), btns(btn('あそび小屋へ', toyhouse))], toyhouse);
+}
+function pushPlay(i) {
+  const me = ++toyN, q = Push.PUSH[i], first = Push.room(q), me2 = whoami(), back = []; let r = first, over = false, say = '';
+  const info = h('p', { role: 'status', className: 'pinfo' }), grid = h('div', { className: 'push' }), foot = h('div', {}); grid.style.gridTemplateColumns = `repeat(${r.w},1fr)`; grid.style.maxWidth = `min(${r.w * 46}px,max(${r.w * 28}px,calc((88dvh - var(--rest)) * ${(r.w / r.h).toFixed(3)})))`; // 十字ボタンまで 1画面に 入るように
+  const live = () => me === toyN && !$('over').hidden && grid.isConnected;
+  const cells = [...Array(r.w * r.h)].map((_, c) => { const wall = r.wall.includes(c), b = h(wall ? 'i' : 'button', { className: wall ? 'wall' : '' }); if (!wall) { b.tabIndex = -1; b.onclick = () => tap(c); } return b; }); grid.replaceChildren(...cells);
+  const undo = btn('1つ もどす', () => { if (over || !back.length) return; r = back.pop(); say = ''; Snd.play('card'); draw(); }), again = btn('はじめから', () => { if (over || !back.length || r === first) return; back.push(r); r = first; say = 'はじめに もどしたよ。「1つ もどす」で とりけせます。'; Snd.play('card'); draw(); });
+  const pad = h('div', { className: 'ppad' }, ...[['up', '↑', 'うえ'], ['left', '←', 'ひだり'], ['right', '→', 'みぎ'], ['down', '↓', 'した']].map(([d, t, n]) => { const b = h('button', { className: d, onclick: () => go(d) }, t); b.setAttribute('aria-label', n); return b; }));
+  const draw = () => {
+    for (let c = 0; c < cells.length; c++) { const e = cells[c]; if (e.className === 'wall') { e.setAttribute('aria-hidden', 'true'); continue; } const box = r.box.includes(c), goal = r.goal.includes(c), man = r.p === c;
+      const k = `${goal ? 'goal' : ''}${box ? ' tub' : ''}${man ? ' man' : ''}`.trim(); if (e.dataset.k === k) continue; e.dataset.k = k; e.className = k; e.replaceChildren(...(man ? [face(pref.av)] : [])); e.setAttribute('aria-label', `${Math.floor(c / r.w)}だん ${c % r.w}れつ：${[man ? 'じぶん' : '', box ? 'たる' : '', goal ? '目じるし' : ''].filter(Boolean).join('と ') || 'ゆか'}`); }
+    info.textContent = `おした ${r.n}回（めざせ ${q.best}回） のこり ${r.box.filter(b => !r.goal.includes(b)).length}こ`; hint.textContent = say || (Push.stuck(r) ? 'すみに 入った たるは もう うごかせません。「1つ もどす」で もどれるよ。' : ''); undo.disabled = !back.length; again.disabled = r === first; walk.textContent = say ? '' : `${Math.floor(r.p / r.w)}だん ${r.p % r.w}れつ`; sure = false; quit.textContent = 'やめる';
+  };
+  const hint = h('p', { role: 'status', className: 'dim phint' }), walk = h('span', { role: 'status', className: 'pwalk' }); let sure = false;
+  const quit = btn('やめる', () => { if (!over && r !== first && !sure) { sure = true; quit.textContent = 'ほんとうに？'; guard(); return; } pushHome(); });
+  const set = n => { back.push(r); if (back.length > 2000) back.shift(); const push = n.n > r.n, on = push && n.box.some(b => n.goal.includes(b) && !r.box.includes(b)); r = n; say = ''; Snd.play(on ? 'friend' : push ? 'pop' : 'step'); draw(); if (Push.done(r)) finish(); };
+  const go = d => { if (over || !live()) return; const n = Push.step(r, d); if (n) return set(n); say = r.box.includes(r.p + Push.DIR[d][0] + Push.DIR[d][1] * r.w) ? 'その たるは、そっちへは おせません。' : ''; draw(); };
+  const tap = c => { if (over || !live() || c === r.p) return; const d = Object.keys(Push.DIR).find(k => r.p + Push.DIR[k][0] + Push.DIR[k][1] * r.w === c); if (d) return go(d); if (r.box.includes(c)) { say = 'となりに 立つと おせるよ。'; return draw(); } const p = Push.path(r, c); if (!p) { say = 'そこへは まだ 行けません。'; return draw(); } let n = r; for (const k of p) n = Push.step(n, k); set(n); };
+  const finish = () => { // とけた
+    over = true; walk.textContent = ''; const old = pushBest(q), mine = me2 === whoami(); if (mine && (!old || r.n < old)) ownLog('dg.push', o => { o[q.id] = r.n; });
+    const text = `とけた！ ${r.n}回 おしたよ。${r.n <= q.best ? '★ いちばん少ない回数！' : `いちばん少ないのは ${q.best}回。`}`; info.replaceWith(mine ? toyDone('push', 0, () => false, text) : h('p', { className: 'goal', role: 'status' }, text)); hint.textContent = !mine ? '遊んでいる人が かわったので、記録は しませんでした。' : old && r.n < old ? `まえより ${old - r.n}回 少なくなった！` : ''; for (const e of cells) if (e.onclick) e.disabled = true;
+    const next = Push.PUSH[i + 1]; foot.replaceChildren(btns(next ? btn('つぎの問題', () => pushPlay(i + 1), 'go') : null, btn('もう一度', () => pushPlay(i)), btn('問題の一覧へ', pushHome))); guard();
+  };
+  foot.replaceChildren(h('div', { className: 'pctl' }, pad, h('div', { className: 'pbtn' }, undo, again, quit)));
+  open([head('📦', `${i + 1}. ${q.n}`), info, grid, hint, walk, foot], null); draw(); guard(); pushKey = d => { if (live() && !over) { go(d); return true; } return false; };
+}
+let pushKey = null;
+document.addEventListener('keydown', e => { const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]; if (k && pushKey && !e.metaKey && !e.ctrlKey && !e.altKey && !$('over').hidden && pushKey(k)) e.preventDefault(); });
 // ---- ちえの道場 ---- 記録は この端末の中だけ(dg.dojo)
 const dojoDone = id => (ownLog('dg.dojo')[id] === 1 ? 1 : 0);
 function dojo() {
