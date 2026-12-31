@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>頭の中で動かす</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory read">
+<nav><a href="./">← 将棋</a><h1>頭の中で動かす</h1><span id="info"></span></nav>
+<div class="score"><div><span>手の数</span><b id="long">—</b></div><div><span>正解</span><b id="count">0</b></div><div><span>まちがい</span><b id="miss">0/3</b></div></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<ol id="moves" aria-label="頭の中で進める手"></ol>
+<div class="row" id="choices"></div>
+<span id="step" role="status"></span>
+<div class="row" id="walk" hidden><button id="back">◀ 前の手</button><button id="fwd">次の手 ▶</button></div>
+<div class="row"><button class="go" id="go">始める</button><button id="quit" hidden>やめる</button></div>
+<div class="panel"><b>これまでの記録</b><div id="best" class="phases"></div><div id="last" class="recent"></div><p class="note">盤の下に書いてある手を、盤を動かさずに、頭の中だけで進めます。進めたあとの、マスにいる駒や持ち駒の数を答えてください。とちゅうで取られた駒を聞くこともあります。同じ駒がほかにも行ける時だけ、（　）の中に、もといたマスを書いています。取った駒は書いていないので、盤を見て考えてください。先手は▲、後手は△です。盤の「杏」は成香、「圭」は成桂、「全」は成銀、「馬」は成った角、「龍」は成った飛車です。</p><p class="note">2手から始まり、3問正解するごとに1手ふえて、8手までのびます。時間の制限はありません。答えたあとは、1手ずつ盤で確かめられます。まちがい3回で終わりです。とちゅうで閉じた時は、そこまでの数が残ります。この端末の中だけに保存しています。</p></div>
+<div class="row"><a class="btn" href="memory.html">盤をおぼえる</a><a class="btn" href="eye.html">盤を見る練習</a><button id="look">設定</button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="eye.js"></script>
+<script src="read.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { LIFE, build, after, readRead } = ShogiRead;
+const KEY = 'shogi-read';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readRead(t); };
+const FIRST = { g: new Shogi.Game(), last: null };
+// state: idle=始める前 play=考え中 wait=答えを見せている end=終わり
+let state = 'idle', q = null, solved = 0, miss = 0, picked = null, at = 0, used = new Set(), note = '「始める」を押すと、問題が出ます';
+const HOLD = 500; let since = 0, was = ''; const calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで先へ進まないように)
+const running = () => state === 'play' || state === 'wait', right = () => picked === q.ans;
+function next() { q = build(solved + 1, Math.random, used); picked = null; at = 0; state = 'play'; since = Date.now(); note = q.ask; $('step').textContent = ''; render(); $('choices').children[0].focus({ preventScroll: true }); }
+function start() { solved = miss = 0; used = new Set(); $('flash').classList.remove('go'); next(); scrollTo({ top: 0 }); }
+function finish(why) {
+  state = 'end'; const s = stored(), record = solved > s.best; if (record) s.best = solved;
+  s.last.push({ t: Date.now(), n: solved }); s.last = s.last.slice(-20); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  note = `${why}　${solved}問正解しました${record ? '。新記録です' : ''}`; ShogiUI.play(solved ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  if (solved) ShogiBadge.note(solved >= 10 ? { yomu: solved >= 20 ? '20' : '10' } : {}); render();
+}
+function choose(i) {
+  if (state !== 'play' || !calm()) return;
+  picked = i; state = 'wait'; at = q.kind === 'took' ? q.step : q.n; // 取られた駒は、取られるすぐ前の盤で見せる
+  if (right()) solved++; else miss++;
+  note = right() ? `正解です。${q.list[q.ans]}` : `ちがいました。答えは ${q.list[q.ans]}`; ShogiUI.play(right() ? 'check' : 'lose'); render(); $('go').focus({ preventScroll: true });
+}
+function walk(d) { const to = at + d; if (state !== 'wait' && state !== 'end' || !q || to < 0 || to > q.n) return; at = to; if (d > 0) ShogiUI.play('move'); render(); $('step').textContent = at ? `${at}手目 ${q.text[at - 1]}` : 'はじめの盤'; }
+function render() {
+  if (was !== state) { was = state; since = Date.now(); }
+  const open = !!q && (state === 'wait' || state === 'end'), p = q ? after(q, at) : FIRST;
+  ShogiUI.draw({ g: p.g, view: 1, last: at ? p.last : null, names: ['▲先手', '△後手'], turn: 0, onSq: () => {}, onHand: () => {} });
+  if (q && q.kind !== 'hand') { const e = $('board').children[q.sq]; e.classList.add(open ? 'jg' : 'jb'); e.setAttribute('aria-label', e.getAttribute('aria-label') + '、聞かれているマス'); }
+  $('msg').textContent = note; $('msg').className = state === 'end' ? 'fin' : 'ask';
+  $('long').textContent = q ? `${q.n}手` : '—'; $('count').textContent = solved; $('miss').textContent = `${miss}/${LIFE}`; $('info').textContent = running() ? `${solved + miss + (state === 'play' ? 1 : 0)}問目` : '';
+  $('moves').hidden = !q; $('moves').replaceChildren(...(q ? q.text : []).map((t, i) => { const e = make('li', open && i < at ? i === at - 1 ? 'now' : 'done' : '', t); if (open && i === at - 1) e.setAttribute('aria-current', 'step'); return e; }));
+  $('choices').hidden = !q || state === 'end'; $('choices').replaceChildren(...(q ? q.list : []).map((t, i) => { const no = open && i === picked && !right(), b = make('button', open && i === q.ans ? 'go' : no ? 'no' : '', t); if (no) b.setAttribute('aria-label', `${t}、まちがい`); b.disabled = open; b.onclick = () => choose(i); return b; }));
+  $('walk').hidden = !open; $('back').disabled = at <= 0; $('fwd').disabled = !q || at >= q.n;
+  $('go').hidden = state === 'play'; $('go').textContent = state === 'wait' ? miss >= LIFE ? '結果を見る' : '次へ' : state === 'end' ? 'もう一回' : '始める'; $('quit').hidden = !running() || state === 'wait' && miss >= LIFE;
+  const s = stored(), d = make('div'); d.append(make('span', '', 'いちばん多く正解した数'), make('b', '', s.best ? `${s.best}問` : '—')); $('best').replaceChildren(d);
+  $('last').replaceChildren(...s.last.slice(-5).reverse().map(x => { const d = new Date(x.t); return make('div', '', `${d.getMonth() + 1}/${d.getDate()}　${x.n}問`); }));
+}
+$('go').onclick = () => { if (!calm()) return; if (state === 'wait') { if (miss >= LIFE) finish('おわりです。'); else next(); } else if (!running()) start(); };
+$('back').onclick = () => walk(-1); $('fwd').onclick = () => walk(1);
+$('quit').onclick = () => { if (calm() && running()) finish('ここまで。'); };
+ShogiUI.settingButton($('look'), () => render(), { tap: false, voice: false });
+// とちゅうで閉じた時も、正解した数を残す
+addEventListener('pagehide', () => { if (running() && solved) finish('ここまで。'); });
+render();
+</script>
+</body>
+</html>

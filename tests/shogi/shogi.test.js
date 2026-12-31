@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 63);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 65);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1241,4 +1241,27 @@ test('盤をおぼえる: こわれた保存・バッジ・入口', () => {
   const got = memory => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ memory })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
   assert.deepEqual(got(['5', 3]), []); assert.deepEqual(got(['10']), ['memory10']); assert.deepEqual(got(['20']), ['memory10', 'memory20']);
   assert.ok(readFileSync(dir + 'eye.html', 'utf8').includes('href="memory.html"'));
+});
+const Rd = require(dir + 'read.js');
+test('頭の中で動かす: 答えは手を進めた局面どおり・手は指せる手で1つに決まる・答えは1つ・1手ずつふえる', () => {
+  const r = ouRnd(97531), kinds = {}, spots = [0, 0, 0, 0], easy = {}, see = { at: 0, took: 0 }; let none = 0, long = 0; const UP = { 歩成: 'と', 香成: '成香', 桂成: '成桂', 銀成: '成銀', 角成: '馬', 飛成: '龍' };
+  for (let stage = 1; stage <= 26; stage++) for (let k = 0; k < 60; k++) {
+    const q = Rd.build(stage, r), { g } = Eye.position(q.i, q.at), first = [...g.board], n = Math.min(2 + Math.floor((stage - 1) / 3), 8), cap = []; kinds[q.kind] = (kinds[q.kind] || 0) + 1; spots[q.ans]++;
+    assert.equal(q.n, n); assert.equal(q.moves.length, n); assert.equal(q.text.length, n); assert.equal(new Set(q.list).size, q.list.length); assert.ok(q.ask.startsWith(q.kind === 'took' ? `${q.step + 1}手目で、` : `${n}手のあと、`));
+    q.moves.forEach((m, j) => { assert.ok(g.legal().includes(m)); assert.ok(q.text[j].startsWith(g.side > 0 ? '▲' : '△') && !/undefined|NaN|同/.test(q.text[j]), q.text[j]); assert.equal(/打$/.test(q.text[j]), (m & 127) > 80); assert.equal(g.legal().filter(x => Rd.write(g, x) === q.text[j]).length, 1, q.text[j]); cap.push(g.board[m >> 7 & 127]); g.play(m); }); if (n > 2 && q.kind !== 'hand') { long++; if (q.list[q.ans] === Rd.piece(first[q.sq])) see[q.kind]++; }
+    assert.deepEqual([...Rd.after(q, n).g.board], [...g.board]); assert.deepEqual([...Rd.after(q, 0).g.board], first);
+    if (q.kind === 'at') {
+      assert.equal(q.list.length, 4); assert.equal(q.list[q.ans], Rd.piece(g.board[q.sq])); assert.ok(q.ask.includes(Rd.place(q.sq))); assert.notEqual(q.sq, q.moves[n - 1] >> 7 & 127); if (!g.board[q.sq]) none++; if (q.list.includes('何もない')) assert.equal(q.list[3], '何もない');
+      let guess = '何もない'; for (const x of q.text) if (x.slice(1, 3) === Rd.place(q.sq)) { const t = x.slice(3).replace(/\(.*|打/g, ''); guess = x[0] + (UP[t] || t); } easy[n] = easy[n] || [0, 0]; easy[n][1]++; if (guess === q.list[q.ans]) easy[n][0]++; // 文だけを読む人の答え
+    } else if (q.kind === 'took') { assert.ok(cap[q.step]); assert.equal(q.list[q.ans], Rd.piece(cap[q.step])); assert.equal(q.sq, q.moves[q.step] >> 7 & 127); assert.equal(q.list.length, 4); assert.ok(q.list.every(x => x[0] === q.list[0][0] && !/玉|何もない/.test(x))); }
+    else { const c = g.hand[q.side > 0 ? 0 : 1][q.type]; assert.equal(q.list[q.ans], c + '枚'); assert.ok(q.list.length >= 2 && q.list.every(x => parseInt(x) <= [0, 18, 4, 4, 4, 4, 2, 2][q.type])); assert.ok(q.ask.includes((q.side > 0 ? '▲' : '△') + 'の持ち駒の' + Rd.NAME[q.type])); }
+  }
+  assert.ok(kinds.at > 500 && kinds.hand > 250 && kinds.took > 100, JSON.stringify(kinds)); assert.ok((see.at + see.took) / long < .47, '見えている駒が答え ' + JSON.stringify(see) + long); assert.ok(none / kinds.at < .5, '何もない ' + none); assert.ok(Math.max(...spots) < 1560 * .45, spots.join()); for (const n in easy) if (n > 2) assert.ok(easy[n][0] / easy[n][1] < .72, '文だけで解ける ' + n + ' ' + easy[n]);
+});
+test('頭の中で動かす: こわれた保存・バッジ・入口', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"best":-1,"last":5}', '{"best":"x","last":[null,{"t":0,"n":1},{"t":5,"n":1.5}]}']) assert.deepEqual(Rd.readRead(t), { best: 0, last: [] }, String(t));
+  const got = yomu => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ yomu })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got(['5', 3]), []); assert.deepEqual(got(['10']), ['yomu10']); assert.deepEqual(got(['20']), ['yomu10', 'yomu20']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 頭の中で動かす */')[1].match(/[^{}]+(?=\{)/g)) assert.ok(x.includes('.read'), 'ほかのページに効く ' + x); // id がほかのページ(duo.html の #step)とぶつからないように
+  for (const f of ['eye.html', 'memory.html']) assert.ok(readFileSync(dir + f, 'utf8').includes('href="read.html"'));
 });

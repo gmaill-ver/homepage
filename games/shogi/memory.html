@@ -16,7 +16,7 @@
 <div class="stand" id="st-bot" style="display:none"></div>
 <div class="row"><button class="go" id="go">始める</button><button id="flip" hidden>変わる前を見る</button><button id="quit" hidden>やめる</button></div>
 <div class="panel"><b>これまでの記録</b><div id="best" class="phases"></div><div id="last" class="recent"></div><p class="note">盤を少しのあいだ見て、おぼえます。盤が一度消えて、もう一度出た時に、1か所だけ変わっています。変わったマスを押してください。</p><p class="note">変わり方は、ちがう駒になる・消える・ふえる・動く・向きが変わる の5つです。動いた時は、もとのマスでも、行った先のマスでも正解です。当てるたびに駒がふえます。まちがい3回で終わりです。とちゅうで閉じた時は、そこまでの数が残ります。この端末の中だけに保存しています。</p></div>
-<div class="row"><a class="btn" href="eye.html">盤を見る練習</a><button id="look">設定</button></div>
+<div class="row"><a class="btn" href="read.html">頭の中で動かす</a><a class="btn" href="eye.html">盤を見る練習</a><button id="look">設定</button></div>
 
 <script src="engine.js"></script>
 <script src="ui.js"></script>
@@ -71,7 +71,7 @@ setInterval(() => {
   left -= d; if (left > 0) { showTime(); return; }
   if (state === 'see') hide(); else { state = 'play'; note = '変わったマスは、どこ？'; render(); }
 }, 100);
-ShogiUI.settingButton($('look'), () => render(), { tap: false });
+ShogiUI.settingButton($('look'), () => render(), { tap: false, voice: false });
 // とちゅうで閉じた時も、当てた数を残す
 addEventListener('pagehide', () => { if (running() && solved) finish('ここまで。'); });
 render();

@@ -598,7 +598,7 @@ function dress(el, t) {
   return el;
 }
 // 設定の中身: 音・2度押し・盤と駒・文字の大きさ・読み上げ。assist: 補助の表示(コンピュータとの対局だけ)、tap: 2度押し(観戦では出さない)
-function settingRows(changed, { assist = false, tap = true } = {}) {
+function settingRows(changed, { assist = false, tap = true, voice = true } = {}) {
   const set = (k, v) => { opt[k] = v; try { localStorage.setItem(LKEY, JSON.stringify(opt)); } catch (e) {} wear(); changed(); };
   const picks = Object.entries(CHOICES).map(([k, [name, list]]) => {
     const l = make('label', 'opt'), s = make('select');
@@ -613,7 +613,7 @@ function settingRows(changed, { assist = false, tap = true } = {}) {
     ['slip', '指す前にあぶない手を知らせる', '駒をただで取られる手や、詰まされる手を指そうとした時に、一度たずねます。指すまでに少し時間がかかります。', 1],
     ['danger', '危ない駒を知らせる', '取られると損になりそうな自分の駒に、オレンジの三角を付けます。動かすと取られそうな行き先は、オレンジの丸になります。', 1],
     ['take', '取れる駒を知らせる', '今すぐ取れる相手の駒に、緑の三角を付けます。取ると得になりそうな駒は、濃い緑です。', 1]]) {
-    if (extra && !assist) continue;
+    if (extra && !assist || k === 'voice' && !voice) continue;
     const b = make('button'), show = () => { b.textContent = `${name}：${opt[k] ? 'オン' : 'オフ'}`; b.setAttribute('aria-pressed', opt[k]); };
     b.onclick = () => { set(k, !opt[k]); show(); if (k === 'voice') { if (opt.voice) speak('読み上げます'); else hush(); } }; show();
     rows.push(b, make('p', 'note', text));

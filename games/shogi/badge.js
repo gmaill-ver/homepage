@@ -11,12 +11,12 @@ const STAGES = 6; // 「はじめての練習」の段階の数(learn.js と合�
 const KEY = 'shogi-log', GOOD = /^\d{4}-\d\d-\d\d$/;
 const shift = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 
-// 保存: { days: 遊んだ日, clean: 1回で解けた問題, tried: まちがえた・答えを見た問題, joseki: 最後まで見た手順, drill: 自分で指せた手順, castle: 対局で組んだ囲い, learn: 終えた練習の段階, fix: 復習ノートで正解した問題, rush: 3分チャレンジで10問解いた種類, fest: お正月の問題(年:番号), grad: 卒業した復習の問題, next: 解けた「次の一手」, made: つくってのこした詰将棋, guest: 送られてきて解いた詰将棋, mini: ミニ将棋で勝った強さ, hasami: はさみ将棋で勝った強さ, eye: 「盤を見る練習」で目標の数までできた種類, finish: 「勝ち切る練習」で勝った局面, mawari: まわり将棋で1番になった(0=弱い相手 1=ふつうの相手 k=ふつう3人に), judge: 「形勢判断の練習」で正解した問題, oute: 三回王手で勝った強さ, memory: 「盤をおぼえる」で当てた数(10か20), nday: 「次の一手」の今日の1問を解いた日, full: 「今日の練習」を3つとも終えた日, seen: 知らせたバッジ }
+// 保存: { days: 遊んだ日, clean: 1回で解けた問題, tried: まちがえた・答えを見た問題, joseki: 最後まで見た手順, drill: 自分で指せた手順, castle: 対局で組んだ囲い, learn: 終えた練習の段階, fix: 復習ノートで正解した問題, rush: 3分チャレンジで10問解いた種類, fest: お正月の問題(年:番号), grad: 卒業した復習の問題, next: 解けた「次の一手」, made: つくってのこした詰将棋, guest: 送られてきて解いた詰将棋, mini: ミニ将棋で勝った強さ, hasami: はさみ将棋で勝った強さ, eye: 「盤を見る練習」で目標の数までできた種類, finish: 「勝ち切る練習」で勝った局面, mawari: まわり将棋で1番になった(0=弱い相手 1=ふつうの相手 k=ふつう3人に), judge: 「形勢判断の練習」で正解した問題, oute: 三回王手で勝った強さ, memory: 「盤をおぼえる」で当てた数(10か20), yomu: 「頭の中で動かす」で正解した数(10か20), nday: 「次の一手」の今日の1問を解いた日, full: 「今日の練習」を3つとも終えた日, seen: 知らせたバッジ }
 function readLog(text) {
   let s = null;
   try { s = JSON.parse(text); } catch (e) {}
   const list = k => [...new Set(s && Array.isArray(s[k]) ? s[k].filter(x => typeof x === 'string') : [])];
-  return { days: list('days').filter(d => GOOD.test(d)).slice(-800), clean: list('clean'), tried: list('tried'), joseki: list('joseki'), drill: list('drill'), castle: list('castle'), learn: list('learn'), fix: list('fix').slice(-300), rush: list('rush'), fest: list('fest'), grad: list('grad'), next: list('next'), made: list('made').slice(-60), guest: list('guest').slice(-60), mini: list('mini').filter(x => /^[0-4]$/.test(x)), hasami: list('hasami').filter(x => /^[0-4]$/.test(x)), eye: list('eye').filter(x => ['fugo', 'oute', 'tada'].includes(x)), finish: list('finish').filter(x => /^[emh][1-4]$/.test(x)), mawari: list('mawari').filter(x => /^[01k]$/.test(x)), judge: list('judge').filter(x => /^[emh]\d\d$/.test(x)), oute: list('oute').filter(x => /^[0-4]$/.test(x)), memory: list('memory').filter(x => x === '10' || x === '20'), nday: list('nday').filter(d => GOOD.test(d)).slice(-400), full: list('full').filter(d => GOOD.test(d)).slice(-400), seen: s && Array.isArray(s.seen) ? list('seen') : null };
+  return { days: list('days').filter(d => GOOD.test(d)).slice(-800), clean: list('clean'), tried: list('tried'), joseki: list('joseki'), drill: list('drill'), castle: list('castle'), learn: list('learn'), fix: list('fix').slice(-300), rush: list('rush'), fest: list('fest'), grad: list('grad'), next: list('next'), made: list('made').slice(-60), guest: list('guest').slice(-60), mini: list('mini').filter(x => /^[0-4]$/.test(x)), hasami: list('hasami').filter(x => /^[0-4]$/.test(x)), eye: list('eye').filter(x => ['fugo', 'oute', 'tada'].includes(x)), finish: list('finish').filter(x => /^[emh][1-4]$/.test(x)), mawari: list('mawari').filter(x => /^[01k]$/.test(x)), judge: list('judge').filter(x => /^[emh]\d\d$/.test(x)), oute: list('oute').filter(x => /^[0-4]$/.test(x)), memory: list('memory').filter(x => x === '10' || x === '20'), yomu: list('yomu').filter(x => x === '10' || x === '20'), nday: list('nday').filter(d => GOOD.test(d)).slice(-400), full: list('full').filter(d => GOOD.test(d)).slice(-400), seen: s && Array.isArray(s.seen) ? list('seen') : null };
 }
 // 遊んだ日: 記録を始める前の対局と「今日の1問」の日も足す
 const played = (log, record, tsume) => new Set([...log.days, ...tsume.days, ...record.filter(x => x.t > 0).map(x => today(new Date(x.t)))]);
@@ -66,7 +66,9 @@ function badges({ record, tsume, log, day }) {
     // 三回王手
     ['oute1', '王', '三回王手の勝ち', '三回王手でコンピュータに勝つ', log.oute.length, 1], ['oute4', '迫', '三回王手の名人', '三回王手で「つよい」か「とてもつよい」に勝つ', log.oute.some(x => x >= '3') ? 1 : 0, 1],
     // 盤をおぼえる
-    ['memory10', '憶', '盤をおぼえる10回', '「盤をおぼえる」で、1度に10回当てる', log.memory.length, 1], ['memory20', '写', '盤の写真家', '「盤をおぼえる」で、1度に20回当てる', log.memory.includes('20') ? 1 : 0, 1]
+    ['memory10', '憶', '盤をおぼえる10回', '「盤をおぼえる」で、1度に10回当てる', log.memory.length, 1], ['memory20', '写', '盤の写真家', '「盤をおぼえる」で、1度に20回当てる', log.memory.includes('20') ? 1 : 0, 1],
+    // 頭の中で動かす
+    ['yomu10', '読', '頭の中で10問', '「頭の中で動かす」で、1度に10問正解する', log.yomu.length, 1], ['yomu20', '深', '深く読む人', '「頭の中で動かす」で、1度に20問正解する', log.yomu.includes('20') ? 1 : 0, 1]
     // もらったバッジは、あとから問題や手順がふえても消えない
   ].map(([id, mark, name, how, have, need]) => ({ id, mark, name, how, need, have: Math.min(have, need), got: have >= need || (log.seen || []).includes(id) }));
 }
