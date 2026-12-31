@@ -1,7 +1,7 @@
 // 我が家ダンジョン: ルール(画面には触らない)。状態は this.s に全部入り、JSONでそのまま保存できる
 (function (root) {
 'use strict';
-const { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, extOf, brewOf, LAND, MEAL, palOf, PERK, PAINT2, COMBO_K, QUIZ, combosOf, RULES, isFair, MEMO, smithOf, ENGRAVE, LUCK, QUIZ4, BABY, WARA, jobLv, JOBITEM, seaKeys, SEAITEM, QUIZ5, QUEST5, PAINT, SEAFAV, QUIZ6, QUEST6, CARD, SHELF, QUIZ7, QUEST7, QUIZ8, EGG, EGGN, SUGO, SUGOD, SUGON, SHOT, SHOTN, CAPN, JANKEN, QUIZ9, QUIZ10, SHIRI, SHIRIN } = root.DungeonData || require('./data.js');
+const { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, extOf, brewOf, LAND, MEAL, palOf, PERK, PAINT2, COMBO_K, QUIZ, combosOf, RULES, isFair, MEMO, smithOf, ENGRAVE, LUCK, QUIZ4, BABY, WARA, jobLv, JOBITEM, seaKeys, SEAITEM, QUIZ5, QUEST5, PAINT, SEAFAV, QUIZ6, QUEST6, CARD, SHELF, QUIZ7, QUEST7, QUIZ8, EGG, EGGN, SUGO, SUGOD, SUGON, SHOT, SHOTN, CAPN, JANKEN, QUIZ9, QUIZ10, SHIRI, SHIRIN, bossAt } = root.DungeonData || require('./data.js');
 const W = 40, H = 30, BAG = 20;
 // じゅもんのある冒険(s.rpg)だけの敵の強さ。[体力, 攻撃] (bot.js で合わせた値)
 const HARD = { normal: [1.1, 1.1], easy: [1.15, 1.29], easy3: [1.12, 1.2], boss: [1.2, 1.15] };
@@ -1707,20 +1707,26 @@ function puzzle(q) {
   s.mark = { x: s.p.x, y: s.p.y, hp: s.p.hp, mp: s.p.mp, food: s.p.food }; g.look(); g.ev = []; s.log = []; return g;
 }
 const solved = (q, g) => !g.s.over && (q.goal === 'stairs' ? g.s.p.x === g.s.stairs.x && g.s.p.y === g.s.stairs.y : !g.s.mons.some(m => !m.ally));
-// 図鑑の「れんしゅう」: その敵が出る階くらいの強さの主人公と、敵1匹だけの部屋。ボスと、たたかわない相手は できない
-const canDrill = id => Object.hasOwn(MON, id) && !MON[id].boss && !MON[id].rare && !MON[id].egg && MON[id].lo > 0 && MON[id].ab !== 'flee';
+// 図鑑の「れんしゅう」: その敵が出る階くらいの強さの主人公と、敵1匹だけの部屋。たたかわない相手は できない
+const canDrill = id => Object.hasOwn(MON, id) && !MON[id].rare && !MON[id].egg && (!!MON[id].boss || MON[id].lo > 0 && MON[id].ab !== 'flee');
 const DGEAR = [[6, 'bat', 'lid', 1], [12, 'hammer', 'wood', 2], [16, 'axe', 'iron', 3], [99, 'legend', 'lshd', 8]]; // [この階より上, 武器, たて, +いくつ]
+const BGEAR = [[6, 'hammer', 'wood', 2], [12, 'axe', 'iron', 3], [16, 'legend', 'lshd', 3], [99, 'legend', 'lshd', 20]]; // 主が相手の時
+const BSOFT = [.7, .45]; // 20階から先の主と手下は、れんしゅうでは [体力, 攻撃] を おさえる（本番は ひらめきや仲間も いるので）
 const DMAP = ['###############', '#.............#', '#...#.....::..#', '#.........::..#', '#.@...A.......#', '#.............#', '#...#.....#...#', '#............>#', '###############'];
-function drill(id, seed) {
-  const d = MON[id], g = new Game({ mode: 'normal', cls: 'hero', seed: 'drill' + seed }), s = g.s, p = s.p, X = 12, Y = 10; let f = Math.min(d.hi, d.lo + 2, 44); if (!(f % 5)) f += f < d.hi ? 1 : -1;
-  Object.assign(s, { floor: Math.max(1, f), map: Array(W * H).fill(0), seen: Array(W * H).fill(1), rooms: [{ x: X + 1, y: Y + 1, w: 13, h: 7 }], mons: [], items: [], traps: [], feats: [], danger: null, twist: '', land: '', ft: 1, turn: 0 });
-  DMAP.forEach((r, j) => [...r].forEach((c, i) => { const x = X + i, y = Y + j; s.map[at(x, y)] = c === '#' ? 0 : c === ':' ? 5 : 1; if (c === '@') { p.x = x; p.y = y; } if (c === '>') s.stairs = { x, y }; }));
-  for (let n = Math.round(f * 1.9); p.lv < n;) g.levelUp(); const [, w, sh, plus] = DGEAR.find(a => f < a[0]), l = [[w, plus], [sh, plus], ['stone', 0, 15], ['otedama', 0, 5], ['heal'], ['heal'], ...(f > 9 ? [['heal2'], ['heal2']] : [])];
-  p.bag = l.map(a => { g.learn(a[0]); return g.make(...a); }); p.w = p.bag[0].u; p.sh = p.bag[1].u; p.hp = p.mhp; p.mp = p.mmp; p.face = 2;
+const BMAP = Array.from({ length: 17 }, (_, j) => Array.from({ length: 17 }, (_, i) => !i || !j || i > 15 || j > 15 || [4, 12].includes(i) && [4, 12].includes(j) ? '#' : i === 8 && j === 11 ? '@' : i === 15 && j === 15 ? '>' : '.').join('')); // 主の部屋と同じ形
+const DRUG = { heal: 2, heal2: 2 }, softBoss = id => !!MON[id].boss && bossAt(id) > 19;
+function drill(id, seed, drug) { // drug: 持っていく くすりの数（ボスめぐりで つぎの主へ もちこす分）
+  const d = MON[id], boss = !!d.boss, g = new Game({ mode: 'normal', cls: 'hero', seed: 'drill' + seed }), s = g.s, p = s.p, X = boss ? 11 : 12, Y = boss ? 6 : 10, map = boss ? BMAP : DMAP; let f = boss ? bossAt(id) : Math.min(d.hi, d.lo + 2, 44); if (!boss && !(f % 5)) f += f < d.hi ? 1 : -1;
+  Object.assign(s, { floor: Math.max(1, f), map: Array(W * H).fill(0), seen: Array(W * H).fill(1), rooms: [{ x: X + 1, y: Y + 1, w: map[0].length - 2, h: map.length - 2 }], mons: [], items: [], traps: [], feats: [], danger: null, twist: '', land: '', ft: 1, turn: 0 });
+  map.forEach((r, j) => [...r].forEach((c, i) => { const x = X + i, y = Y + j; s.map[at(x, y)] = c === '#' ? 0 : c === ':' ? 5 : 1; if (c === '@') { p.x = x; p.y = y; } if (c === '>') s.stairs = { x, y }; }));
+  for (let n = Math.round(f * 1.9); p.lv < n;) g.levelUp(); const [, w, sh, plus] = (boss ? BGEAR : DGEAR).find(a => f < a[0]), k = drug || (softBoss(id) ? { heal: 2, heal2: 4 } : f > 9 ? DRUG : { heal: 2 }), l = [[w, plus], [sh, plus], ['stone', 0, 15], ['otedama', 0, 5], ...Object.keys(DRUG).flatMap(i => Array.from({ length: k[i] || 0 }, () => [i]))];
+  p.bag = l.map(a => { g.learn(a[0]); return g.make(...a); }); p.w = p.bag[0].u; p.sh = p.bag[1].u; p.hp = p.mhp; p.mp = p.mmp; p.face = boss ? 0 : 2;
   g.randItem = () => g.make('stone', 0, 3); // 落とす道具は 小石だけ（帰る巻物や ひらめきの巻物が出ると、れんしゅうに ならない）
-  s.mons.push(g.spawn(id, X + 6, Y + 4, { hide: 0, hunt: 12 })); s.mark = { x: p.x, y: p.y, hp: p.hp, mp: p.mp, food: p.food }; g.look(); g.ev = []; s.log = []; return g;
+  g.bossDown = m => { s.danger = null; s.mons = s.mons.filter(o => o.ally); g.fx('snd', { n: 'bosswin' }); g.fx('shake'); for (const [x, y] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) g.fx('fx', { x: m.x + x, y: m.y + y, e: '✨', big: x || y ? 0 : 1 }); }; // 階段・ひらめき・お話は 出さない
+  if (softBoss(id)) { const mod = g.mod.bind(g); g.mod = (k, d) => k === 'foe' ? BSOFT : mod(k, d); }
+  s.mons.push(boss ? g.spawn(id, X + 8, Y + 5, {}) : g.spawn(id, X + 6, Y + 4, { hide: 0, hunt: 12 })); s.mark = { x: p.x, y: p.y, hp: p.hp, mp: p.mp, food: p.food }; g.look(); g.ev = []; s.log = []; return g;
 }
-const api = { Game, puzzle, canDrill, drill, solved, W, H, D, BAG, hash, far };
+const api = { Game, puzzle, canDrill, drill, softBoss, solved, W, H, D, BAG, hash, far };
 root.Dungeon = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 // 我が家ダンジョン: 画面と操作
 (function () {
 'use strict';
-const { MON, ITEM, ABN, CLS, SPELL, QUEST, EVENT, LAND, landAt, brewOf, MEAL, teamLv, palOf, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, PERK, heartOf, HEART, PALSAY, scoreParts, seasonOf, QUIZ, COMBO, COMBO_K, combosOf, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, CROP, cropAge, JOB, jobLv, JOBGET, SEAITEM, seaKeys, SEASON, POST, PAY, postOf, FURN, ROOMW, ROOMF, CARD, DOJO, bossAt, EGG, SUGOD, SUGON, SHOT, SHOTN, CAPN, JANKEN, SHIRI, SHIRIN, goalOf = () => null } = DungeonData, { Game, D, puzzle, canDrill, drill, solved } = Dungeon;
+const { MON, ITEM, ABN, CLS, SPELL, QUEST, EVENT, LAND, landAt, brewOf, MEAL, teamLv, palOf, GIFT, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM, PERK, heartOf, HEART, PALSAY, scoreParts, seasonOf, QUIZ, COMBO, COMBO_K, combosOf, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, CROP, cropAge, JOB, jobLv, JOBGET, SEAITEM, seaKeys, SEASON, POST, PAY, postOf, FURN, ROOMW, ROOMF, CARD, DOJO, bossAt, EGG, SUGOD, SUGON, SHOT, SHOTN, CAPN, JANKEN, SHIRI, SHIRIN, goalOf = () => null } = DungeonData, { Game, D, puzzle, canDrill, drill, softBoss, solved } = Dungeon;
 const Net = DungeonNet, Snd = DungeonSound;
 const $ = id => document.getElementById(id);
 const h = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
@@ -273,7 +273,7 @@ function act(a) {
   }
   if (game.s.p.hp > 0 && hp0 > low && game.s.p.hp <= low) { Snd.play('low'); buzz([40, 60, 40]); } // 体力が少なくなった合図
   else if (heard.has('boom')) buzz([30, 30, 50]); else if (heard.has('ouch')) buzz(20); else if (heard.has('warn')) buzz([15, 40, 15]); else if (heard.has('level') || heard.has('friend')) buzz([12, 30, 12]); else if (heard.has('crit')) buzz(12);
-  hud(); save(); if (run.dojo) { dojoStep(used); return used; } if (run.drill) { drillStep(used, hp0); return used; } if (run.lesson) { if (game.s.over) { toTitle(); return used; } lessonStep(); return used; }
+  hud(); save(); if (run.dojo) { dojoStep(used); return used; } if (run.drill) { if (heard.has('roar')) { music(); buzz([60, 40, 90]); } drillStep(used, hp0); return used; } if (run.lesson) { if (game.s.over) { toTitle(); return used; } lessonStep(); return used; }
   if (game.s.over) { stopAuto(); release(); Snd.play(game.s.over.alive ? 'win' : 'over'); Snd.bgm(null); setTimeout(ending, 700); return used; }
   const after = () => { if (dlg && game && !game.s.over) ({ shop, forge, clear: cleared, deep: deepEnd, last: lastEnd, next: nextEnd, goal: goalEnd, memo: id => memoTalk(id, perkTime), npc: quest, event })[dlg.w](dlg.f); else perkTime(); };
   if (learn.length) { release(); talk(run.av, `レベル${game.s.p.lv}！`, learn, after); }
@@ -586,7 +586,7 @@ function ending() {
 $('menu').onclick = () => {
   if (!game || aim) return;
   if (run.dojo) return open([h('h2', {}, 'メニュー'), btns(btn('問題にもどる', close, 'go'), btn('はじめから やりなおす', () => dojoPlay(run.dojo)), btn('設定', () => settings($('menu').onclick)), btn('道場にもどる', dojoLeave))]);
-  if (run.drill) return open([h('h2', {}, 'メニュー'), btns(btn('れんしゅうに もどる', close, 'go'), btn('はじめから やりなおす', () => drillPlay(run.drill)), btn('設定', () => settings($('menu').onclick)), btn('図鑑にもどる', drillLeave))]);
+  if (run.drill) return open([h('h2', {}, 'メニュー'), btns(btn('れんしゅうに もどる', close, 'go'), btn('はじめから やりなおす', () => { if (run.tour) { tourSave(run.tour.i, run.tour.t); tourStart(); } else drillPlay(run.drill); }), btn('設定', () => settings($('menu').onclick)), btn('図鑑にもどる', drillLeave))]);
   if (run.lesson) return open([h('h2', {}, 'メニュー'), btns(btn('練習にもどる', close, 'go'), btn('設定', () => settings($('menu').onclick)), btn('練習を やめる', toTitle))]);
   open([h('h2', {}, 'メニュー'), btns(btn('冒険にもどる', close, 'go')), h('div', { className: 'btns two' }, btn('仲間のようす', pals), btn('きろくを読む', logs), btn('図鑑', () => dex()), btn('遊び方', () => help())), btns(btn('設定', () => settings($('menu').onclick)), game.canHome() ? btn('我が家に帰る（生還ボーナス）', () => ask('ここで我が家に帰りますか？', '帰る', () => act({ t: 'home' }))) : '', btn('中断してタイトルへ', () => { save(); toTitle(); }), btn('あきらめる', () => ask('ここで冒険を終わりにしますか？ ここまでの記録はつきます。', 'あきらめる', () => act({ t: 'quit' }))))]);
 };
@@ -635,18 +635,34 @@ function records(tab) {
     h('div', { className: 'list' }, ...Object.keys(CLS).map(c => { const n = jobPt(c), v = jobLv(n); return row(CLS[c].e, `${CLS[c].n}　うでまえ ${v}`, (v ? `出発のとき：${JOBGET.slice(0, v).join('・')}` : 'まだ これから') + (v < JOB.length ? `／つぎは「${JOBGET[v]}」` : ''), v < JOB.length ? `${n} / ${JOB[v]}階` : `${n}階`); })), btns(btn('とじる', close))]);
 }
 // ---- 敵と れんしゅう ---- 図鑑の敵1匹と、記録も保存もしない部屋で たたかう
-function drillPlay(id) {
-  stopAuto(); release(); close(); run = { lesson: 1, drill: id, n: 0, hurt: 0, av: pref.av }; start(drill(id, Date.now() % 1e6));
-  $('guide').className = 'dojo'; $('guide').replaceChildren(h('b', {}, `「${MON[id].n}」と れんしゅう`), h('span', {}, MON[id].d)); view.resize(); view.refresh();
+function drillPlay(id, tour) {
+  stopAuto(); release(); close(); run = { lesson: 1, drill: id, tour, n: 0, hurt: 0, av: pref.av }; start(drill(id, Date.now() % 1e6, tour && tour.drug));
+  $('guide').className = 'dojo'; $('guide').replaceChildren(h('b', {}, tour ? `ボスめぐり ${tour.i + 1} / ${tour.l.length}　「${MON[id].n}」` : `「${MON[id].n}」と れんしゅう`), h('span', {}, MON[id].d + (softBoss(id) ? '（れんしゅうでは、力を おさえています）' : ''))); view.resize(); view.refresh();
 }
 function drillStep(used, hp0) {
   const s = game.s; s.ft = 1; if (used) { run.n++; run.hurt += Math.max(0, hp0 - s.p.hp); } // 45ターンごとに ふえる敵は出さない
   const win = !s.over && !s.mons.some(m => !m.ally); if (!s.over && !win) return;
-  stopAuto(); release(); Snd.play(win ? 'win' : 'trap'); const id = run.drill, d = MON[id];
+  stopAuto(); release(); Snd.play(win ? 'win' : 'trap'); Snd.bgm(null); const id = run.drill, d = MON[id]; if (run.tour) return tourStep(win);
   open([h('div', { className: 'big' }, face(d.e), h('h2', {}, win ? 'れんしゅう できた！' : 'やられちゃった…')), h('p', {}, win ? `${run.n}ターンで たおした。けがは ${run.hurt}。` : `だいじょうぶ、れんしゅうだから なにも なくなりません。${d.d}`), btns(btn('もう一度', () => drillPlay(id), 'go'), btn('図鑑にもどる', drillLeave), btn('タイトルへ', drillQuit))], null);
 }
+// ボスめぐり: たおしたことのある主と、浅い階から順に つづけて たたかう。くすりは つぎへ もちこす。いちばんの記録だけ、この端末に のこす
+const tourList = () => Object.keys(MON).filter(id => MON[id].boss && (Net.meta.met[id] || 0) > 1).sort((a, b) => bossAt(a) - bossAt(b) || a.slice(1) - b.slice(1));
+const tourBest = () => { const o = ownLog('dg.boss'); return { n: whole(o.n), t: whole(o.t) }; };
+function tourStart() { const l = tourList(); drillPlay(l[0], { l, i: 0, t: 0, drug: { heal: 3, heal2: 2 } }); }
+function tourStep(win) {
+  const t = run.tour, bag = game.s.p.bag, left = k => bag.filter(i => i.id === k).length, n = t.i + (win ? 1 : 0), next = win && t.l[t.i + 1], d = MON[run.drill]; if (win) t.t += run.n;
+  if (next) { const heal2 = Math.min(16, left('heal2') + (softBoss(next) ? 2 : 1)), more = { l: t.l, i: t.i + 1, t: t.t, drug: { heal: Math.min(16 - heal2, left('heal') + 1), heal2 } }; // もちものは 装備と投げる道具の4つを入れて20こまで
+    return open([h('div', { className: 'big' }, face(d.e), h('h2', {}, `${d.n}を たおした！`)), h('p', {}, `ここまで ${n}体・${t.t}ターン。体力は 全部もどり、くすりも 少し もらえます。のこった くすりは、合わせて16こまで もちこせます。`), h('p', { className: 'goal' }, `つぎは ${bossAt(next)}階の「${MON[next].n}」`), btns(btn('つぎの主へ', () => drillPlay(next, more), 'go'), btn('ここで おわる', () => tourEnd(n, t.t, t.l.length)))], null); }
+  tourEnd(n, t.t, t.l.length);
+}
+function tourSave(n, turn) { const old = tourBest(), best = n > old.n || n > 0 && n === old.n && turn < old.t; if (best) ownLog('dg.boss', o => { o.n = n; o.t = turn; }); return best; } // 多く たおしたほうが上。同じ数なら、ターンが少ないほうが上
+function tourEnd(n, turn, all) {
+  const old = tourBest(), best = tourSave(n, turn);
+  open([h('h2', {}, n === all ? 'ボスめぐり 全部 たおした！' : 'ボスめぐり おしまい'), h('div', { className: 'score' }, `${n} / ${all}体`), h('p', {}, n ? `${n}体を ${turn}ターンで たおしました。` : `だいじょうぶ、なにも なくなりません。${MON[run.drill].d}`), h('p', { className: 'goal' }, best ? 'いちばんの記録！' : old.n ? `いちばんの記録：${old.n}体・${old.t}ターン` : ''), btns(btn('もう一度', tourStart, 'go'), btn('図鑑にもどる', drillLeave), btn('タイトルへ', drillQuit))], null);
+}
 function drillQuit() { if (game) game.s.over = null; toTitle(); }
-function drillLeave() { const id = run.drill; drillQuit(); dex(undefined, id); return true; }
+function drillLeave() { const id = run.drill; if (run.tour) tourSave(run.tour.i, run.tour.t); // とちゅうで やめても、たおした分は のこす
+  drillQuit(); dex(undefined, id); return true; }
 function dex(tab, at) { // at: ひらいた後に、この敵のページを出す
   const m = Net.meta, s = game ? game.s : { met: {}, got: {} }, mon = tab !== 'item', now = (k, id) => !!((m[k] || {})[id] || (s[k + 's'] || {})[id]);
   const tabs = h('div', { className: 'tabs five' }, btn('モンスター', () => dex(), !tab ? 'sel' : ''), btn('道具', () => dex('item'), tab === 'item' ? 'sel' : ''), btn('スタンプ', () => dex('stamp'), tab === 'stamp' ? 'sel' : ''), btn('コンビ', () => dex('combo'), tab === 'combo' ? 'sel' : ''), btn('おもいで', () => dex('memo'), tab === 'memo' ? 'sel' : ''), btn('季節', () => dex('sea'), tab === 'sea' ? 'sel' : ''));
@@ -679,7 +695,8 @@ function dex(tab, at) { // at: ひらいた後に、この敵のページを出�
     if (id !== 'dog' && id !== 'doodle' && !d.egg) { add('強さ', n >= 1 ? `体力 ${q(d.hp, [[20, '少ない'], [50, 'ふつう'], [100, '多い'], [1e9, 'とても多い']])}・攻撃 ${q(d.at, [[9, '弱い'], [20, 'ふつう'], [32, '強い'], [1e9, 'とても強い']])}・守り ${q(d.df, [[3, 'やわらかい'], [9, 'ふつう'], [1e9, 'かたい']])}` : '1匹たおすと わかる'); add('はやさ', d.sp > 1 ? '1ターンに2回うごく' : d.sp < 1 ? '2ターンに1回うごく' : 'ふつう'); }
     if (!d.boss && !d.rare && d.lo) add('きらきら', lit ? '見つけた！' : 'まだ 会っていない');
     if (!d.boss && id !== 'doodle') add('仲間になると', d.ab === 'flee' ? '仲間には ならない' : id !== 'dog' && !d.egg && n < 3 ? `あと${3 - n}匹たおすと わかる` : k ? `特技「${k.n}」：${k.d}` : 'まっすぐ たたかってくれる');
-    open([h('div', { className: 'big' }, face(d.e), lit ? face(DungeonSprites.shine(d.e)) : null, h('h2', {}, d.n)), h('p', {}, d.d), h('dl', { className: 'facts' }, ...v), btns(btn('図鑑にもどる', () => dex(), 'go'), !game && canDrill(id) ? btn('この敵と れんしゅうする', () => drillPlay(id)) : null, btn('とじる', close))], () => dex());
+    const boss = d.boss && !game, tour = boss && tourList().length > 1 && n; if (boss && !n) add('れんしゅう', '1回 たおすと できる'); if (tour && tourBest().n) add('ボスめぐり', `いちばんの記録 ${tourBest().n}体・${tourBest().t}ターン`);
+    open([h('div', { className: 'big' }, face(d.e), lit ? face(DungeonSprites.shine(d.e)) : null, h('h2', {}, d.n)), h('p', {}, d.d), h('dl', { className: 'facts' }, ...v), btns(btn('図鑑にもどる', () => dex(), 'go'), !game && canDrill(id) && (!d.boss || n) ? btn(d.boss ? 'この主と れんしゅうする' : 'この敵と れんしゅうする', () => drillPlay(id)) : null, tour ? btn(`ボスめぐり（${tourList().length}体と つづけて）`, tourStart) : null, btn('とじる', close))], () => dex());
   };
   if (at && Object.hasOwn(MON, at)) return page(at);
   const shines = Object.keys(MON).filter(id => (m.shine || {})[id] || (s.shine || {})[id]).length;
@@ -702,7 +719,8 @@ const HELP = [
     ['「ダメ」の はんこ', 'ハンコまじんに はんこを おされた道具は、しばらく使えません。時間がたつと きえます。'],
     ['ボス', '5階ごとにボスがいます。5階・10階・20階では、ときどき ちがう主が まっています。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。たおすと「ひらめき」を3つの中から1つえらべます。'],
     ['長押し', '気になる場所や敵を長押しすると、説明が出ます。'],
-    ['敵と れんしゅう', 'タイトルの「図鑑」で、会ったことのある敵の名前を おすと、その敵1匹と れんしゅうできます。たおれても なにも なくならず、記録にも のこりません。ボスとは できません。']]],
+    ['敵と れんしゅう', 'タイトルの「図鑑」で、会ったことのある敵の名前を おすと、その敵1匹と れんしゅうできます。たおれても なにも なくならず、記録にも のこりません。5階ごとの主とは、1回 たおすと れんしゅうできます。'],
+    ['ボスめぐり', 'たおした主が 2体になると、図鑑の 主のページに 出ます。浅い階の主から順に、つづけて たたかいます。体力は 1体ごとに 全部もどります。いちばんの記録だけ、この端末に のこります。']]],
   ['⚔️', '職業', '8つの職業と うでまえ', [
     ...Object.values(CLS).map(c => [c.n, c.d + '。' + (c.un ? `（${c.un}と使える）` : '')]),
     ['おんがくかの 4拍子', '1回うごくたびに 拍が進みます。画面の上に「♪つぎは強い！」と出たときに たたくと、大きなダメージ。足ぶみや移動でも 拍は進むので、タイミングを合わせましょう。'],
