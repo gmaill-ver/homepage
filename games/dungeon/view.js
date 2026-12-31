@@ -262,6 +262,7 @@ class View {
       c.globalAlpha = a; if (MARK[t.k]) this.mark(t.k, x - T / 4, y - T / 4); else this.emoji(TRAP[t.k].e, x, y, T * .5); c.globalAlpha = 1;
     }
     if (s.stairs && (seen(s.stairs.x, s.stairs.y)) && on(s.stairs)) { c.globalAlpha = dim(s.stairs.x, s.stairs.y); c.drawImage(this.art('stairs', 16, 16, stairArt), X(s.stairs.x), Y(s.stairs.y), T, T); c.globalAlpha = 1; }
+    for (const f of s.feats) if (f.k === 'ishi' && !f.used && (seen(f.gx, f.gy) || lit)) { const [x, y] = mid(f.gx, f.gy); this.emoji('まほうじん', x, y, T, dim(f.gx, f.gy)); } // 石を のせる もよう
     for (const f of s.feats) if (seen(f.x, f.y) && on(f)) {
       const [x, y] = mid(f.x, f.y), npc = f.k === 'npc', a = dim(f.x, f.y) * (f.used ? .4 : 1);
       this.oval(x, y + T * .4, 6, 2, '#000', 0, .3 * a); this.emoji(featIcon(f), x, y - T * .06, T * (npc ? 1 : .9), a, npc && !f.used && { step: this.beat });
@@ -316,7 +317,7 @@ class View {
   mon(m, now, mid, T) {
     const c = this.c, d = MON[m.id], b = this.bumped(m.u, this.sp.get(m.u) || { x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0 }, now), [x, y] = mid(b.x, b.y);
     if (m.hide) { this.oval(x, y + T * .32, 4, 1, '#000', 0, .3); this.emoji(FAKE[m.u % FAKE.length], x, y, T * .7); return; }
-    const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : m.puff > 0 ? 1 + m.puff * .09 : m.big ? 1.32 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0 || m.down > 0 || d.ab === 'statue' && !m.ally;
+    const u = T / 16, k = d.boss ? 1.75 : m.nest ? 1 - m.nest * .2 : m.puff > 0 ? 1 + m.puff * .09 : m.big ? 1.32 : m.mini ? .66 : 1, up = d.boss ? T * .4 : u, f = this.blink(m.u, now), still = m.sleep > 0 || m.stop > 0 || m.down > 0 || d.ab === 'statue' && !m.ally;
     this.oval(x, y + u * 6.5, d.boss ? 11 : 6, d.boss ? 3 : 2, '#000', 0, .34);
     if (m.ally) this.oval(x, y + u * 6.5, 8, 3, '#6fe08a', 1);
     const pic = d.ab === 'shut' && m.open ? 'かさひらき' : d.e; this.emoji(m.shine ? DungeonSprites.shine(pic) : pic, x, y - up, T * (m.down > 0 ? k * .75 : k), d.ab === 'wall' ? .8 : undefined, { step: !still && (this.beat ^ m.u & 1), white: f === 1 });
