@@ -1707,7 +1707,20 @@ function puzzle(q) {
   s.mark = { x: s.p.x, y: s.p.y, hp: s.p.hp, mp: s.p.mp, food: s.p.food }; g.look(); g.ev = []; s.log = []; return g;
 }
 const solved = (q, g) => !g.s.over && (q.goal === 'stairs' ? g.s.p.x === g.s.stairs.x && g.s.p.y === g.s.stairs.y : !g.s.mons.some(m => !m.ally));
-const api = { Game, puzzle, solved, W, H, D, BAG, hash, far };
+// 図鑑の「れんしゅう」: その敵が出る階くらいの強さの主人公と、敵1匹だけの部屋。ボスと、たたかわない相手は できない
+const canDrill = id => Object.hasOwn(MON, id) && !MON[id].boss && !MON[id].rare && !MON[id].egg && MON[id].lo > 0 && MON[id].ab !== 'flee';
+const DGEAR = [[6, 'bat', 'lid', 1], [12, 'hammer', 'wood', 2], [16, 'axe', 'iron', 3], [99, 'legend', 'lshd', 8]]; // [この階より上, 武器, たて, +いくつ]
+const DMAP = ['###############', '#.............#', '#...#.....::..#', '#.........::..#', '#.@...A.......#', '#.............#', '#...#.....#...#', '#............>#', '###############'];
+function drill(id, seed) {
+  const d = MON[id], g = new Game({ mode: 'normal', cls: 'hero', seed: 'drill' + seed }), s = g.s, p = s.p, X = 12, Y = 10; let f = Math.min(d.hi, d.lo + 2, 44); if (!(f % 5)) f += f < d.hi ? 1 : -1;
+  Object.assign(s, { floor: Math.max(1, f), map: Array(W * H).fill(0), seen: Array(W * H).fill(1), rooms: [{ x: X + 1, y: Y + 1, w: 13, h: 7 }], mons: [], items: [], traps: [], feats: [], danger: null, twist: '', land: '', ft: 1, turn: 0 });
+  DMAP.forEach((r, j) => [...r].forEach((c, i) => { const x = X + i, y = Y + j; s.map[at(x, y)] = c === '#' ? 0 : c === ':' ? 5 : 1; if (c === '@') { p.x = x; p.y = y; } if (c === '>') s.stairs = { x, y }; }));
+  for (let n = Math.round(f * 1.9); p.lv < n;) g.levelUp(); const [, w, sh, plus] = DGEAR.find(a => f < a[0]), l = [[w, plus], [sh, plus], ['stone', 0, 15], ['otedama', 0, 5], ['heal'], ['heal'], ...(f > 9 ? [['heal2'], ['heal2']] : [])];
+  p.bag = l.map(a => { g.learn(a[0]); return g.make(...a); }); p.w = p.bag[0].u; p.sh = p.bag[1].u; p.hp = p.mhp; p.mp = p.mmp; p.face = 2;
+  g.randItem = () => g.make('stone', 0, 3); // 落とす道具は 小石だけ（帰る巻物や ひらめきの巻物が出ると、れんしゅうに ならない）
+  s.mons.push(g.spawn(id, X + 6, Y + 4, { hide: 0, hunt: 12 })); s.mark = { x: p.x, y: p.y, hp: p.hp, mp: p.mp, food: p.food }; g.look(); g.ev = []; s.log = []; return g;
+}
+const api = { Game, puzzle, canDrill, drill, solved, W, H, D, BAG, hash, far };
 root.Dungeon = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

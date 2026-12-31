@@ -686,7 +686,7 @@ const WEEK = [
   { id:'ishi',   n:'いしおし 名人', cls:'hero', d:'2階から先は、主のいる階のほか、ほとんどの階に「いしおしの 部屋」がある。少ない回数で のせると、お金も もらえる。', mod:{ event:1, evk:'ishi', hp:10 } },
   { id:'shiri',  n:'しりとり大会', cls:'bard', d:'2階から先は、主のいる階のほか かならず「しりとり ようせい」がいる。3つ つづけて いいものを もらおう。', mod:{ event:1, evk:'shiri', hp:10 } },
   { id:'zenmai', n:'ゼンマイ うんどうかい', cls:'ninja', d:'ゼンマイねずみが いっぱい。まいている間を ねらおう。おてだま30こつき。', mod:{ fav:['zenmai'], foes:1, hp:15 }, bag:[['otedama',0,30]] },
-  { id:'orgel',  n:'ねむらない ぼうけん', cls:'mage', goal:15, d:'8階から先で、ねむりオルゴールと どろだんご番長が 出やすい。めざめの指輪つき。目標は 15階。', mod:{ fav:['orgel', 'dorodan'], mpmax:4, hp:20 }, bag:[['rawake',0]] },
+  { id:'orgel',  n:'ねむらない ぼうけん', cls:'mage', goal:15, d:'8階から先で、ねむりオルゴールと どろだんご番長が 出やすい。ねむらずの指輪つき。目標は 15階。', mod:{ fav:['orgel', 'dorodan'], mpmax:4, hp:20 }, bag:[['rawake',0]] },
 ];
 const WEEK4 = 8; // 2027-01-03 までの週で使う数
 const MONTH = [
