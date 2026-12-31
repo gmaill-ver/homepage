@@ -371,3 +371,14 @@ body.mawari{--c:min(10.4vw,56px,6.4dvh);--w:calc(var(--c)*9 + 4px)}
 .mawari .panel .note{margin:2px 0}
 .mawari label[hidden]{display:none}
 :root[data-text=large] .mawari .pl{font-size:13.5px}
+/* 形勢判断の練習 */
+.sq.jg{box-shadow:inset 0 0 0 4px #2f8a52}.sq.jf{box-shadow:inset 0 0 0 4px #c0432b}.sq.jb{box-shadow:inset 0 0 0 4px #2f6f9f}.sq.jk{outline:3px dashed #2c332e;outline-offset:-4px}
+#choices button{min-width:0;padding:8px 2px}
+#choices button:disabled{opacity:.55}#choices button.go:disabled{opacity:1}
+#parts small{display:block;font-size:12px;color:#5a675f}
+#wtext{margin:0 0 8px;line-height:1.7}
+.jt{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;margin-top:6px}
+.jt th,.jt td{border:1px solid #e6dcc4;padding:5px 4px;text-align:center}
+.jt th{background:#f8f2e2;font-weight:700}
+.jsum{margin:6px 0 0;font-weight:700;text-align:center}
+:root[data-text=large] :is(.jt,#wtext,.jsum){font-size:16px}

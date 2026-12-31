@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>形勢判断の練習</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body>
+<nav><a href="./">← 将棋</a><h1>形勢判断の練習</h1><span id="info"></span></nav>
+<div class="row tabs" id="ranktabs"></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div id="msg" role="status"></div>
+<div class="row" id="choices"></div>
+<div class="row" id="ops"><button id="see" hidden>答えと理由を見る</button><button id="retry" hidden>もう一度考える</button><button class="go" id="next">次の問題</button></div>
+<div class="panel" id="why" hidden>
+  <b>なぜ？</b><p id="wtext"></p>
+  <div class="row tabs" id="parts"></div>
+  <div id="jnums"></div>
+  <p class="note" id="legend"></p>
+</div>
+<div class="panel"><b id="ltitle"></b><div id="list" class="fgrid"></div><div id="total" class="phases"></div><p class="note">盤を見て、どちらがよいかを選びます。指し手をさがす問題ではありません。◎は1回で正解、○はあとで正解です。</p><p class="note">答えは、コンピュータ同士の対局に出てきた局面を、長さを変えて何度か読ませ、向きがそろったものだけを使っています。人の目で決めた答えではありません。段階ごとに問題の数はちがい、むずかしいには「だいたい互角」が多めです。</p></div>
+<div class="row"><button id="look">設定（音・盤・文字の大きさ）</button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="judge.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { RANKS, CHOICES, PART, PROBLEMS, build, look, pieces, points, explain, readJudge, mark } = ShogiJudge;
+const KEY = 'shogi-judge', stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readJudge(t); };
+// 書くたびに読み直す(別のタブでつけた印を消さないため)
+const save = change => { rec = change(stored()); try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) {} };
+let rec = stored(), x, g, moves, info, shown, picked, part;
+const WHO = s => s > 0 ? '先手' : s < 0 ? '後手' : '同じくらい';
+const label = v => CHOICES.find(c => c[0] === v)[1];
+const same = () => PROBLEMS.filter(p => p.rank === x.rank), num = p => PROBLEMS.filter(q => q.rank === p.rank).indexOf(p) + 1;
+function open(p) {
+  x = p; ({ g, moves } = build(p)); info = look(g); shown = false; picked = null;
+  const { f } = info, order = ['mat', 'king', 'act'];
+  part = (p.ans ? (f.mat === p.ans ? 'mat' : order.find(k => f[k] === p.ans)) : order.find(k => f[k])) || 'mat';
+  save(r => ({ ...r, cur: p.id })); render();
+}
+function choose(v) {
+  if (shown) return;
+  picked = v; shown = true; const right = v === x.ans;
+  save(r => mark(r, x.id, right));
+  ShogiUI.play(right ? 'win' : 'lose'); if (right) ShogiBadge.note({ judge: x.id });
+  render();
+}
+// 盤の印: マスの番号 → [class, 読み上げ]
+function marks() {
+  const m = new Map(), put = (i, c, t) => m.set(i, [c, t]);
+  if (!shown) return m;
+  if (part === 'king') for (const k of info.king) { k.guards.forEach(i => put(i, 'jg', '守りの駒')); k.foes.forEach(i => put(i, 'jf', 'せまっている駒')); put(k.king, 'jk', '玉'); }
+  if (part === 'act') info.act.forEach((a, s) => [...a.pro, ...a.near].forEach(i => put(i, s ? 'jf' : 'jb', (s ? '後手' : '先手') + 'の働いている駒')));
+  return m;
+}
+function table(rows) {
+  const t = make('table', 'jt'), head = make('tr');
+  head.append(make('td'), make('th', '', '先手'), make('th', '', '後手')); t.append(head);
+  for (const [name, a, b] of rows) { const tr = make('tr'); tr.append(make('th', '', name), make('td', '', a), make('td', '', b)); t.append(tr); }
+  return t;
+}
+function detail() {
+  const { mat, king, act } = info;
+  if (part === 'mat') return [table([['多く持っている駒', pieces(mat.more[0]), pieces(mat.more[1])]]), make('p', 'jsum', `駒の点の差：${points(mat)}`), make('p', 'note', '点の目安は、歩1・香3・桂4・銀5・金6・角8・飛10です。持ち駒も数え、成った駒は、もとの駒で数えます。')];
+  if (part === 'king') return [table([['守りの駒', king[0].guards.length + '枚', king[1].guards.length + '枚'], ['せまる相手の駒', king[0].foes.length + '枚', king[1].foes.length + '枚'], ['相手の持ち駒', king[0].hand + '枚', king[1].hand + '枚']]), make('p', 'note', '「先手」の列は、先手の玉のことです。玉から2マス以内を数えます。守りの駒は金・銀・成った駒です。相手の持ち駒は、歩をのぞきます。')];
+  return [table([['成った駒', act[0].pro.length + '枚', act[1].pro.length + '枚'], ['持ち駒（歩以外）', act[0].hand + '枚', act[1].hand + '枚'], ['相手の玉に近い駒', act[0].near.length + '枚', act[1].near.length + '枚']]), make('p', 'note', '「相手の玉に近い駒」は、相手の玉から3マス以内にいる駒です。')];
+}
+const LEGEND = { mat: '', king: '盤の印：緑＝守りの駒　赤＝玉にせまっている駒　点線＝玉', act: '盤の印：青＝先手の働いている駒（成った駒・相手の玉に近い駒）　赤＝後手の働いている駒' };
+function render() {
+  const last = moves[moves.length - 1], m = marks();
+  ShogiUI.draw({ g, view: 1, last, names: ['先手', '後手'], turn: g.side, onSq: () => {}, onHand: () => {} });
+  m.forEach(([c, t], i) => { const d = $('board').children[i]; d.classList.add(c); d.setAttribute('aria-label', `${d.getAttribute('aria-label')}、${t}`); });
+  const list = same(), n = num(x), right = picked === x.ans, seen = !!rec.ok[x.id] || rec.miss.includes(x.id);
+  $('info').textContent = `${RANKS[x.rank][0]} ${n}問目`;
+  $('msg').className = !shown ? '' : picked === null ? '' : right ? 'fin' : 'warn';
+  $('msg').textContent = !shown ? `この局面は、どちらがよい？（次は${WHO(g.side)}の番）` : picked === null ? `答え：${label(x.ans)}` : right ? `正解です。${label(x.ans)}` : `ちがいました。正解は「${label(x.ans)}」`;
+  $('choices').replaceChildren(...CHOICES.map(([v, text]) => { const b = make('button', shown && v === x.ans ? 'go' : '', text + (shown && v === picked && !right ? ' ×' : '')); b.disabled = shown; b.onclick = () => choose(v); return b; }));
+  $('see').hidden = shown || !seen; $('retry').hidden = !shown || right;
+  $('why').hidden = !shown;
+  if (shown) {
+    $('wtext').textContent = explain(info, x.ans);
+    $('parts').replaceChildren(...Object.keys(PART).map(k => { const b = make('button', '', PART[k]); b.append(make('small', '', WHO(info.f[k]))); b.setAttribute('aria-pressed', part === k); b.onclick = () => { part = k; render(); }; return b; }));
+    $('jnums').replaceChildren(...detail()); $('legend').textContent = LEGEND[part];
+  }
+  $('ranktabs').replaceChildren(...Object.keys(RANKS).map(k => { const b = make('button', '', RANKS[k][0]); b.setAttribute('aria-pressed', x.rank === k); b.onclick = () => { const a = PROBLEMS.filter(p => p.rank === k); open(a.find(p => !rec.ok[p.id]) || a[0]); }; return b; }));
+  $('ltitle').textContent = `${RANKS[x.rank][0]}（${RANKS[x.rank][1]}）`;
+  $('list').replaceChildren(...list.map((p, k) => {
+    const ok = rec.ok[p.id], sign = ok === 1 ? ' ◎' : ok ? ' ○' : '', b = make('button', (p === x ? 'now' : '') + (ok ? ' ok' : ''), k + 1 + sign);
+    b.setAttribute('aria-label', `${k + 1}問目${ok === 1 ? '（1回で正解）' : ok ? '（あとで正解）' : ''}`); b.onclick = () => { open(p); scrollTo({ top: 0 }); }; return b;
+  }));
+  $('total').replaceChildren(...Object.keys(RANKS).map(k => { const a = PROBLEMS.filter(p => p.rank === k), d = make('div'); d.append(make('span', '', RANKS[k][0]), make('b', '', `${a.filter(p => rec.ok[p.id]).length}/${a.length}`)); return d; }));
+}
+$('see').onclick = () => { shown = true; picked = null; render(); };
+$('retry').onclick = () => open(x);
+$('next').onclick = () => { const n = PROBLEMS.length, i = PROBLEMS.indexOf(x), after = Array.from({ length: n - 1 }, (_, k) => PROBLEMS[(i + 1 + k) % n]); open(after.find(p => !rec.ok[p.id]) || after[0]); scrollTo({ top: 0 }); };
+ShogiUI.settingButton($('look'), () => render());
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) { rec = stored(); render(); } });
+open(PROBLEMS.find(p => p.id === rec.cur && !rec.ok[p.id]) || PROBLEMS.find(p => !rec.ok[p.id]) || PROBLEMS[0]);
+</script>
+</body>
+</html>

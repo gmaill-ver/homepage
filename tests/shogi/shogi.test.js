@@ -1,6 +1,6 @@
 // 将棋のテスト。実行: node --test tests/shogi/shogi.test.js   (tests/ は firebase.json で公開対象から外してある)
 'use strict';
-const test = require('node:test'), assert = require('node:assert/strict');
+const nodeTest = require('node:test'), assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path'), vm = require('node:vm');
 const dir = path.join(__dirname, '../../games/shogi/');
@@ -9,6 +9,9 @@ const { kifu, kifText, checkers, clock, judge, readRecord, putRecord, summary, G
 const Tsume = require(dir + 'tsume.js');
 // 詰将棋の総当たりは時間がかかるので、SHARD=1/6 のように分けて同時に走らせられる(付けなければ全問)
 const [part, parts] = (process.env.SHARD || '1/1').split('/').map(Number), mineOf = list => list.filter((_, i) => i % parts === part - 1);
+// 分けた時、中で mineOf を使うテストは全部の組で(担当の問題だけ)、ほかのテストはどれか1つの組で走る
+let turnOf = 0;
+const test = (name, body) => { if (body.toString().includes('mineOf') || turnOf++ % parts === part - 1) nodeTest(name, body); };
 
 const at = (file, rank) => (rank - 1) * 9 + 9 - file;            // at(7,6) = ７六
 const mv = (f, t, up) => f | t << 7 | (up ? 1 << 14 : 0);
@@ -362,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -733,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 57);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 59);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1095,4 +1098,64 @@ test('まわり将棋: こわれた保存でも開く・とちゅうから続く
   assert.deepEqual(Badge.readLog('{"mawari":["0","k","7",1]}').mawari, ['0', 'k']); assert.deepEqual(Badge.readLog('{"hasami":["1"]}').mawari, []);
   const got = mawari => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ mawari })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
   assert.deepEqual(got([]), []); assert.deepEqual(got(['0']), ['mawari1']); assert.deepEqual(got(['1', 'k']), ['mawari1', 'mawari4']);
+});
+
+/* ---- 形勢判断の練習 ---- */
+const Jd = require(dir + 'judge.js');
+const jdGames = Jd.PROBLEMS.map(p => ({ p, ...Jd.build(p) }));
+test('形勢判断: 全問が指せる手順の局面で、重複がなく、答えがかたよりすぎない', () => {
+  for (const { p, moves } of jdGames) {
+    const g = new Game(); for (const m of moves) { assert.ok(!g.result() && g.legal().includes(m), p.id); g.play(m); }
+    assert.ok(!g.result() && !g.inCheck(), p.id);
+  }
+  assert.equal(new Set(jdGames.map(x => snap(x.g))).size, jdGames.length); assert.equal(new Set(Jd.PROBLEMS.map(p => p.id)).size, jdGames.length);
+  const count = r => [1, 0, -1].map(a => Jd.PROBLEMS.filter(p => p.rank === r && p.ans === a).length);
+  assert.deepEqual(count('e'), [4, 4, 4]);
+  assert.deepEqual(count('m'), [4, 2, 4]); // ふつうは、互角の問題が少ない
+  assert.deepEqual(count('h'), [1, 4, 1]); // むずかしいは、互角が多い(画面にもそう書いてある)
+  assert.match(readFileSync(dir + 'judge.html', 'utf8'), /むずかしいには「だいたい互角」が多め/);
+});
+test('形勢判断: 短い読みでも向きが合う', () => {
+  for (const { p, g } of jdGames) {
+    const v = think(g, { maxDepth: 3, ms: 1e9, plus: true }).score * g.side;
+    assert.ok(p.ans ? v * p.ans >= 250 : Math.abs(v) <= 300, `${p.id} ${v}`);
+  }
+});
+test('形勢判断: 説明の数は、別の数え方をした盤の数と合い、正解の向きとも合う', () => {
+  for (const { p, g } of jdGames) {
+    const info = Jd.look(g), own = [[], []];
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) { const v = g.board[r * 9 + c]; if (v) own[v > 0 ? 0 : 1].push({ r, c, t: Math.abs(v), i: r * 9 + c }); }
+    const base = t => ({ 9: 1, 10: 2, 11: 3, 12: 4, 14: 6, 15: 7 })[t] || t, have = (s, t) => own[s].filter(x => base(x.t) === t).length + g.hand[s][t];
+    let point = 0; const worth = { 1: 1, 2: 3, 3: 4, 4: 5, 5: 6, 6: 8, 7: 10 };
+    for (let t = 1; t < 8; t++) { const d = have(0, t) - have(1, t); point += d * worth[t]; assert.equal((info.mat.more[d > 0 ? 0 : 1].find(x => x[0] === t) || [t, 0])[1], Math.abs(d), p.id); }
+    assert.equal(info.mat.point, point, p.id);
+    for (let s = 0; s < 2; s++) {
+      const king = x => own[x].find(y => y.t === 8), around = (list, k, n) => list.filter(x => x.t !== 8 && x.r >= k.r - n && x.r <= k.r + n && x.c >= k.c - n && x.c <= k.c + n);
+      const ids = l => l.map(x => x.i).sort((a, b) => a - b), k = king(s), e = king(1 - s), big = h => h[2] + h[3] + h[4] + h[5] + h[6] + h[7];
+      assert.equal(info.king[s].king, k.i);
+      assert.deepEqual(info.king[s].guards, ids(around(own[s], k, 2).filter(x => [4, 5, 9, 10, 11, 12, 14, 15].includes(x.t))), p.id);
+      assert.deepEqual(info.king[s].foes, ids(around(own[1 - s], k, 2)), p.id);
+      assert.equal(info.king[s].hand, big(g.hand[1 - s]), p.id);
+      assert.deepEqual(info.act[s].pro, ids(own[s].filter(x => x.t > 8)), p.id);
+      assert.deepEqual(info.act[s].near, ids(around(own[s], e, 3)), p.id);
+      assert.equal(info.act[s].hand, big(g.hand[s]), p.id);
+    }
+    assert.equal(Jd.rankOf(info, p.ans), p.rank, p.id);
+    const text = Jd.explain(info, p.ans);
+    assert.ok((text.match(/。/g) || []).length <= 2, p.id + text);
+    if (p.ans) assert.ok(text.includes(`${p.ans > 0 ? '先手' : '後手'}がよい局面`) || text.includes('得をしています'), p.id + text); else assert.ok(text.includes('互角'), p.id);
+    const told = text.match(/(先手|後手)が(\d+)点多い/); if (told) assert.deepEqual([told[1], +told[2]], [point > 0 ? '先手' : '後手', Math.abs(point)], p.id);
+    if (p.rank === 'h' && p.ans) assert.ok(point * p.ans < 0, p.id); // 駒は損なのに、よい
+  }
+});
+test('形勢判断: こわれた保存でも開き、前の正解の印は変わらない。バッジ', () => {
+  for (const t of [null, '', '{', '5', '[]', 'null', '{"ok":{"zz":1,"e01":7},"miss":"x","cur":3}']) assert.deepEqual(Jd.readJudge(t), { ok: {}, miss: [], cur: null }, String(t));
+  let r = Jd.readJudge(null);
+  r = Jd.mark(r, 'e01', true); r = Jd.mark(r, 'e02', false); r = Jd.mark(r, 'e02', true); r = Jd.mark(r, 'e01', false); r = Jd.mark(r, 'e01', true);
+  assert.deepEqual(r.ok, { e01: 1, e02: 2 }); assert.deepEqual(Jd.readJudge(JSON.stringify(r)), r);
+  const got = judge => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ judge })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got(['x', 3]), []); assert.deepEqual(got(Jd.PROBLEMS.slice(0, 10).map(p => p.id)), ['judge10']);
+  assert.deepEqual(got(Jd.PROBLEMS.map(p => p.id)), ['judge10', 'judgeall']); assert.deepEqual(got(Jd.PROBLEMS.slice(1).map(p => p.id)), ['judge10']);
+  assert.ok(readFileSync(dir + 'next.html', 'utf8').includes('href="judge.html"'));
+  assert.ok(readFileSync(dir + 'judge.html', 'utf8').includes("ShogiUI.settingButton($('look')"));
 });
