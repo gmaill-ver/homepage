@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 59);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 61);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1158,4 +1158,63 @@ test('形勢判断: こわれた保存でも開き、前の正解の印は変わ
   assert.deepEqual(got(Jd.PROBLEMS.map(p => p.id)), ['judge10', 'judgeall']); assert.deepEqual(got(Jd.PROBLEMS.slice(1).map(p => p.id)), ['judge10']);
   assert.ok(readFileSync(dir + 'next.html', 'utf8').includes('href="judge.html"'));
   assert.ok(readFileSync(dir + 'judge.html', 'utf8').includes("ShogiUI.settingButton($('look')"));
+});
+
+/* ---- バッチ37: 三回王手 ---- */
+const Ou = require(dir + 'oute.js');
+const ouRnd = seed => () => (seed = seed * 48271 % 2147483647) / 2147483647;
+const ouGame = (a, b, seed, over) => { const g = new Ou.Oute(), r = ouRnd(seed); while (!g.result()) g.play(Ou.think(g, g.side > 0 ? a : b, r, over).move); return g; };
+test('三回王手: 数え方(先に3回・相手の番の王手は相手の分・待ったで戻る)と、ふつうの将棋の手が全部指せる', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = ouGame(1, 0, seed * 77), n = new Game(), got = [0, 0];
+    g.log.forEach((m, i) => { // 別の数え方: 1手ごとに、指した側が王手にしたかを数える
+      assert.ok(n.legal().includes(m)); assert.ok(got[0] < 3 && got[1] < 3); const s = n.side > 0 ? 0 : 1; n.play(m); if (n.inCheck()) got[s]++;
+      const h = new Ou.Oute(g.log.slice(0, i + 1)); assert.deepEqual(h.got, got); assert.deepEqual(h.legal(), n.legal());
+    });
+    const r = g.result(); assert.deepEqual(g.got, got);
+    if (r.reason === '王手3回') { assert.equal(got[r.winner > 0 ? 0 : 1], 3); assert.ok(got[r.winner > 0 ? 1 : 0] < 3); } else assert.ok(['詰み', '千日手'].includes(r.reason), r.reason);
+  }
+});
+test('三回王手: 3回目の前の詰みは勝ち・3回目が詰みでも勝ちは同じ・300手で引き分け', () => {
+  const g = new Ou.Oute(); g.board.fill(0); for (const h of g.hand) h.fill(0); g.board[4] = -8; g.board[13] = 0; g.board[22] = 1; g.board[76] = 8; g.king = [76, 4]; g.hand[0][5] = 1;
+  g.play((81 + 5) | 13 << 7); assert.deepEqual([g.got, g.result()], [[1, 0], { winner: 1, reason: '詰み' }]);
+  const long = new Ou.Oute(); for (let i = 0; i < 300; i++) long.log.push(0); assert.deepEqual(long.result(), { winner: 0, reason: '手数が長いため' });
+});
+test('三回王手: 思考は反則をしない・あと1回の時は かならず王手をかける・相手のあと1回を防ぐ', () => {
+  let win = 0, guard = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const g = new Ou.Oute(), r = ouRnd(seed * 1009);
+    while (!g.result()) {
+      const s = g.side > 0 ? 0 : 1, can = Ou.checks(g).length > 0, before = g.log.length;
+      for (const lv of g.got[s] === 2 && can ? [2, 3] : []) { const m = Ou.think(g, lv, r, { ms: 1e9, noise: 400 }).move, h = new Ou.Oute([...g.log, m]); assert.equal(h.result()?.winner, g.side, `seed ${seed} ${before}`); win++; }
+      if (g.got[1 - s] === 2 && !(g.got[s] === 2 && can)) { // 防げる手があるなら、防ぐ手を選ぶ
+        const safe = g.legal().filter(m => { const h = new Ou.Oute([...g.log, m]); return h.result() || !Ou.checks(h).length; });
+        if (safe.length) { const x = Ou.think(g, 2, r, { ms: 1e9 }); assert.ok(safe.includes(x.move) || new Ou.Oute([...g.log, x.move]).inCheck(), `seed ${seed} ${before}`); guard++; }
+      }
+      const m = Ou.think(g, 1, r).move; assert.ok(g.legal().includes(m)); g.play(m);
+    }
+  }
+  assert.ok(win >= 10 && guard >= 10, `${win} ${guard}`);
+});
+test('三回王手: 王手の数がちがう同じ盤へ、引き分けのつもりで戻って負けない', () => {
+  const g = new Ou.Oute([6072, 1668, 8522, 3474, 9168, 3990, 7241, 3861, 6201, 1926, 8782, 4119, 4792, 3603, 5040, 2957, 7362, 5022, 8651, 784, 7232, 4764, 6330, 6183, 6200, 5894, 5943, 4248, 2135, 1687, 20496, 3026, 2848, 2829, 4912, 1558, 6182]);
+  assert.deepEqual([g.got, g.side], [[2, 1], -1]);
+  for (const lv of [2, 3, 4]) for (let i = 1; i < 4; i++) { const m = Ou.think(g, lv, ouRnd(i * 71), { ms: 400 }).move, h = new Ou.Oute([...g.log, m]); assert.ok(h.inCheck() || !Ou.checks(h).length, `強さ${lv} ${UI.moveName(g, m)}`); }
+  const css = readFileSync(dir + 'shogi.css', 'utf8'); assert.ok(css.includes('.oute .box label[hidden]{display:none}')); assert.ok(readFileSync(dir + 'oute.html', 'utf8').includes('<body class="oute">')); // 2人の時、先後の欄を消す
+});
+test('三回王手: 強いほうが勝つ', () => {
+  for (const [hi, lo, n] of [[1, 0, 16], [2, 1, 20], [3, 2, 16]]) {
+    let w = 0, len = 0; for (let i = 0; i < n; i++) { const g = i % 2 ? ouGame(lo, hi, i * 501 + 9, { ms: 1e9 }) : ouGame(hi, lo, i * 501 + 9, { ms: 1e9 }); if (g.result().winner === (i % 2 ? -1 : 1)) w++; len += g.log.length; }
+    console.log(`三回王手 ${hi}対${lo}: ${w}/${n}勝 平均${(len / n).toFixed(0)}手`); assert.ok(w >= n * .6, `${hi}対${lo} ${w}/${n}`);
+  }
+});
+test('三回王手: こわれた保存でも開く・とちゅうから続く・バッジ', () => {
+  const none = { cfg: { mode: 'c', level: 0, me: 1 }, moves: [], counted: false, rec: Array(5).fill([0, 0, 0]) };
+  for (const t of [null, '', '{', '5', '[]', '{"cfg":5,"moves":[1,"x"],"rec":[[-1]]}', '{"cfg":{"level":9,"me":3},"moves":"abc","rec":{}}']) assert.deepEqual(Ou.readOute(t), none, String(t));
+  const g = ouGame(1, 1, 5), s = JSON.stringify({ cfg: { mode: 'c', level: 2, me: -1 }, moves: [...g.log, 5], counted: true, rec: [[1, 2, 0]] }), x = Ou.readOute(s);
+  assert.deepEqual(x.moves, g.log); assert.equal(x.counted, false); assert.deepEqual(x.rec[0], [1, 2, 0]); assert.equal(Ou.readOute(JSON.stringify({ moves: g.log, counted: true })).counted, true);
+  assert.deepEqual(Badge.readLog('{"oute":["3","9",1]}').oute, ['3']); assert.deepEqual(Badge.readLog('{"judge":["e01"]}').oute, []);
+  const got = oute => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ oute })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got([]), []); assert.deepEqual(got(['0']), ['oute1']); assert.deepEqual(got(['4']), ['oute1', 'oute4']);
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'oute.html'"));
 });
