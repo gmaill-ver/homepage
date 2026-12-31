@@ -105,7 +105,18 @@ function build(p) {
   for (const id of p.bag) { if (!AMMO.includes(id)) bag.push([id, 0, 1]); else if (n[id]) n[id][2]++; else bag.push(n[id] = [id, 0, 1]); }
   return { id: 'craft', n: cleanName(p.n) || 'わたしの問題', cls: 'hero', goal: p.g, max: p.max, h: 'じぶんたちで つくった問題。', p: { hp: HPS[p.hp] }, bag, mons, items, map: [edge, ...map, edge] };
 }
-const api = { SIZE, NAME, KEEP, MOVES, MAXMON, MAXITEM, HPS, MONS, ITEMS, blank, fault, draftOf, cleanName, body, encode, decode, build, sum };
+// ---- ちょこっと冒険の 挑戦状 ----  1.職業.地形の種.点(36進数).名前(なければ 0).たしかめ 。種と 職業が 同じなら、地形・敵・道具・とびらも 同じ
+const JOB = { hero: 'a', ninja: 'b', mage: 'c', tamer: 'd', cook: 'e', bard: 'f', paint: 'g', trick: 'h' }, WHO = 10, TOP = 999999; // 公開したリンクが 開けなくなるので、文字は 変えない
+const whoName = x => [...cleanName(x)].slice(0, WHO).join('').trim();
+function dareCode(d) {
+  if (!d || !own(JOB, d.cls) || typeof d.seed !== 'string' || !/^[a-z0-9]{4,20}$/.test(d.seed) || !Number.isInteger(d.score) || d.score < 0 || d.score > TOP) return null;
+  const n = whoName(d.name), s = `1.${JOB[d.cls]}.${d.seed}.${d.score.toString(36)}.${n ? pack(n) : '0'}`; return `${s}.${sum(s)}`;
+}
+function dareOpen(code) { // リンクの文字 → { cls, seed, score, name }。おかしな所が1つでもあれば null
+  const m = typeof code === 'string' && code.length <= 120 ? /^1\.([a-h])\.([a-z0-9]{4,20})\.([0-9a-z]{1,4})\.([A-Za-z0-9_-]{1,60})\.[0-9a-z]{2}$/.exec(code) : null; if (!m) return null;
+  try { const d = { cls: Object.keys(JOB).find(k => JOB[k] === m[1]), seed: m[2], score: parseInt(m[3], 36), name: m[4] === '0' ? '' : unpack(m[4]) }; return dareCode(d) === code ? d : null; } catch (e) { return null; }
+}
+const api = { WHO, whoName, dareCode, dareOpen, SIZE, NAME, KEEP, MOVES, MAXMON, MAXITEM, HPS, MONS, ITEMS, blank, fault, draftOf, cleanName, body, encode, decode, build, sum };
 root.DungeonCraft = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

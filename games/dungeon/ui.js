@@ -693,25 +693,42 @@ function miniBox() {
     h('p', {}, '1階と 2階の 階段では、2つの とびらから 1つ えらびます。むずかしい とびらほど、点が 高くなります。'),
     h('p', { className: 'goal' }, `${c.n}の きろく：${r.best ? `最高 ${r.best}点・やりとげた ${r.win}回` : 'まだ ありません'}`),
     h('p', { className: 'dim' }, 'たおれても なにも なくなりません。ふつうの冒険の 記録や ランキングにも のこりません。とちゅうで とじると、その回は おわりです（画面を うらにしただけなら、つづきから 遊べます）。'),
-    btns(btn(`${c.n}で 出発する`, miniPlay, 'go'), btn('もどる', specials), btn('とじる', close))]);
+    btns(btn(`${c.n}で 出発する`, () => miniPlay(), 'go'), btn('もどる', specials), btn('とじる', close))]);
 }
-function miniPlay() {
-  stopAuto(); release(); close(); run = { lesson: 1, mini: { who: whoami(), cls: pref.cls }, av: pref.av }; start(mini(pref.cls, Date.now().toString(36) + Math.random().toString(36).slice(2, 6))); miniGuide(); view.resize(); view.refresh();
+function miniPlay(dare) { // dare: 挑戦状の { cls, seed, score, name }。同じ職業・同じ地形で はじめる
+  const d = dare && dare.seed ? dare : null, cls = d ? d.cls : pref.cls, seed = d ? d.seed : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  stopAuto(); release(); close(); run = { lesson: 1, mini: { who: whoami(), cls, seed, dare: d }, av: pref.av }; start(mini(cls, seed)); miniGuide(); view.resize(); view.refresh();
 }
-function miniGuide() { const s = game.s, d = MDOOR[s.mini.door]; $('guide').className = 'dojo'; $('guide').replaceChildren(h('b', {}, `ちょこっと冒険　${s.floor} / 3階${d ? `　${d.n}` : ''}`), h('span', {}, s.floor < 3 ? '階段を さがそう。' : 'この奥の 主を たおせば やりとげた！')); }
+function miniGuide() { const s = game.s, d = MDOOR[s.mini.door]; $('guide').className = 'dojo'; $('guide').replaceChildren(h('b', {}, `${run.mini.dare ? (run.mini.dare.own ? 'やりなおし' : '挑戦状') : 'ちょこっと冒険'}　${s.floor} / 3階${d ? `　${d.n}` : ''}`), h('span', {}, `${s.floor < 3 ? '階段を さがそう。' : 'この奥の 主を たおせば やりとげた！'}${run.mini.dare ? `　めざせ ${run.mini.dare.score}点` : ''}`)); }
 function doorBox() { // かならず どちらかを えらぶか、この階に のこる
   stopAuto(); release();
   open([h('h2', {}, 'どちらの とびらに する？'), h('div', { className: 'btns modes' }, ...miniDoors(game).map(k => { const d = MDOOR[k]; return h('button', { className: 'sp', onclick: () => { close(); act({ t: 'door', id: k }); } }, d.n, h('small', {}, `${d.d}。むずかしさ ${stars(d.pt)}`)); })), btns(btn('まだ この階に いる', close))]); guard();
 }
 function miniStep() { miniGuide(); if (game.s.over) miniEnd(); }
 function miniEnd() {
-  stopAuto(); release(); const s = game.s, win = !!s.mini.win, sc = miniScore(s), { who, cls } = run.mini, old = miniRec(cls), mine = who === whoami(); Snd.play(win ? 'win' : 'over'); Snd.bgm(null);
-  if (mine) ownLog('dg.mini', o => { o[cls] = { best: Math.max(old.best, sc.total), win: old.win + (win ? 1 : 0) }; });
+  stopAuto(); release(); const s = game.s, win = !!s.mini.win, sc = miniScore(s), { who, cls, seed, dare } = run.mini, old = miniRec(cls), mine = who === whoami(); Snd.play(win ? 'win' : 'over'); Snd.bgm(null);
+  if (mine && !dare) ownLog('dg.mini', o => { o[cls] = { best: Math.max(old.best, sc.total), win: old.win + (win ? 1 : 0) }; });
   open([h('h2', {}, win ? 'やりとげた！' : 'ここまで！'), h('div', { className: 'score' }, `${sc.total}点`),
     h('p', {}, win ? '3階の主を たおしました。' : `${s.floor}階で ${s.over.cause}。だいじょうぶ、なにも なくなりません。`),
     h('dl', { className: 'facts' }, ...sc.l.flatMap(([n, v, pt]) => [h('dt', {}, n), h('dd', {}, `${v === '' ? '' : n === 'とびらの むずかしさ' ? `${stars(v) || 'なし'}　` : `${v}　`}+${pt}点`)])),
-    h('p', { className: 'goal' }, !mine ? '遊んでいる人が かわったので、この回の記録は のこしません。' : sc.total > old.best ? `${CLS[cls].n}の いちばんの記録！` : `${CLS[cls].n}の 最高：${old.best}点`, mine ? `　やりとげた ${miniRec(cls).win}回` : ''),
-    btns(btn('もう一度', miniPlay, 'go'), btn('タイトルへ', drillQuit))], null); guard();
+    dare ? h('p', { className: 'goal' }, `${dareWho(dare)}の ${dare.score}点に ${sc.total > dare.score ? '勝った！' : sc.total === dare.score ? 'ならんだ！' : `あと ${dare.score - sc.total}点`}`, dare.own ? '　おなじ地形の やりなおしなので、いちばんの記録には はいりません。' : '') : h('p', { className: 'goal' }, !mine ? '遊んでいる人が かわったので、この回の記録は のこしません。' : sc.total > old.best ? `${CLS[cls].n}の いちばんの記録！` : `${CLS[cls].n}の 最高：${old.best}点`, mine ? `　やりとげた ${miniRec(cls).win}回` : ''),
+    btns(btn('もう一度', () => miniPlay(dare), 'go'), Craft ? btn(dare && !dare.own ? 'おかえしを 送る' : '挑戦状を 送る', () => { drillQuit(); dareSend({ cls, seed, score: sc.total }); }) : null, btn('タイトルへ', drillQuit))], null); guard();
+}
+// ---- 挑戦状 ---- さっき遊んだ「ちょこっと冒険」と 同じ地形・同じ職業の冒険を、リンクで 送る。送られた冒険の結果は、いちばんの記録には いれない(同じ地形を 何度も 遊べるため)
+const dareWho = d => d.own ? 'さっき' : d.name ? `${d.name}さん` : 'あいて';
+function dareSend(d) {
+  const me = whoami(), note = h('p', { role: 'status', className: 'goal' }), box = h('textarea', { className: 'link', readOnly: true, rows: 4 }), old = ownLog('dg.mini').name; box.setAttribute('aria-label', '挑戦状のリンク');
+  const name = h('input', { type: 'text', value: Craft.whoName(typeof old === 'string' ? old : ''), maxLength: Craft.WHO, placeholder: 'なくても 送れます', autocomplete: 'off', oninput: () => paint() });
+  const url = () => `${location.origin}${location.pathname}#c=${Craft.dareCode({ ...d, name: name.value })}`, paint = () => { box.value = url(); note.textContent = ''; };
+  const keep = () => { if (me === whoami()) ownLog('dg.mini', o => { o.name = Craft.whoName(name.value); }); }, copy = () => { keep(); const no = () => { box.focus(); box.select(); note.textContent = 'うえの文字を 長押しして コピーしてください。'; }; if (!navigator.clipboard) return no(); navigator.clipboard.writeText(url()).then(() => { note.textContent = 'コピーしました。'; }, no); };
+  paint();
+  open([head('てがみ', '挑戦状を 送る'), h('p', {}, `${CLS[d.cls].n}で ${d.score}点。うけとった人は、同じ地形・同じ職業の「ちょこっと冒険」で この点に いどみます。`), h('label', { className: 'craft-name' }, `あなたの名前（${Craft.WHO}文字まで）`, name), box, h('p', { className: 'dim' }, 'リンクに 入っているのは、職業・地形の番号・点・名前だけです。'), note,
+    btns(btn('コピーする', copy, 'go'), navigator.share ? btn('共有する', () => { keep(); navigator.share({ title: '我が家ダンジョンの挑戦状', url: url() }).catch(() => {}); }) : null, btn('この冒険を もう一度', () => miniPlay({ ...d, name: '', own: 1 })), btn('とじる', close))], null); guard(); // 窓の外を さわっても 閉じない(閉じると もう 送れないため)
+}
+function dareGot(code) { // 送られてきたリンク
+  const d = Craft.dareOpen(code);
+  if (!d) return open([h('h2', {}, 'ひらけませんでした'), h('p', {}, '挑戦状のリンクが とちゅうで 切れているか、こわれています。もう一度 送ってもらってください。'), btns(btn('とじる', close))]);
+  open([head('てがみ', '挑戦状が とどきました'), h('div', { className: 'score' }, `${d.score}点`), h('p', {}, `${d.name ? `${d.name}さんから。` : ''}${CLS[d.cls].n}の「ちょこっと冒険」です。3つの階だけ、5分くらい。同じ地形で この点に いどもう。`), h('p', { className: 'dim' }, 'なんどでも いどめます。たおれても なにも なくなりません。この冒険は、あなたの いちばんの記録や ランキングには のりません。'), btns(btn(`${CLS[d.cls].n}で いどむ`, () => miniPlay(d), 'go'), btn('とじる', close))]);
 }
 function drillQuit() { if (game) game.s.over = null; toTitle(); }
 function drillLeave() { const id = run.drill; if (run.tour) tourSave(run.tour.i, run.tour.t); // とちゅうで やめても、たおした分は のこす
@@ -810,7 +827,7 @@ const HELP = [
     ['今日のダンジョン', '家族みんな同じ地形で勝負。記録は1日1回、そのあとは練習できます。'],
     ['今週・今月のとくべつ', '週と月で 条件がかわります。何度でも挑戦でき、いちばん良い記録が 順位にのります。'],
     ['うらの冒険', '15階の大魔王をたおすと、16階から始まる「うらの冒険」で遊べます。21階から「ゆめの我が家」、31階から「おもいでの我が家」、41階から「これからの我が家」。'],
-    ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数だけ、この端末に のこります。とちゅうで とじると、その回は おわりです。'],
+    ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数だけ、この端末に のこります。とちゅうで とじると、その回は おわりです。おわった後の「挑戦状を 送る」で、同じ地形の冒険を 家族に リンクで 送れます。'],
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまねが遊べます。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
@@ -1147,11 +1164,11 @@ function craftEnd(ok) {
     btns(btn('もう一度', () => craftPlay(p, from), ok ? '' : 'go'), btn(CRAFT_BACK[from], () => craftLeave(from), ok ? 'go' : ''))], null);
 }
 function craftLink() { // URL の # の後ろの問題。読んだら # は消す(開き直すたびに 出ないように)
-  if (!Craft || !location.hash.startsWith('#q=')) return;
-  const code = location.hash.slice(3); history.replaceState(history.state, '', location.pathname + location.search);
+  if (!Craft || !/^#[qc]=/.test(location.hash)) return;
+  const dare = location.hash[1] === 'c', code = location.hash.slice(3); history.replaceState(history.state, '', location.pathname + location.search);
   if (!$('play').hidden) { save(); toTitle(); } // とちゅうの冒険は 保存してから
   if (!$('village').hidden) $('vBack').onclick(); // 村にいたら、もどるボタンと同じ片づけ(村の曲も止める)
-  craftOpen(code);
+  dare ? dareGot(code) : craftOpen(code);
 }
 window.addEventListener('hashchange', craftLink);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) craftWho(); });
