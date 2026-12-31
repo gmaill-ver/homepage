@@ -362,7 +362,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], eye: [], finish: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -733,7 +733,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 53);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 55);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -922,4 +922,92 @@ test('勝ち切る練習: 終わり・記録のくらべ方・こわれた保存
   assert.deepEqual(Fin.readWin(JSON.stringify({ cur: id, moves: [a], help: true, done: { h4: [30, 1] } })), { cur: id, moves: [a], help: true, done: { h4: [30, 1] } });
   const got = finish => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ finish })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
   assert.deepEqual(got(['x', 'e9']), []); assert.deepEqual(got(['e1']), ['fin1']); assert.deepEqual(got(Fin.STARTS.map(p => p[0])), ['fin1', 'finall']);
+});
+
+/* ---- バッチ31: はさみ将棋 ---- */
+const Hs = require('../../games/shogi/hasami.js');
+// rows: 9段ぶん。P=先手の歩、t=後手のと
+const has = (rows, side = 1) => { const g = new Hs.Hasami(); g.board = Int8Array.from([...rows.join('')].map(c => c === 'P' ? 1 : c === 't' ? -1 : 0)); g.side = side; g.keys = [g.key()]; return g; };
+const hrows = o => Array.from({ length: 9 }, (_, i) => o[i] || '.........'), hmv = (fx, fy, tx, ty) => (ty * 9 + tx) << 7 | (fy * 9 + fx);
+const eaten = (o, m) => { const g = has(hrows(o)); assert.ok(g.legal().includes(m)); g.play(m); return g.gone.slice().sort((a, b) => a - b); };
+test('はさみ将棋: はじめの形と動き(飛車と同じ・飛びこせない)', () => {
+  const g = new Hs.Hasami();
+  assert.equal(g.left(1), 9); assert.equal(g.left(-1), 9); assert.equal(g.legal().length, 63); assert.equal(g.result(), null);
+  const q = has(hrows({ 4: '..t.P..P.' })), to = q.legal().filter(m => (m & 127) === 40).map(m => m >> 7).sort((a, b) => a - b);
+  assert.deepEqual(to, [4, 13, 22, 31, 39, 41, 42, 49, 58, 67, 76]);
+});
+test('はさみ将棋: はさみ取り(縦横・何枚でも・同時・自分から入る・すみ・はし)', () => {
+  assert.deepEqual(eaten({ 4: 'Pt.......', 6: '..P......' }, hmv(2, 6, 2, 4)), [37]); // 横に1枚
+  assert.deepEqual(eaten({ 1: '....P....', 2: '....t....', 3: '....t....', 6: 'P...P....' }, hmv(0, 6, 0, 5)), []);
+  assert.deepEqual(eaten({ 1: '....P....', 2: '....t....', 3: '....t....', 6: 'P........' }, hmv(0, 6, 4, 6)), []); // 4段目に空きがあれば取れない
+  assert.deepEqual(eaten({ 1: '....P....', 2: '....t....', 3: '....t....', 4: 'P........' }, hmv(0, 4, 4, 4)), [22, 31]); // 縦に2枚
+  assert.deepEqual(eaten({ 2: '....P....', 3: '....t....', 4: '.Ptt.ttP.', 8: '....P....' }, hmv(4, 8, 4, 4)), [31, 38, 39, 41, 42]); // 3方向いっしょ
+  assert.deepEqual(eaten({ 4: '...t.t...', 6: '....P....' }, hmv(4, 6, 4, 4)), []); // 自分から間に入っても取られない
+  const g = has(hrows({ 4: '...t.t...', 6: '....P....' })); g.play(hmv(4, 6, 4, 4)); assert.equal(g.left(1), 1);
+  assert.deepEqual(eaten({ 0: 't........', 1: 'P........', 3: '.P.......' }, hmv(1, 3, 1, 0)), [0]); // すみ
+  assert.deepEqual(eaten({ 8: '........t', 7: '........P', 5: '.......P.' }, hmv(7, 5, 7, 8)), [80]);
+  assert.deepEqual(eaten({ 0: 't........', 1: 'P........', 3: '....P....' }, hmv(4, 3, 4, 0)), []); // 片方だけでは取れない
+  assert.deepEqual(eaten({ 0: 'tt.......', 3: '..P......' }, hmv(2, 3, 2, 0)), []); // はしでは、はさんだことにならない
+  assert.deepEqual(eaten({ 0: 'tt.......', 1: 'PP.......', 3: '..P......' }, hmv(2, 3, 2, 0)), []); // すみをふくむ列を囲む取り方はない
+  assert.deepEqual(eaten({ 0: 't........', 1: 'P........', 2: '..P......', 4: '.P.......' }, hmv(2, 2, 2, 1)), []); // となりに関係ない手では、すみは取れない
+  assert.deepEqual(eaten({ 4: 'P.t......', 6: '.P.......' }, hmv(1, 6, 1, 4)), []); // 間が空いていれば取れない
+});
+test('はさみ将棋: 勝ち・動けない・同じ局面4回・200手', () => {
+  const g = has(hrows({ 0: 'tttt.....', 4: 'Pt.......', 6: '..P......', 8: 'PPPPPP...' })); assert.equal(g.left(-1), 5); assert.equal(g.result(), null);
+  g.play(hmv(2, 6, 2, 4)); assert.equal(g.got(1), 5); assert.deepEqual(g.result(), { winner: 1, reason: '5枚取った' });
+  assert.deepEqual(has(hrows({ 0: 'tttttP...', 1: 'PPPPP....' }), -1).result(), { winner: 1, reason: '動かせる手がない' });
+  const r = new Hs.Hasami(), loop = [hmv(0, 8, 0, 7), hmv(0, 0, 0, 1), hmv(0, 7, 0, 8), hmv(0, 1, 0, 0)];
+  for (let i = 0; i < 11; i++) { r.play(loop[i % 4]); assert.equal(r.result(), null, String(i)); }
+  r.play(loop[3]); assert.deepEqual(r.result(), { winner: 0, reason: '同じ局面が4回' });
+  const long = new Hs.Hasami(); long.log = Array(Hs.MAXN).fill(0); assert.deepEqual(long.result(), { winner: 0, reason: '手数が長いため' });
+});
+test('はさみ将棋: ランダムな局面で、べつに書いた素朴なやり方と合う', () => {
+  let s = 11; const rnd = n => (s = s * 48271 % 2147483647) % n;
+  const at = (b, x, y) => x < 0 || y < 0 || x > 8 || y > 8 ? null : b[y * 9 + x];
+  const slow = (b, side) => { // すべての行き先を1つずつ確かめる
+    const out = [];
+    for (let f = 0; f < 81; f++) for (let t = 0; t < 81; t++) {
+      const fx = f % 9, fy = f / 9 | 0, tx = t % 9, ty = t / 9 | 0; if (b[f] !== side || f === t || (fx !== tx && fy !== ty)) continue;
+      const dx = Math.sign(tx - fx), dy = Math.sign(ty - fy); let ok = true;
+      for (let x = fx, y = fy; x !== tx || y !== ty;) { x += dx; y += dy; if (at(b, x, y)) ok = false; }
+      if (!ok) continue;
+      const a = b.slice(); a[t] = side; a[f] = 0; const gone = new Set();
+      for (let q = 0; q < 81; q++) { // 取られる駒の側から調べる: 駒の両はしまでたどって、両方が取る側で、片方が今動いた駒
+        if (a[q] !== -side) continue; const x = q % 9, y = q / 9 | 0;
+        for (const [ux, uy] of [[1, 0], [0, 1]]) { const end = k => { let i = x, j = y; while (at(a, i, j) === -side) { i += k * ux; j += k * uy; } return [at(a, i, j), j * 9 + i]; }, p = end(1), m = end(-1); if (p[0] === side && m[0] === side && (p[1] === t || m[1] === t)) gone.add(q); }
+        if ((x === 0 || x === 8) && (y === 0 || y === 8)) { const n1 = y * 9 + (x ? 7 : 1), n2 = (y ? 7 : 1) * 9 + x; if (a[n1] === side && a[n2] === side && (t === n1 || t === n2)) gone.add(q); }
+      }
+      for (const q of gone) a[q] = 0; out.push(`${t << 7 | f}:${a.join('')}`);
+    }
+    return out.sort();
+  };
+  let took = 0, corner = 0;
+  for (let i = 0; i < 400; i++) {
+    const fill = 2 + rnd(7), side = i % 2 ? -1 : 1, g = new Hs.Hasami(); g.board = Int8Array.from({ length: 81 }, () => rnd(10) < fill ? (rnd(2) ? 1 : -1) : 0); g.side = side;
+    const mine = g.legal().map(m => { const q = new Hs.Hasami(); q.board = g.board.slice(); q.side = side; q.play(m); took += q.gone.length; corner += q.gone.filter(x => [0, 8, 72, 80].includes(x)).length; return `${m}:${Array.from(q.board).join('')}`; }).sort();
+    assert.deepEqual(mine, slow(Array.from(g.board), side), `局面${i}`);
+  }
+  assert.ok(took > 100 && corner > 0, `${took} ${corner}`);
+});
+test('はさみ将棋: こわれた保存でも開く・とちゅうから続く・バッジ', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"cfg":7,"moves":"x","rec":5}', '{"moves":[null,"a",1e9,-1],"rec":[[-1,1.5,"x"]]}']) { const r = Hs.readHasami(t); assert.ok(!r.moves.length && r.rec.length === 5 && r.rec.flat().every(x => x === 0) && r.cfg.level === 0 && r.cfg.me === 1, String(t)); }
+  const g = new Hs.Hasami(); for (let i = 0; i < 6; i++) g.play(g.legal()[i]);
+  const r = Hs.readHasami(JSON.stringify({ cfg: { mode: 'c', level: 3, me: -1 }, moves: g.log, rec: [[1, 2, 3]] })); assert.deepEqual([r.moves, r.cfg, r.rec[0]], [g.log, { mode: 'c', level: 3, me: -1 }, [1, 2, 3]]);
+  assert.deepEqual(Badge.readLog('{"hasami":["4","9",3,"x"]}').hasami, ['4']); assert.deepEqual(Badge.readLog('{"mini":["1"]}').hasami, []); // 古い記録には項目がない
+  const got = hasami => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ hasami })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got([]), []); assert.deepEqual(got(['2']), ['hasami1']); assert.deepEqual(got(['3']), ['hasami1', 'hasami4']);
+});
+test('はさみ将棋: 思考は反則をしない・取れば勝ちの手をのがさない・強いほうが勝つ', () => {
+  let s = 7; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+  for (const lv of [1, 2, 3, 4]) { const g = has(hrows({ 0: 'tt.......', 4: 'Pt.......', 6: '..P......', 7: '..ttt....', 8: 'PPPPPP...' })); g.board[1] = 0; assert.equal(g.left(-1), 5); g.play(Hs.think(g, lv, rnd).move); assert.equal(g.result() && g.result().winner, 1, `${lv}`); }
+  // 下の強さと指して、勝ち越す。時間ではなく読む深さで決めて、どの機械でも同じ対局にする(いちばん上は深さ4まで)
+  for (const [hi, lo, n, over] of [[1, 0, 6], [2, 1, 4], [3, 2, 4], [4, 2, 2, { d: 4 }]]) {
+    let win = 0, lose = 0; s = 7;
+    for (let i = 0; i < n; i++) {
+      const g = new Hs.Hasami(), me = i % 2 ? -1 : 1; let r;
+      while (!(r = g.result())) { const before = g.key(), t = Hs.think(g, g.side === me ? hi : lo, rnd, { ms: 60000, ...(g.side === me ? over : {}) }); assert.equal(g.key(), before); assert.ok(g.legal().includes(t.move)); g.play(t.move); }
+      if (r.winner) r.winner === me ? win++ : lose++;
+    }
+    assert.ok(win > lose && win * 2 >= n, `${hi}対${lo}: ${win}勝${lose}敗`);
+  }
 });

@@ -309,15 +309,15 @@ details.panel[open] summary{margin-bottom:8px}
 body.mini{--c:min(17.4vw,88px,9.6dvh);--w:calc(var(--c)*5 + 4px)}
 .mini #files,.mini #board{grid-template-columns:repeat(5,var(--c))}
 .mini #ranks{grid-template-rows:repeat(5,1fr)}
-.mini .sq{min-height:0;min-width:0;padding:0;border-radius:0;background:none;color:inherit}
-.mini .sq.last{background:var(--last,#f5dfae)}.mini .sq.sel{background:#fff0a8}.mini .sq.hint{background:#bfe0c4}.mini .sq.chk{background:#f0a08a}.mini .sq.pend{background:#cfe6d2}
+.mini .sq,.hasami .sq{min-height:0;min-width:0;padding:0;border-radius:0;background:none;color:inherit}
+.mini .sq.last,.hasami .sq.last{background:var(--last,#f5dfae)}.mini .sq.sel,.hasami .sq.sel{background:#fff0a8}.mini .sq.hint,.hasami .sq.hint{background:#bfe0c4}.mini .sq.chk{background:#f0a08a}.mini .sq.pend,.hasami .sq.pend{background:#cfe6d2}
 .mini .stand{min-height:calc(var(--c)*.8 + 6px)}
 .mini .stand .h{width:calc(var(--c)*.74);height:calc(var(--c)*.8);min-height:0;min-width:0;padding:0;border:0;background:none}
 .mini .stand .h.sel{background:#fff0a8}.mini .stand .h.hint{background:#bfe0c4}
 .mini .stand .pc{font-size:calc(var(--c)*.44)}
-.mini .panel .note{margin:2px 0}
-.mini label[hidden]{display:none}
-.mini .stand .who{white-space:normal}
+.mini .panel .note,.hasami .panel .note{margin:2px 0}
+.mini label[hidden],.hasami label[hidden]{display:none}
+.mini .stand .who,.hasami .stand .who{white-space:normal}
 
 /* 盤を見る練習 */
 .eye #msg.ask{min-height:30px;font-size:19px;line-height:1.4}:root[data-text=large] .eye #msg.ask{font-size:21px}
@@ -327,3 +327,8 @@ body.mini{--c:min(17.4vw,88px,9.6dvh);--w:calc(var(--c)*5 + 4px)}
 .fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
 .fgrid button{min-width:0;padding:6px 2px;line-height:1.35}.fgrid small{display:block;font-size:12px;color:#5a675f}
 .fgrid .ok{background:#dff0dc;border-color:#8fbf98}.fgrid .now{outline:3px solid #d5a548;outline-offset:-1px}
+
+/* はさみ将棋: いま取られた駒と、あと何枚で勝ちか */
+.sq.gone{background:#f3c4b0}
+.sq.gone .pc{opacity:.35}
+.stand .need{flex:none;font-size:13px;font-weight:700;color:#5a4a2a;padding:0 4px}
