@@ -624,9 +624,29 @@ function histPage(r, back) {
   const p = partsBox(r); p.open = true;
   open([h('div', { className: 'big' }, face(r.avatar), h('h2', {}, `${r.score.toLocaleString()}点`)), h('dl', { className: 'facts' }, ...v), p, btns(btn('もどる', back, 'go'))], back);
 }
+// ふりかえり: 冒険の履歴(新しい順)から、さいきんの のび・よく やられる相手・あぶない階・職業ごとの平均を出す
+const foeOf = cause => { const n = String(cause || '').replace('きらきら', ''); return Object.keys(MON).find(id => n === MON[id].n + 'にやられた') || null; };
+function lookOf(list) { // 履歴60件のうち14件までは 古い最高記録かもしれないので、新しい46件だけ見る。職業の ひらめきは、えらばなくても 付くので数えない
+  const l = list.slice(0, 46).filter(r => !r.practice), deep = l.filter(r => r.mode !== 'ura' && r.mode !== 'easy'), mean = a => a.length ? a.reduce((s, r) => s + r.floor, 0) / a.length : 0, count = a => { const o = {}; for (const k of a) if (k !== null) o[k] = (o[k] || 0) + 1; return Object.entries(o).sort((x, y) => y[1] - x[1]); };
+  const lost = l.filter(r => !r.alive && r.cause.endsWith('やられた')), zone = count(lost.map(r => Math.floor((r.floor - 1) / 5)))[0];
+  return { n: l.length, m: Math.min(10, deep.length), now: mean(deep.slice(0, 10)), old: deep.length >= 15 ? mean(deep.slice(10, 20)) : 0, foes: count(lost.map(r => foeOf(r.cause))).slice(0, 3), food: lost.filter(r => r.cause.startsWith('くうふく')).length, zone: zone && zone[1] > 1 ? [zone[0] * 5 + 1, zone[0] * 5 + 5, zone[1]] : null,
+    cls: Object.keys(CLS).map(c => [c, deep.filter(r => r.cls === c)]).filter(a => a[1].length).map(([c, a]) => [c, a.length, mean(a)]).sort((a, b) => b[2] - a[2]), perks: count(l.flatMap(r => (r.perks || []).filter(k => !PERK[k].cls))).slice(0, 3) };
+}
+function lookBack(tabs) {
+  const o = lookOf(Net.history()), v = [], add = (a, b) => v.push(h('dt', {}, a), h('dd', {}, b)), f1 = x => (Math.round(x * 10) / 10).toFixed(1), end = btns(btn('とじる', close));
+  if (o.n < 3) return open([h('h2', {}, '冒険の記録'), tabs, h('p', {}, `冒険を 3回おえると、ここに 出ます。（いま ${o.n}回）`), end]);
+  if (o.now) add('さいきん', `${o.m}回の平均 ${f1(o.now)}階${o.old ? `（その前は ${f1(o.old)}階${o.now - o.old >= .5 ? '。のびています！' : ''}）` : ''}`);
+  if (o.zone) add('あぶない階', `${o.zone[0]}〜${o.zone[1]}階（${o.zone[2]}回 たおれた）`);
+  if (o.food) add('くうふく', `${o.food}回。おにぎりを 1つ 残しておこう`);
+  if (o.perks.length) add('ひらめき', `よく えらぶ：${o.perks.map(([k]) => PERK[k].n).join('・')}`);
+  open([h('h2', {}, '冒険の記録'), tabs, h('p', { className: 'dim' }, `この端末に のこっている、さいきんの ${o.n}回から。練習は 入りません。`), v.length ? h('dl', { className: 'facts' }, ...v) : null,
+    o.foes.length ? [h('h3', {}, 'よく やられる相手'), h('p', { className: 'dim' }, 'おすと、図鑑で とくちょうを見られます。れんしゅうできる相手も います。'), h('div', { className: 'list' }, ...o.foes.map(([id, n]) => row(MON[id].e, MON[id].n, MON[id].d, `${n}回`, Net.meta.met[id] ? () => dex(undefined, id) : undefined)))] : null,
+    o.cls.length ? [h('h3', {}, '職業ごとの 平均'), h('p', { className: 'dim' }, '「やさしい」と「うら」は 入りません。'), h('div', { className: 'list' }, ...o.cls.map(([c, n, m]) => row(CLS[c].e, CLS[c].n, `${n}回`, `${f1(m)}階`)))] : null, end].flat());
+}
 function records(tab) {
-  const best = tab !== 'log', tabs = h('div', { className: 'tabs' }, btn('最高記録', () => records(), best ? 'sel' : ''), btn('冒険の履歴', () => records('log'), best ? '' : 'sel')), back = () => records(tab), m = Net.meta;
+  const best = !tab, tabs = h('div', { className: 'tabs' }, btn('最高記録', () => records(), best ? 'sel' : ''), btn('冒険の履歴', () => records('log'), tab === 'log' ? 'sel' : ''), btn('ふりかえり', () => records('look'), tab === 'look' ? 'sel' : '')), back = () => records(tab), m = Net.meta;
   const line = (e, n, r) => r ? row(e, n, `${r.floor}階・Lv${r.lv}・${r.cause}`, r.score.toLocaleString(), () => histPage(r, back)) : row(e, n, 'まだ記録がありません', '');
+  if (tab === 'look') return lookBack(tabs);
   if (!best) { const l = Net.history(); return open([h('h2', {}, '冒険の記録'), tabs, h('p', { className: 'dim' }, 'この端末で 2026年12月30日の更新のあとに遊んだ 冒険です。新しいものから60件まで。'), l.length ? h('div', { className: 'list' }, ...l.map(r => row(r.avatar, `${r.at ? when(r.at) + '　' : ''}${MODE[r.mode]}${r.practice ? '（練習）' : ''}`, `${CLS[r.cls].n}・${r.floor}階で${r.cause}`, r.score.toLocaleString(), () => histPage(r, back)))) : h('p', {}, 'まだありません。冒険をおえると、ここに残ります。'), btns(btn('とじる', close))]); }
   const b = Net.records(), kills = Object.values(m.met).reduce((a, n) => a + Math.max(0, n - 1), 0), v = [['冒険した回数', `${m.runs}回`], ['いちばん深い階', `${m.best}階`], ['制覇した回数', `${m.clearCount}回`], ['たおした数', `${kills.toLocaleString()}匹`], ['仲間にした数', `${m.friends}匹`]];
   open([h('h2', {}, '冒険の記録'), tabs, h('dl', { className: 'facts' }, ...v.flatMap(([a, x]) => [h('dt', {}, a), h('dd', {}, x)])),
@@ -720,6 +740,7 @@ const HELP = [
     ['ボス', '5階ごとにボスがいます。5階・10階・20階では、ときどき ちがう主が まっています。床が赤くなったら大わざの合図。赤くない床へ逃げましょう。たおすと「ひらめき」を3つの中から1つえらべます。'],
     ['長押し', '気になる場所や敵を長押しすると、説明が出ます。'],
     ['敵と れんしゅう', 'タイトルの「図鑑」で、会ったことのある敵の名前を おすと、その敵1匹と れんしゅうできます。たおれても なにも なくならず、記録にも のこりません。5階ごとの主とは、1回 たおすと れんしゅうできます。'],
+    ['ふりかえり', 'タイトルの「冒険の記録」にあります。よく やられる相手や あぶない階が わかります。相手の名前を おすと、図鑑の せつめいが 出ます。'],
     ['ボスめぐり', 'たおした主が 2体になると、図鑑の 主のページに 出ます。浅い階の主から順に、つづけて たたかいます。体力は 1体ごとに 全部もどります。いちばんの記録だけ、この端末に のこります。']]],
   ['⚔️', '職業', '8つの職業と うでまえ', [
     ...Object.values(CLS).map(c => [c.n, c.d + '。' + (c.un ? `（${c.un}と使える）` : '')]),
