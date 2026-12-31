@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 61);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 63);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1217,4 +1217,28 @@ test('三回王手: こわれた保存でも開く・とちゅうから続く・
   const got = oute => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ oute })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
   assert.deepEqual(got([]), []); assert.deepEqual(got(['0']), ['oute1']); assert.deepEqual(got(['4']), ['oute1', 'oute4']);
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'oute.html'"));
+});
+
+/* ---- バッチ39: 盤をおぼえる ---- */
+const Mem = require(dir + 'memory.js');
+test('盤をおぼえる: 変わるのは1か所だけ・正解はそのマス・ありえない駒は出ない・文が合う', () => {
+  const r = ouRnd(4321), seen = {}, NM = Mem.NAME; let twoPawn = 0;
+  for (let stage = 1; stage <= 24; stage++) for (let k = 0; k < 60; k++) {
+    const q = Mem.build(stage, r), n = a => a.filter(Boolean).length, diff = [...q.before.keys()].filter(i => q.before[i] !== q.after[i]); seen[q.way] = (seen[q.way] || 0) + 1;
+    assert.equal(n(q.before), Math.min(3 + stage, 22)); assert.equal(q.see, 2500 + 250 * n(q.before)); assert.deepEqual([...q.ans].sort((a, b) => a - b), diff, q.way); assert.equal(n(q.after) - n(q.before), { add: 1, gone: -1 }[q.way] || 0);
+    if (stage < 4) assert.ok(['turn', 'gone', 'add'].includes(q.way)); if (stage < 8) assert.notEqual(q.way, 'side');
+    const a = q.ans[0], text = Mem.tell(q); assert.ok(text.includes(Mem.place(a)) && !/undefined|NaN/.test(text), text);
+    if (q.way === 'move') { assert.equal(q.after[a], q.before[q.ans[1]]); assert.ok(Math.max(Math.abs((a / 9 | 0) - (q.ans[1] / 9 | 0)), Math.abs(a % 9 - q.ans[1] % 9)) <= 2); assert.ok(text.includes(Mem.place(q.ans[1]))); }
+    if (q.way === 'turn') { assert.equal(Math.sign(q.before[a]), Math.sign(q.after[a])); assert.ok(text.includes(NM[Math.abs(q.after[a])]) && Math.abs(q.before[a]) !== 8 && Math.abs(q.after[a]) < 8); }
+    if (q.way === 'side') assert.equal(q.before[a], -q.after[a]);
+    for (const b of [q.before, q.after]) for (let i = 0; i < 81; i++) { const t = Math.abs(b[i]), y = b[i] > 0 ? i / 9 | 0 : 8 - (i / 9 | 0); if (!t) continue; assert.ok(NM[t]); assert.ok(!((t < 3 && y === 0) || (t === 3 && y < 2)), `${q.way} ${i} ${b[i]}`); if (t === 1) for (let j = i + 9; j < 81; j += 9) if (b[j] === b[i]) twoPawn++; }
+  }
+  assert.equal(twoPawn, 0); assert.deepEqual(Object.keys(seen).sort(), ['add', 'gone', 'move', 'side', 'turn']); assert.ok(Object.values(seen).every(x => x > 60), JSON.stringify(seen));
+});
+test('盤をおぼえる: こわれた保存・バッジ・入口', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"best":-1,"last":5}', '{"best":"x","last":[null,{"t":0,"n":1},{"t":5,"n":1.5}]}']) assert.deepEqual(Mem.readMemory(t), { best: 0, last: [] }, String(t));
+  assert.deepEqual(Mem.readMemory('{"best":7,"last":[{"t":5,"n":7,"x":1}]}'), { best: 7, last: [{ t: 5, n: 7 }] });
+  const got = memory => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ memory })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got(['5', 3]), []); assert.deepEqual(got(['10']), ['memory10']); assert.deepEqual(got(['20']), ['memory10', 'memory20']);
+  assert.ok(readFileSync(dir + 'eye.html', 'utf8').includes('href="memory.html"'));
 });

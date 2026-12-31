@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>盤をおぼえる</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory">
+<nav><a href="./">← 将棋</a><h1>盤をおぼえる</h1><span id="info"></span></nav>
+<div class="score"><div><span>見る時間</span><b id="left">—</b></div><div><span>当てた数</span><b id="count">0</b></div><div><span>まちがい</span><b id="miss">0/3</b></div></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top" style="display:none"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot" style="display:none"></div>
+<div class="row"><button class="go" id="go">始める</button><button id="flip" hidden>変わる前を見る</button><button id="quit" hidden>やめる</button></div>
+<div class="panel"><b>これまでの記録</b><div id="best" class="phases"></div><div id="last" class="recent"></div><p class="note">盤を少しのあいだ見て、おぼえます。盤が一度消えて、もう一度出た時に、1か所だけ変わっています。変わったマスを押してください。</p><p class="note">変わり方は、ちがう駒になる・消える・ふえる・動く・向きが変わる の5つです。動いた時は、もとのマスでも、行った先のマスでも正解です。当てるたびに駒がふえます。まちがい3回で終わりです。とちゅうで閉じた時は、そこまでの数が残ります。この端末の中だけに保存しています。</p></div>
+<div class="row"><a class="btn" href="eye.html">盤を見る練習</a><button id="look">設定</button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="eye.js"></script>
+<script src="memory.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { LIFE, build, tell, readMemory } = ShogiMemory;
+const KEY = 'shogi-memory', GAP = 700; // GAP: 盤を消しておく時間
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readMemory(t); };
+// 盤だけを見せるための、玉の王手などを調べない局面
+const g = new Shogi.Game(); g.king = [-1, -1]; const EMPTY = new Int8Array(81), FIRST = Int8Array.from(g.board);
+// state: idle=始める前 see=おぼえている gap=消えている play=考え中 wait=答えを見せている end=終わり
+let state = 'idle', q = null, solved = 0, miss = 0, left = 0, tick = 0, picked = null, old = false, note = '「始める」を押すと、盤が出ます';
+const HOLD = 500; let since = 0, was = ''; const calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで、盤を見ないまま進まないように)
+const running = () => !['idle', 'end'].includes(state);
+function next() { q = build(solved + 1); picked = null; old = false; state = 'see'; left = q.see; tick = Date.now(); note = `おぼえよう（駒${q.before.filter(Boolean).length}枚）`; render(); }
+function hide() { state = 'gap'; left = GAP; tick = Date.now(); note = '…'; render(); }
+function start() { solved = miss = 0; $('flash').classList.remove('go'); next(); scrollTo({ top: 0 }); }
+function finish(why) {
+  state = 'end'; const s = stored(), record = solved > s.best; if (record) s.best = solved;
+  s.last.push({ t: Date.now(), n: solved }); s.last = s.last.slice(-20); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  note = `${why}　${solved}回当てました${record ? '。新記録です' : ''}`; ShogiUI.play(solved ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  if (solved) ShogiBadge.note(solved >= 10 ? { memory: solved >= 20 ? '20' : '10' } : {}); render();
+}
+function tap(sq) {
+  if (state !== 'play') return;
+  picked = sq; state = 'wait'; const right = q.ans.includes(sq); if (right) solved++; else miss++;
+  note = (right ? '正解です。' : 'ちがいました。') + tell(q); ShogiUI.play(right ? 'check' : 'lose'); render();
+}
+function render() {
+  if (was !== state) { was = state; since = Date.now(); }
+  const open = state === 'wait' || state === 'end' && q, board = state === 'idle' ? FIRST : state === 'gap' ? EMPTY : state === 'see' || open && old ? q.before : q.after;
+  g.board = board; ShogiUI.draw({ g, view: 1, names: ['', ''], turn: 0, onSq: tap, onHand: () => {} });
+  if (open) { const all = [...$('board').children]; for (const i of q.ans) { all[i].classList.add('jg'); all[i].setAttribute('aria-label', all[i].getAttribute('aria-label') + '、変わった所'); } if (picked !== null && !q.ans.includes(picked)) all[picked].classList.add('jf'); }
+  $('msg').textContent = note; $('msg').className = state === 'end' ? 'fin' : 'ask';
+  $('count').textContent = solved; $('miss').textContent = `${miss}/${LIFE}`; $('info').textContent = running() ? `${solved + (state === 'wait' && q.ans.includes(picked) ? 0 : 1)}回目` : ''; showTime();
+  $('go').disabled = state === 'gap' || state === 'play'; $('go').textContent = state === 'see' || $('go').disabled ? 'おぼえた' : state === 'wait' ? miss >= LIFE ? '結果を見る' : '次へ' : state === 'end' ? 'もう一回' : '始める';
+  $('flip').hidden = !open; $('flip').textContent = old ? '変わった後を見る' : '変わる前を見る'; $('quit').hidden = !running() || state === 'wait' && miss >= LIFE;
+  const s = stored(), d = make('div'); d.append(make('span', '', 'いちばん多く当てた数'), make('b', '', s.best ? `${s.best}回` : '—')); $('best').replaceChildren(d);
+  $('last').replaceChildren(...s.last.slice(-5).reverse().map(x => { const d = new Date(x.t); return make('div', '', `${d.getMonth() + 1}/${d.getDate()}　${x.n}回`); }));
+}
+const showTime = () => { $('left').textContent = state === 'see' ? `${Math.ceil(left / 1000)}秒` : '—'; };
+$('go').onclick = () => { if (!calm()) return; if (state === 'see') hide(); else if (state === 'wait') { if (miss >= LIFE) finish('おわりです。'); else next(); } else if (!running()) start(); };
+$('flip').onclick = () => { old = !old; render(); };
+$('quit').onclick = () => { if (calm() && running()) finish('ここまで。'); };
+// 画面を閉じていた間は、時間を進めない
+setInterval(() => {
+  const now = Date.now(), d = Math.min(now - tick, 500); tick = now; if (document.hidden || document.querySelector('.over:not([hidden])') || state !== 'see' && state !== 'gap') return; // 設定を開いている間も止める
+  left -= d; if (left > 0) { showTime(); return; }
+  if (state === 'see') hide(); else { state = 'play'; note = '変わったマスは、どこ？'; render(); }
+}, 100);
+ShogiUI.settingButton($('look'), () => render(), { tap: false });
+// とちゅうで閉じた時も、当てた数を残す
+addEventListener('pagehide', () => { if (running() && solved) finish('ここまで。'); });
+render();
+</script>
+</body>
+</html>
