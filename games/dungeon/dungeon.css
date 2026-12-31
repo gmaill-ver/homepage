@@ -194,3 +194,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #box .btns+.btns.two{margin-top:8px}#box .btns.two+.btns{margin-top:8px}#box .btns.sets button{font-size:14px;padding:13px 2px}#box .sets+.btns{margin-top:14px}.bigtext #box .btns.sets button{font-size:16px}
 @media(max-width:360px){#box .btns.sets button{font-size:13px}}
 .bigtext .modes small{font-size:15px}.bigtext #who i{font-size:14px}
+/* なかま うでくらべ */
+.vs{display:flex;align-items:center;gap:10px;line-height:1.35}.vs>.dot{width:40px;height:40px;flex:none}.vs>span{flex:1;min-width:0}.vs b{font-weight:400;font-size:14px}.vs small{display:block;font-size:12px;color:var(--dim)}.vs .meter{margin-top:3px;height:8px}
+#box p.clue{margin:6px 0;padding:4px 8px;border:2px solid #e2b04a;border-radius:4px;line-height:1.5}.clue small{display:block;font-size:12px;color:var(--gold)}
+.moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.moves button{min-width:0;min-height:52px;padding:6px 2px;font-size:14px}.moves span{display:inline-block}
+.skill{width:100%;margin:6px 0 2px;min-height:44px;padding:6px 8px;font-size:13px}
+#box .did{margin-top:4px}#box .did p{font-size:13px;line-height:1.45}
+.moves small{display:block;font-size:11px}
+.bigtext .vs b{font-size:17px}.bigtext .vs small,.bigtext .clue small,.bigtext .moves small{font-size:14px}.bigtext #box .did p{font-size:15px}.bigtext .moves button{font-size:16px}.bigtext .skill{font-size:15px}.bigtext #box p.clue{margin:4px 0}.bigtext #box .did p{line-height:1.35}
+.list .sel{background:#23273d}

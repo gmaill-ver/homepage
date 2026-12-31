@@ -753,7 +753,7 @@ const HELP = [
     ['まいごの子', 'たまごのカラをかぶった子に 食べものをあげると、仲間になってくれます。'],
     ['なつき', 'メニューの「仲間のようす」で、1つの階で1回なでられます。ハート3つになると、村の牧場から いっしょに出発できます。ときどき、道具を ひろってきてくれます。'],
     ['きらきらモンスター', 'ときどき、色のちがう きらきらした子が います。強いけれど、たおすと お金と道具を かならず落とします。クッキーで 仲間にもできます。'],
-    ['かざりとコンビ', '見つけた「かざり」をもたせると強くなります。相性のいい2匹は「コンビ」になって、いいことが起きます。']]],
+    ['かざりとコンビ', '見つけた「かざり」をもたせると強くなります。相性のいい2匹は「コンビ」になって、いいことが起きます。'], ['なかま うでくらべ', '村の なかま牧場で、仲間が 3種類いると あそべます。「たたかう」は ためる相手に、「ちからをためる」は まもる相手に、「まもる」は たたかう相手に 強いです。「まもる」は つづけて 2回は 出せません（相手も 同じ）。「ひとやすみ」は 体力が 満タンの時は つかえません。相手の ようすを よく読んで えらびましょう。とくぎは 1匹 1回。負けても なにも なくなりません。']]],
   ['🎁', 'ダンジョンの中', '宝箱・ふしぎな部屋・地形', [
     ['宝箱と旅人', '宝箱は、体当たりであけます。頭に「！」が出ている旅人は、たのみごとを聞くとお礼をくれます。'],
     ['ふしぎな部屋', 'うらない師・ねがいの井戸・ためしの鐘・おじぞうさま・ものしり石像・ガチャガチャ・わらしべさん・3つのとびら・ふしぎなてんびん・カギの宝箱・おみくじ箱・かくれんぼの子・じゅもんの本だな・たまごの す・ひみつの すごろく・えんにちの しゃてき・タイムカプセル・いしおし・しりとり ようせい。体当たりで話しかけて、どうするか選びましょう。'],
@@ -844,13 +844,44 @@ function inn() { // 宿屋: スタンプの数で えらべるごちそうが増
 }
 function ranch() { // なかま牧場: 仲間にしたことのある種類と、いちばん高いレベル
   const o = Net.meta.pals || {}, all = Object.keys(MON).filter(id => !MON[id].boss && MON[id].ab !== 'flee' && id !== 'doodle'), l = all.filter(id => o[id]);
-  open([head('🐶', `なかま牧場　${l.length} / ${all.length}`), h('p', {}, '冒険で仲間になった モンスターたちが あそんでいる。'), l.length ? h('div', { className: 'list' }, ...l.map(id => row(MON[id].e, MON[id].n, o[id] >= 5 ? 'いちばんの 相棒！' : palOf(id) ? `特技「${palOf(id).n}」` : 'まっすぐ たたかう', [`最高 Lv${o[id]}`, hearts(heartsOf(id)), palNow() === id ? h('small', {}, 'いっしょに行く') : ''], () => ranchPal(id)))) : h('p', { className: 'dim' }, 'まだ だれもいない。弱らせた敵に なかまクッキーを投げてみよう。冒険をおえると、ここに あそびに来る。'),
+  open([head('🐶', `なかま牧場　${l.length} / ${all.length}`), h('p', {}, '冒険で仲間になった モンスターたちが あそんでいる。'), l.length >= 3 ? btns(btn('なかま うでくらべ', matchHome)) : h('p', { className: 'dim' }, `なかま うでくらべは、あと ${3 - l.length}種類 仲間が ふえると あそべます。`), l.length ? h('div', { className: 'list' }, ...l.map(id => row(MON[id].e, MON[id].n, o[id] >= 5 ? 'いちばんの 相棒！' : palOf(id) ? `特技「${palOf(id).n}」` : 'まっすぐ たたかう', [`最高 Lv${o[id]}`, hearts(heartsOf(id)), palNow() === id ? h('small', {}, 'いっしょに行く') : ''], () => ranchPal(id)))) : h('p', { className: 'dim' }, 'まだ だれもいない。弱らせた敵に なかまクッキーを投げてみよう。冒険をおえると、ここに あそびに来る。'),
     h('p', { className: 'dim' }, 'これからの冒険で仲間にした種類から 記録されます。'), btns(btn('とじる', close))]);
 }
 function ranchPal(id) { // 牧場の1匹。なつきがハート3つになると、いっしょに出発できる
   const d = MON[id], n = heartsOf(id), pt = (Net.meta.bond || {})[id] || 0, k = palOf(id), now = palNow() === id, b = n >= 3 ? btn(now ? '牧場で まっていてもらう' : 'いっしょに 冒険へ行く', () => { pref.pal = now ? '' : id; store.set('dg.pref', pref); Snd.play(now ? 'item' : 'friend'); ranchPal(id); }, 'go') : null;
   open([h('div', { className: 'big' }, face(d.e), h('h2', {}, d.n)), h('p', {}, palWord(n)), h('dl', { className: 'facts' }, h('dt', {}, 'なつき'), h('dd', {}, hearts(n), n < 5 ? `　つぎのハートまで あと${HEART[n] - pt}` : '　いちばんの なかよし'), h('dt', {}, '特技'), h('dd', {}, k ? `「${k.n}」：${k.d}` : 'まっすぐ たたかう')),
     h('p', { className: 'dim' }, n >= 3 ? '出発のときは、どの仲間も レベル1から いっしょに強くなります。（今日のダンジョンには行けません）' : 'いっしょに階を進む・なでる・強くなる で なつきます。ハート3つで、ここから いっしょに出発できます。'), btns(b, btn('牧場にもどる', ranch))], ranch);
+}
+// ---- なかま うでくらべ ---- 計算は match.js。記録は この端末の中だけ(dg.match)。冒険には 何も持ちこまない
+const matchPals = () => Object.keys(MON).filter(id => !MON[id].boss && MON[id].ab !== 'flee' && id !== 'doodle' && (Net.meta.pals || {})[id]);
+function matchRec() { const o = ownLog('dg.match'), l = matchPals(); return { clear: Math.min(DungeonMatch.STAGES.length, whole(o.clear)), day: typeof o.day === 'string' ? o.day : '', team: Array.isArray(o.team) ? [...new Set(o.team)].filter(id => l.includes(id)).slice(0, 3) : [] }; }
+const matchSet = f => { const o = matchRec(); f(o); ownLog('dg.match', () => o); };
+function matchHome() {
+  const r = matchRec(), S = DungeonMatch.STAGES, day = today();
+  const line = (s, i) => { if (i > r.clear) { const x = row('❔', `${i + 1}. ？？？`, `${i}組目に 勝つと ひらく`); x.classList.add('yet'); return x; } return row(MON[s.foes[0][0]].e, `${i + 1}. ${s.n}`, s.foes.map(f => MON[f[0]].n).join('・'), i < r.clear ? '勝ち' : '', () => matchPick(i)); };
+  const d = DungeonMatch.daily(day);
+  open([head('🐶', 'なかま うでくらべ'), h('p', {}, '仲間 3匹で、1匹ずつ 勝ちぬき戦。負けても なにも なくなりません。'), h('div', { className: 'list' }, row(MON[d.foes[0][0]].e, '今日の相手', d.foes.map(f => MON[f[0]].n).join('・'), r.day === day ? '勝ち' : '', () => matchPick(-1)), ...S.map(line)), r.clear >= S.length ? h('p', { className: 'goal' }, '全部の組に 勝ちました！') : null, btns(btn('牧場にもどる', ranch), btn('とじる', close))], ranch);
+}
+function matchPick(i, chosen, day = today()) { // 3匹を 出る順に えらぶ。day = この画面を 開いた日(今日の相手は この日の組・この日の記録)
+  const foe = i < 0 ? DungeonMatch.daily(day) : DungeonMatch.STAGES[i], pals = Net.meta.pals || {}, l = matchPals(), pick = chosen || matchRec().team, y = $('box').scrollTop;
+  const go = btn(pick.length === 3 ? 'この 3匹で はじめる' : `あと ${3 - pick.length}匹 えらぶ`, () => { if (pick.length !== 3) return; matchSet(o => { o.team = pick; }); guard(); matchFight(i, DungeonMatch.start(pick, pals, foe, `${Date.now()}-${Math.random()}`), { day, who: whoami() }); }, 'go'); go.disabled = pick.length !== 3;
+  open([head('🐶', foe.n), ...foe.foes.map(([id, k]) => h('p', { className: 'dim' }, `${MON[id].n}：${DungeonMatch.KUSE[k].n}${DungeonMatch.KUSE[k].more || ''}`)), h('p', {}, '出る順に 3匹 タップしてね。'), h('div', { className: 'list' }, ...l.map(id => { const n = pick.indexOf(id), k = DungeonMatch.KIND[DungeonMatch.kindOf(id)], x = row(MON[id].e, MON[id].n, `とくぎ「${k.n}」：${k.d}`, n < 0 ? `Lv${whole(pals[id])}` : `${n + 1}番目`, () => matchPick(i, n < 0 ? (pick.length < 3 ? [...pick, id] : pick) : pick.filter(v => v !== id), day)); if (n >= 0) x.classList.add('sel'); return x; })), btns(go, btn('もどる', matchHome))], matchHome);
+  if (chosen) $('box').scrollTop = y;
+}
+function matchFight(i, m, at) { // 戦いの画面。3つのボタンが スクロールなしで 見えるように みじかく。at = 始めた日と 始めた人
+  if (m.over) return matchEnd(i, m, at);
+  const p = m.me[m.i], f = m.foe[m.j];
+  const unit = (u, label, left) => { const bar = h('i', {}); bar.style.width = u.hp / u.mhp * 100 + '%'; return h('div', { className: 'vs' }, face(MON[u.id].e), h('span', {}, h('b', {}, MON[u.id].n), h('small', {}, `${label} 体力 ${u.hp}/${u.mhp}・のこり${left}匹${u.ch ? '・力を ためている！' : ''}`), h('div', { className: 'meter' }, bar))); };
+  const move = (x, ...label) => { const b = btn('', () => { if (!DungeonMatch.act(m, x)) return; guard(); Snd.play(m.over === 'win' ? 'win' : x === 's' ? 'friend' : 'pip'); matchFight(i, m, at); }); b.append(...label); b.disabled = !DungeonMatch.can(p, x); return b; };
+  const k = DungeonMatch.KIND[DungeonMatch.kindOf(p.id)], c = move('c', h('span', {}, 'ちからを'), h('span', {}, 'ためる')), g = move('g', 'まもる', p.gd ? h('small', {}, 'つづけては だめ') : ''), s = move('s', p.used ? `とくぎ「${k.n}」は つかった` : DungeonMatch.can(p, 's') ? `とくぎ「${k.n}」：${k.d}` : `とくぎ「${k.n}」：体力が 満タンの 時は つかえない`), quit = btn('やめる', () => { if (quit.dataset.sure) return matchHome(); guard(); quit.dataset.sure = '1'; quit.textContent = 'もう一度おすと やめる'; });
+  s.className = 'skill';
+  open([unit(f, '相手', m.foe.length - m.j), h('div', { className: 'did', role: 'status' }, ...m.log.map(t => h('p', {}, t))), h('p', { className: 'clue' }, h('small', {}, `くせ：${DungeonMatch.KUSE[f.kuse].n}`), DungeonMatch.clue(m)), unit(p, 'こちら', m.me.length - m.i), h('div', { className: 'moves' }, move('a', 'たたかう'), c, g), s, h('p', { className: 'dim' }, 'たたかう＞ためる＞まもる＞たたかう。まもるは つづけて出せない（相手も）'), btns(quit)], null);
+}
+function matchEnd(i, m, at) {
+  const won = m.over === 'win', S = DungeonMatch.STAGES, same = whoami() === at.who; // とちゅうで 人が かわったら 記録しない
+  if (won && same) matchSet(o => { if (i < 0) o.day = o.day > at.day ? o.day : at.day; else o.clear = Math.max(o.clear, i + 1); });
+  const next = won && same && i >= 0 && i + 1 < S.length ? i + 1 : -1;
+  open([h('h2', {}, won ? '勝った！' : m.over === 'draw' ? 'ひきわけ' : 'おしかった！'), ...m.log.map(t => h('p', { className: 'dim' }, t)), h('p', {}, won ? (!same ? 'とちゅうで ログインの 人が かわったので、記録は しませんでした。' : i < 0 ? '今日の相手に 勝ちました。' : next < 0 ? '全部の組に 勝ちました！ おめでとう！' : `つぎの「${S[next].n}」が ひらきました。`) : 'だいじょうぶ、なにも なくなりません。手がかりを よく読んで、もう一度！'), btns(next < 0 ? null : btn('つぎの相手へ', () => matchPick(next), 'go'), won ? null : btn('もう一度', () => matchPick(i), 'go'), btn('相手を えらぶ', matchHome), btn('とじる', close))], matchHome);
 }
 function smith() { // 鍛冶屋: 持ち帰ったお金の合計で うでが上がる(お金は減らない)
   const coin = (Net.meta.tally || {}).coin || 0, s = smithOf(coin), marks = Object.keys(ENGRAVE);
