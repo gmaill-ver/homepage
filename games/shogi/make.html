@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>詰将棋をつくる</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="mk">
+<nav><a href="tsume.html">← 詰将棋</a><h1>詰将棋をつくる</h1><span id="info"></span></nav>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div id="pal" role="group" aria-label="置く駒をえらぶ"></div>
+<div id="msg" role="status"></div>
+<div class="row"><button class="go" id="check">しらべる</button><button id="undo">1つもどす</button><button id="clear">全部けす</button></div>
+<div class="panel" id="res" hidden><b id="rtitle"></b><p class="note" id="rtext"></p>
+  <div class="row"><button id="show">答えを盤で見る</button><a class="btn" id="try">解いてみる</a></div>
+  <label class="opt"><span>題名</span><input id="name" maxlength="24" placeholder="なくてもOK" autocomplete="off"></label>
+  <div class="row"><button class="go" id="keep">のこす</button><button id="link">リンクをコピー</button></div>
+  <p class="note">リンクを家族に送ると、その人の画面でこの問題を解けます。</p></div>
+<div class="panel"><b id="mtitle"></b><div id="mine" class="cards"></div><p class="note" id="mnote"></p></div>
+<div class="row"><button id="how">つくり方</button><button id="look">設定</button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="maker.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI;
+const { toCode, fromCode, rest, fault, cleanName, readMake, KEEP, LONG } = Maker;
+const KEY = 'shogi-make', stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readMake(t); };
+let { draft, name, list } = stored();
+const START = '4k4_9_9_9_9_9_9_9_9.-', KJ = ['', '歩', '香', '桂', '銀', '金', '角', '飛', '玉'];
+let board, hand, pick = 5, back = [], note = '', res = null, worker = null, job = 0, seen = null; // pick: 置く駒(玉方は負。0は消す) / res: 調べた結果 / seen: 盤で見せている答えの途中
+// 一覧は、書くたびに読み直してから直す(別のタブでのこした問題を消さないため)
+function save(edit = x => x) {
+  try { const next = edit(stored().list); localStorage.setItem(KEY, JSON.stringify({ draft, name, list: next })); list = next; return true; } catch (e) { return false; }
+}
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) { list = stored().list; render(); } });
+const code = () => toCode(board, hand), later = (fn, ms) => { const id = job; setTimeout(() => { if (id === job) fn(); }, ms); };
+
+function stop() { job++; if (worker) worker.terminate(); worker = null; seen = null; }
+function put(c) { const x = fromCode(c) || fromCode(START); board = x.board; hand = x.hand; }
+// 盤が変わった時は、前の結果を消して、つくりかけを保存する
+function change(fn, text = '') {
+  stop(); const before = code(); fn();
+  if (code() !== before) { back.push(before); if (back.length > 60) back.shift(); res = null; }
+  note = text; draft = code(); save(); render();
+}
+function tap(sq) {
+  if (seen) { stop(); render(); return; }
+  change(() => {
+    const p = board[sq], t = Math.abs(pick), s = Math.sign(pick), base = Math.abs(p) > 8 ? Math.abs(p) - 8 : Math.abs(p);
+    if (!pick) { board[sq] = 0; return; }
+    if (t === 8) { const k = board.indexOf(-8); if (k === sq) return; if (k >= 0) board[k] = 0; board[sq] = -8; return; } // 玉は1つだけなので、動かす
+    if (p && base === t && Math.sign(p) === s) { board[sq] = Math.abs(p) > 8 || t === 5 ? 0 : (t + 8) * s; return; } // 同じ駒をもう一度押すと、成る → 消える
+    const r = rest(board, hand); if (base === t) r[t]++; // 同じ種類の相手の駒と入れかえる時
+    if (r[t] < 1) { later(() => { note = `${KJ[t]}は、もう全部使っています`; render(); }, 0); return; }
+    board[sq] = pick;
+  });
+}
+function addHand() {
+  if (seen) { stop(); render(); return; }
+  if (pick <= 0 || pick > 7) { note = '持ち駒にするのは、「攻め」の駒です。下の1段目から駒をえらんでください'; render(); return; }
+  if (rest(board, hand)[pick] < 1 || hand[pick] > 8) { note = `${KJ[pick]}は、これ以上ふやせません`; render(); return; }
+  change(() => { hand[pick]++; });
+}
+function check() {
+  const bad = fault(board, hand); if (bad) { stop(); res = null; note = bad; render(); return; }
+  stop(); res = null; const id = job; note = '調べています…（長い時は10秒くらいかかります）';
+  const w = worker = new Worker('maker.js');
+  w.onmessage = e => { if (id !== job) return; w.terminate(); worker = null; res = e.data; note = ''; if (res.n && res.sure) ShogiUI.play('win'); render(); if (res) $('res').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  w.onerror = () => { if (id !== job) return; stop(); note = '計算できませんでした。通信をたしかめて、もう一度押してください'; render(); };
+  w.postMessage({ id, code: code() }); render();
+}
+// 調べた結果の説明
+function words() {
+  const g = Tsume.load([1, ...Maker.write(board, hand)]), nm = m => ShogiUI.moveName(g, m), at = i => '９８７６５４３２１'[i % 9] + '一二三四五六七八九'[i / 9 | 0] + ShogiUI.FACE[Math.abs(board[i])];
+  if (!res.n) return res.sure ? ['まだ詰みません', `${LONG}手までの詰みは、ありませんでした。攻め方の駒や持ち駒をふやすか、玉方の駒をへらしてみましょう。遠くからの王手は、間に駒を打って守る手も1手と数えるので、長くなります。`] : ['調べきれませんでした', '動かせる手が多すぎて、途中で止めました。持ち駒をへらすと調べられます。'];
+  if (!res.sure) return ['詰みますが、調べきれませんでした', `${res.n}手で詰みますが、ほかの答えがあるかは分かりませんでした。持ち駒をへらすと、のこしたり送ったりできます。`];
+  const one = res.firsts.length === 1, more = [];
+  more.push(one ? '最初の正解は1つだけです。いい問題です。' : `最初の正解が${res.firsts.length}つあります（${res.firsts.slice(0, 3).map(nm).join('、')}${res.firsts.length > 3 ? ' など' : ''}）。1つにすると、もっといい問題になります。このままでも解けます。`);
+  if (res.waste.length) more.push(`無くても同じように詰む駒：${res.waste.slice(0, 4).map(at).join('、')}`);
+  return [`${res.n}手で詰みます`, more.join(' ')];
+}
+function showLine() {
+  const g = Tsume.load([res.n, ...Maker.write(board, hand)]), line = res.line, names = ShogiUI.kifu(line, 0, Tsume.load([res.n, ...Maker.write(board, hand)])).map(k => k.text);
+  const keep = res; stop(); res = keep; seen = { g, last: null }; note = '答え：' + names.join(' '); render(); document.querySelector('.bwrap').scrollIntoView({ block: 'center' });
+  line.forEach((m, i) => later(() => { g.make(m); seen.last = m; ShogiUI.play('move'); render(); }, 900 * (i + 1)));
+}
+function piece(p) { const d = make('div', 'pc' + (Math.abs(p) > 8 ? ' pro' : '') + (p < 0 ? ' gote' : ''), ShogiUI.FACE[Math.abs(p)]); return ShogiUI.dress(d, Math.abs(p)); }
+function render() {
+  const b = seen ? seen.g.board : board, h = seen ? seen.g.hand[0] : hand, left = rest(board, hand);
+  $('board').replaceChildren(...Array.from({ length: 81 }, (_, sq) => {
+    const d = make('div', 'sq' + (seen && seen.last !== null && ((seen.last >> 7 & 127) === sq || (seen.last & 127) === sq) ? ' last' : '') + (!seen && res && res.sure && res.waste.includes(sq) ? ' hint' : ''));
+    if (b[sq]) d.append(piece(b[sq])); d.onclick = () => tap(sq); return d;
+  }));
+  const st = $('st-bot'); st.replaceChildren(make('span', 'who', '攻め方の持ち駒'));
+  for (let t = 7; t >= 1; t--) if (h[t]) { const x = make('div', 'h'); x.append(piece(t)); if (h[t] > 1) x.append(make('b', '', h[t])); x.onclick = () => { if (seen) { stop(); render(); } else change(() => { hand[t]--; }); }; st.append(x); }
+  const add = make('button', 'plus', '＋'); add.setAttribute('aria-label', 'えらんだ駒を持ち駒にする'); add.onclick = addHand; st.append(add);
+  $('pal').replaceChildren(...[1, -1].flatMap(s => [make('span', '', s > 0 ? '攻め' : '玉方'), ...[1, 2, 3, 4, 5, 6, 7, s > 0 ? 0 : 8].map(t => {
+    const p = t * s || 0, x = make('button'); x.setAttribute('aria-pressed', pick === p);
+    if (t) x.append(piece(p)); else x.append(make('em', '', '消す'));
+    if (t && t < 8) x.append(make('small', '', left[t])); x.disabled = false;
+    x.setAttribute('aria-label', t ? `${s > 0 ? '攻め方' : '玉方'}の${KJ[t]}${t < 8 ? `、残り${left[t]}枚` : ''}` : '駒を消す'); x.onclick = () => { if (seen) stop(); pick = p; note = ''; render(); }; return x;
+  })]));
+  $('msg').textContent = note || (seen ? '' : res ? words()[0] : '駒をえらんで、盤を押します'); $('msg').className = res && res.n && !note ? 'fin' : '';
+  $('undo').disabled = !back.length; $('check').disabled = !!worker; $('check').textContent = worker ? '調べ中…' : 'しらべる';
+  $('res').hidden = !res; const good = !!(res && res.n && res.sure);
+  if (res) { const [a, t] = words(); $('rtitle').textContent = a; $('rtext').textContent = t; }
+  for (const id of ['show', 'try', 'keep', 'link']) $(id).parentNode.hidden = !good;
+  $('name').parentNode.hidden = !good; $('res').lastElementChild.hidden = !good;
+  if (good) $('try').href = url(code(), name);
+  const mine = list.findIndex(x => x.code === code()); $('keep').textContent = mine < 0 ? 'のこす' : '題名を直してのこす';
+  $('info').textContent = `のこした数 ${list.length}/${KEEP}`; $('mtitle').textContent = 'つくった問題';
+  $('mnote').textContent = list.length ? '押すと盤に出ます。この端末の中だけに保存しています。' : 'まだありません。詰む形ができたら「のこす」を押すと、ここにならびます。';
+  $('mine').replaceChildren(...list.slice().reverse().map(x => { const c = make('button', x.code === code() ? 'now' : '', x.name || '題名なし'); c.append(make('small', '', `${x.n}手詰め　${new Date(x.t).getMonth() + 1}/${new Date(x.t).getDate()}`)); c.onclick = () => openMine(x); return c; }));
+  ShogiUI.label($('board'), { board: b }, 1, ['攻め方の', '玉方の']);
+}
+const url = (c, n) => 'tsume.html?q=' + encodeURIComponent(c) + (cleanName(n) ? '&t=' + encodeURIComponent(cleanName(n)) : '');
+function openMine(x) {
+  const win = ShogiUI.sheet(x.name || '題名なし', make('p', 'note', `${x.n}手詰め`), ...[
+    ['盤に出す', () => { change(() => put(x.code)); name = x.name; $('name').value = name; save(); scrollTo({ top: 0 }); check(); }],
+    ['解いてみる', () => { location.href = url(x.code, x.name); }],
+    ['リンクをコピー', async b => { await ShogiUI.copyButton(b, new URL(url(x.code, x.name), location.href).href, 'リンクをコピー'); }, 1],
+    ['この問題を消す', b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと消えます'; return; } save(l => l.filter(y => y.code !== x.code)); win.remove(); render(); }, 1]
+  ].map(([t, fn, stay]) => { const b = make('button', '', t); b.onclick = () => { if (!stay) win.remove(); fn(b); }; return b; }));
+}
+$('check').onclick = check;
+$('undo').onclick = () => { if (!back.length) return; stop(); res = null; put(back.pop()); note = ''; draft = code(); save(); render(); };
+$('clear').onclick = () => change(() => { put(START); name = $('name').value = ''; }, '全部けしました。「1つもどす」で元にもどせます');
+$('show').onclick = showLine;
+$('name').value = name; $('name').oninput = () => { name = cleanName($('name').value); save(); if (res && res.n) $('try').href = url(code(), name); };
+$('name').onchange = () => { $('name').value = name; };
+$('keep').onclick = () => {
+  const c = code(); list = stored().list; const old = list.some(x => x.code === c);
+  if (!old && list.length >= KEEP) { note = `のこせるのは${KEEP}問までです。いらない問題を消してください`; render(); return; }
+  const ok = save(l => old ? l.map(x => x.code === c ? { ...x, name } : x) : [...l, { code: c, name, n: res.n, t: Date.now() }]);
+  note = ok ? 'のこしました' : '保存できませんでした。端末の空きをたしかめてください'; if (ok) ShogiBadge.note({ made: c }); render();
+};
+$('link').onclick = () => ShogiUI.copyButton($('link'), new URL(url(code(), name), location.href).href, 'リンクをコピー');
+$('how').onclick = () => ShogiUI.sheet('つくり方', ...['1. 下の段から駒をえらび、盤を押して置きます。同じ駒をもう一度押すと成り、もう一度で消えます。', '2. 持ち駒は、「攻め」の駒をえらんで「＋」を押します。持ち駒を押すと1枚へります。', '3. 「しらべる」を押すと、何手で詰むか、答えが1つだけかをコンピュータが調べます（9手まで）。', '4. できたら「のこす」。「リンクをコピー」して家族に送ると、解いてもらえます。', 'コツ：まず詰んだ形を思いうかべて、そこから1手もどします。盤に無い駒は、全部玉方が持っていて、打って守れます。遠くから王手をすると、間に駒を打つ手も1手と数えるので、手数が長くなります。'].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), render);
+ShogiUI.coords(false); put(draft || START); render();
+</script>
+</body>
+</html>

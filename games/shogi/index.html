@@ -384,6 +384,7 @@ ShogiUI.menuButton($('menu'), () => { const due = dueNow(); return [
     { label: fest && fest.open ? '詰将棋（お正月）' : '詰将棋', text: '1手詰めから11手詰めまで', href: 'tsume.html' },
     { label: '次の一手', text: 'いい手・受け・詰み・寄せをさがす', href: 'next.html' },
     { label: '3分チャレンジ', text: '3分で何問解けるか', href: 'rush.html' },
+    { label: '詰将棋をつくる', text: '自分の問題を家族に解いてもらう', href: 'make.html' },
     { label: '戦法と手筋', text: '囲い・攻め方・受け方・駒落ち・手筋', href: 'joseki.html' },
     { label: '復習ノート' + (due ? `（今日${due}問）` : ''), text: '自分の悪手をもう一度考える', href: 'note.html' }] },
   { name: '記録', items: [

@@ -291,8 +291,8 @@ test('補助: 取られると損な駒・取れる駒・危ない行き先が分
 });
 
 test('HTML内のスクリプトの構文と、参照している id の有無', () => {
-  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html', 'joseki.html', 'duo.html', 'learn.html', 'note.html', 'rush.html', 'next.html']) {
-    const html = readFileSync(dir + f, 'utf8'), ui = f === 'kifu.html' || f === 'joseki.html' ? '' : readFileSync(dir + 'ui.js', 'utf8'); // 再生ページは「王手」の文字と成りの窓を使わない
+  for (const f of ['index.html', 'online.html', 'tsume.html', 'kifu.html', 'joseki.html', 'duo.html', 'learn.html', 'note.html', 'rush.html', 'next.html', 'make.html']) {
+    const html = readFileSync(dir + f, 'utf8'), ui = ['kifu.html', 'joseki.html', 'make.html'].includes(f) ? '' : readFileSync(dir + 'ui.js', 'utf8'); // 再生ページは「王手」の文字と成りの窓を使わない
     const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
     js.forEach(s => new vm.Script(s, { filename: f }));
     const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
@@ -362,7 +362,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -625,12 +625,12 @@ test('対局の画面: いつも出すボタンは少しだけ。ほかはメニ
   assert.deepEqual(ids, ['again', 'rev', 'undo', 'hint', 'resign', 'new', 'menu']); // 常に出すボタンをふやさない
   assert.ok(!out.includes('class="btn"'));
   const menu = html.slice(html.indexOf("ShogiUI.menuButton($('menu')"));
-  for (const h of ['learn.html', 'tsume.html', 'rush.html', 'joseki.html', 'note.html', 'kifu.html', 'duo.html', 'online.html']) assert.ok(menu.includes(`href: '${h}'`), h);
+  for (const h of ['learn.html', 'tsume.html', 'rush.html', 'make.html', 'joseki.html', 'note.html', 'kifu.html', 'duo.html', 'online.html']) assert.ok(menu.includes(`href: '${h}'`), h);
   for (const r of ['ShogiUI.guide', 'ShogiBadge.castles', 'showKifu', 'showReview', 'ShogiUI.showRecord', 'ShogiUI.settingRows']) assert.ok(menu.includes(r), r);
   assert.deepEqual([...menu.matchAll(/\{ name: '([^']+)'/g)].map(m => m[1]), ['学ぶ', '記録', '対戦', '設定']);
 });
 test('設定: どの画面からも1つのボタンで開き、前と同じ保存を使う', () => {
-  for (const f of ['tsume', 'kifu', 'joseki', 'duo', 'learn', 'note', 'rush', 'next']) { const h = readFileSync(dir + f + '.html', 'utf8'); assert.ok(h.includes("ShogiUI.settingButton($('look')"), f); assert.ok(!/id="(tap2|sound)"/.test(h), f); }
+  for (const f of ['tsume', 'kifu', 'joseki', 'duo', 'learn', 'note', 'rush', 'next', 'make']) { const h = readFileSync(dir + f + '.html', 'utf8'); assert.ok(h.includes("ShogiUI.settingButton($('look')"), f); assert.ok(!/id="(tap2|sound)"/.test(h), f); }
   const ui = readFileSync(dir + 'ui.js', 'utf8');
   for (const k of ["'shogi-look'", "'shogi-tap2'", "'shogi-v1'", "'shogi-games'"]) assert.ok(ui.includes(k), k);
 });
@@ -733,7 +733,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 44);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 47);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -779,4 +779,43 @@ test('設定と画面: 新しい設定は最初はオフ。前の保存もその
   const got = log => Badge.badges({ record: [], tsume: { solved: [], days: [] }, log: { ...Badge.readLog(null), ...log }, day: '2027-02-08' }).filter(b => b.got).map(b => b.id);
   assert.deepEqual(got({ next: Next.PROBLEMS.filter(p => p.kind === Next.YOSE).map(p => p.id) }), ['next10', 'yose']); assert.deepEqual(got({ drill: Badge.GUARD }), ['guard']);
   assert.ok(got({ castle: Joseki.CASTLES.slice(0, 10).map(c => c.id) }).includes('castle10')); assert.ok(got({ full: Array.from({ length: 20 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`) }).includes('full20'));
+});
+
+/* ---- バッチ23: 詰将棋をつくる ---- */
+const Maker = require(dir + 'maker.js'), Tsu = require(dir + 'tsume.js');
+test('つくる: 9手までの全部の問題を、読む・書く・リンクの文字にしても同じ。手数と「答えは1つ」も合う', () => {
+  for (const p of Tsu.PROBLEMS.filter(p => !p[3] && p[0] <= 9)) {
+    const x = Maker.read(p[1], p[2]); assert.ok(x, p[1]); assert.equal(Maker.write(x.board, x.hand)[0], p[1]); assert.equal(Maker.fault(x.board, x.hand), '', p[1]);
+    const c = Maker.toCode(x.board, x.hand), y = Maker.fromCode(c); assert.match(c, /^[\w.~-]+$/); assert.equal(encodeURIComponent(c), c); assert.deepEqual([[...y.board], [...y.hand]], [[...x.board], [...x.hand]]);
+    if (p[0] > 5) continue;
+    const r = Maker.solve(x.board, x.hand); assert.deepEqual([r.n, r.firsts.length, r.sure], [p[0], 1, true], p[1]); assert.equal(r.line.length, p[0]);
+    const g = Tsu.load([r.n, ...Maker.write(x.board, x.hand)]); r.line.forEach(m => { assert.ok(g.legal().includes(m)); g.make(m); }); assert.ok(g.inCheck() && !g.hasLegal());
+  }
+});
+test('つくる: こわれた文字は読まない。置き方のまちがいを言葉で返す', () => {
+  const E = '9/9/9/9/9/9/9/9', C = E.replaceAll('/', '_');
+  for (const [s, h] of [[E, '-'], ['4k4/' + E + '/9', '-'], ['4k5/' + E, '-'], ['4kk3/' + E, '-'], ['4K4/' + E, '-'], ['+k8/' + E, '-'], ['+G8/' + E, '-'], ['rrr6/' + E, '-'], ['k8/' + E, '3R'], ['k8/' + E, 'RR'], ['k8/' + E, '0R'], ['k8/' + E, 'K'], ['k8/' + E, ''], ['k+8/' + E, '-'], [null, '-'], [E, null], ['0k8/' + E, '-'], ['RRk6/' + E, 'R']]) assert.equal(Maker.read(s, h), null, s + ' ' + h);
+  for (const c of [null, undefined, 5, '', '.', 'a.b.c', 'k8_' + C, 'k8_' + C + '.R.R', 'x'.repeat(5000), '__proto__', 'k8_' + C + '.r']) assert.equal(Maker.fromCode(c), null, String(c).slice(0, 20));
+  const f = (s, h = 'G') => { const x = Maker.read(s, h); return Maker.fault(x.board, x.hand); };
+  assert.ok(f('9/' + E).includes('玉方の玉')); assert.ok(f('4k4/' + E, '-').includes('攻め方の駒')); assert.ok(f('k8/4P4/4P4/9/9/9/9/9/9').includes('５の筋に、攻め方の歩が2つ')); assert.ok(f('k8/4p4/4p4/9/9/9/9/9/9').includes('玉方の歩が2つ')); assert.equal(f('k8/4+P4/4P4/9/9/9/9/9/9'), '');
+  assert.ok(f('k3P4/' + E).includes('５一の歩')); assert.ok(f('k8/4N4/9/9/9/9/9/9/9').includes('５二の桂')); assert.ok(f('k8/9/9/9/9/9/9/9/4l4').includes('５九の香')); assert.equal(f('k3n4/' + E), ''); assert.ok(f('4k4/4G4/9/9/9/9/9/9/9').includes('もう王手'));
+});
+test('つくる: 正解が2つ・詰まない・いらない駒・調べきれない時・送られた問題のたしかめ', () => {
+  const s = (a, h, n) => { const x = Maker.read(a, h); return Maker.solve(x.board, x.hand, n); };
+  const two = s('4k4/9/4P4/9/9/9/9/9/9', '2R2B4G'); assert.ok(two.n === 1 && two.sure && two.firsts.length >= 1);
+  assert.deepEqual([s('4k4/9/9/9/9/9/9/9/9', 'G').n, s('4k4/9/9/9/9/9/9/9/9', 'G').sure], [0, true]);
+  const w = s('4k4/9/4P4/9/9/9/9/9/L8', 'G'); assert.deepEqual([w.n, w.waste], [1, [72]]); assert.deepEqual(s('4k4/9/4P4/9/9/9/9/9/9', 'G').waste, []);
+  const big = s('4k4/9/9/9/9/9/9/9/9', '2R2B4G', 3000); assert.ok(!big.sure);
+  const v = Maker.verify('4k4_9_4P4_9_9_9_9_9_9.G'); assert.deepEqual(v.p, [1, '4k4/9/4P4/9/9/9/9/9/9', 'G']); assert.equal(Tsu.reply((() => { const g = Tsu.load(v.p); g.make(v.firsts[0]); return g; })(), 0).move, 0);
+  // 重い問題: 調べる数に全体の上限があり、送られた問題を開く時は「いらない駒」を調べない
+  assert.equal(Maker.verify('7bR_9_7k1_6P1s_5N3_9_9_9_9.R2SLP'), null); assert.deepEqual(Maker.verify('4k4_9_4P4_9_9_9_9_9_L8.G').waste, []); assert.ok(v.line.length === 1);
+  for (const p of Tsu.PROBLEMS.filter(p => p[0] === 7).slice(0, 6)) { const x = Maker.read(p[1], p[2] || '-'), r = Maker.solve(x.board, x.hand, Maker.NODES, false); assert.deepEqual([r.n, r.sure, r.line.length], [7, true, 7]); }
+  for (const c of ['4k4_9_9_9_9_9_9_9_9.G', '4k4_4G4_9_9_9_9_9_9_9.G', '9_9_9_9_9_9_9_9_9.G', 'x', null]) assert.equal(Maker.verify(c), null);
+});
+test('つくる: 保存はこわれていても読める。題名は12文字まで。数の上限。バッジ', () => {
+  for (const t of [null, '', '{', '[]', '5', '{"list":5}', '{"list":[null,{},{"code":"x","n":1,"t":1}],"draft":7,"name":{}}']) { const r = Maker.readMake(t); assert.ok(r.draft === '' && !r.list.length && typeof r.name === 'string', t); }
+  const c = i => `4k4_9_4P4_9_9_9_9_9_${i % 8 ? i % 8 : ''}L${8 - i % 8 || ''}.${1 + (i / 8 | 0) > 1 ? 1 + (i / 8 | 0) : ''}G`, list = Array.from({ length: 32 }, (_, i) => ({ code: c(i), n: 1, t: i + 1, name: 'あ'.repeat(40) }));
+  const r = Maker.readMake(JSON.stringify({ list: [...list, list[31]], draft: c(1), name: ' a\u202eb\n ' })); assert.equal(r.list.length, Maker.KEEP); assert.equal(r.list[29].code, c(31)); assert.equal(r.list[0].name.length, 12); assert.equal(r.name, 'ab'); assert.equal(r.draft, c(1));
+  const got = log => Badge.badges({ record: [], tsume: { solved: [], days: [] }, log: { ...Badge.readLog(JSON.stringify(log)) }, day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got({ made: ['a'] }), ['make1']); assert.deepEqual(got({ made: ['a', 'b', 'c', 'd', 'e'] }), ['make1', 'make5']); assert.deepEqual(got({ guest: ['a'] }), ['guest1']); assert.deepEqual(got({}), []);
 });
