@@ -216,3 +216,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .craft-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.craft-row button{min-width:44px;min-height:44px}.craft-row button:last-child{margin-left:auto;padding:0 10px}.craft-row b{font-weight:400;color:var(--gold);min-width:3em;text-align:center}
 .craft-name{display:block;font-size:13px;color:var(--dim);margin-top:10px}.craft-name input,textarea.link{display:block;width:100%;margin-top:4px;padding:10px 8px;font:inherit;font-size:16px;color:var(--ink);background:#1a1d2c;border:2px solid var(--line);border-radius:4px;user-select:text;-webkit-user-select:text}
 textarea.link{font-size:13px;word-break:break-all;resize:none}
+/* とびら帳 */
+.doors{margin:8px 0;padding-bottom:8px;border-bottom:1px solid var(--line)}.doors b{display:flex;justify-content:space-between;font-size:14px}.doors small{font-weight:400;font-size:12px;color:var(--gold)}
+.doors>div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}.doors span{min-width:0;padding:4px 2px;text-align:center;font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:6px}.doors span.on{color:var(--gold);border-color:var(--gold)}
+.bigtext .doors :is(b,span){font-size:15.5px}.bigtext .doors small{font-size:14px}

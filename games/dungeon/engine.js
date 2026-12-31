@@ -1731,16 +1731,18 @@ function drill(id, seed, drug) { // drug: 持っていく くすりの数（ボ�
 // ---- ちょこっと冒険 ---- 3つの階だけの、5分で終わる冒険。記録も保存もしない。地形は 種と えらんだ とびらだけで決まる
 // foe=敵の数の増減 / item=落ちている道具の数の増減 / pow=敵の強さ / pt=むずかしさ(点数)
 const MDOOR = {
-  rich:   { n:'たからの とびら', d:'道具が たくさん。敵も 多い', pt:3, foe:3, item:4 },
-  quiet:  { n:'しずかな とびら', d:'敵が 少ない。道具は 落ちていない', pt:1, foe:-3, item:-9 },
-  strong: { n:'つよい子の とびら', d:'敵が 強い。そのかわり 大やくそうが 2つ ある', pt:3, foe:-1, pow:1.25, gift:['heal2', 'heal2'] },
-  spring: { n:'いずみの とびら', d:'体力が ぜんぶ もどる いずみが ある。敵は 少し 多い', pt:2, foe:1, spring:1 },
-  sleep:  { n:'ひるねの とびら', d:'敵は みんな ねむっている（3階の主は べつ）。でも 数は とても 多い', pt:2, foe:4, sleep:1 },
-  friend: { n:'なかまの とびら', d:'ポチの 友だちが 1匹 ついてくる（もう 3匹 いる時は、みんなの体力が ぜんぶ もどる）。敵は 多め', pt:2, foe:2, ally:1 },
+  rich:   { n:'たからの とびら', s:'たから', d:'道具が たくさん。敵も 多い', pt:3, foe:3, item:4 },
+  quiet:  { n:'しずかな とびら', s:'しずか', d:'敵が 少ない。道具は 落ちていない', pt:1, foe:-3, item:-9 },
+  strong: { n:'つよい子の とびら', s:'つよい', d:'敵が 強い。そのかわり 大やくそうが 2つ ある', pt:3, foe:-1, pow:1.25, gift:['heal2', 'heal2'] },
+  spring: { n:'いずみの とびら', s:'いずみ', d:'体力が ぜんぶ もどる いずみが ある。敵は 少し 多い', pt:2, foe:1, spring:1 },
+  sleep:  { n:'ひるねの とびら', s:'ひるね', d:'敵は みんな ねむっている（3階の主は べつ）。でも 数は とても 多い', pt:2, foe:4, sleep:1 },
+  friend: { n:'なかまの とびら', s:'なかま', d:'ポチの 友だちが 1匹 ついてくる（もう 3匹 いる時は、みんなの体力が ぜんぶ もどる）。敵は 多め', pt:2, foe:2, ally:1 },
 };
 // 職業ごとの [敵の強さ, はじめのレベル]。bot で、上手に遊ぶと 半分くらい やりとげられる所に 合わせた
 const MPOW = { hero:[1.73, 8], ninja:[1.45, 8], mage:[1.6, 8], tamer:[1.48, 8], cook:[1.83, 8], bard:[1.8, 8], paint:[1.84, 8], trick:[1.83, 8] };
 const MFOE = [['mouse', 'bat', 'mush', 'frog'], ['mush', 'bee', 'frog', 'ghost'], ['bee', 'ghost', 'scorp', 'bomb']];
+// 今日の ちょこっと冒険: 日付だけで きまる 職業(8日で ひとまわり)と 地形の種
+const miniDay = day => { const n = Math.floor(Date.parse(day + 'T00:00:00Z') / 864e5); return { cls: Object.keys(MPOW)[(n % 8 + 8) % 8], seed: 'day' + day.replace(/\D/g, ''), day }; };
 const miniDoors = g => shuffled({ rs: hash(g.s.seed + ':doors:' + g.s.floor) }, Object.keys(MDOOR)).slice(0, 2);
 const miniScore = s => { const win = !!(s.mini && s.mini.win), l = [['たおした数', s.kills, s.kills * 100], ['とびらの むずかしさ', s.mini.pt, s.mini.pt * 300]]; if (win) l.push(['やりとげた', '', 2000], ['のこり体力', s.p.hp, s.p.hp * 5], ['かかった手数', s.turn, Math.max(0, 500 - s.turn) * 5]); return { total: l.reduce((a, b) => a + b[2], 0), l }; };
 function mini(cls, seed) {
@@ -1797,7 +1799,7 @@ function miniFloor(g, floor, door) { // 小さい階を作る。1・2階は 4つ
   g.msg(floor === 3 ? `3階。この奥に「${s.mons.find(m => MON[m.id].boss).n}」が いる！` : `${floor}階についた。`);
   s.mark = { x: p.x, y: p.y, hp: p.hp, mp: p.mp, food: p.food }; g.fx('floor'); g.look();
 }
-const api = { Game, puzzle, canDrill, drill, softBoss, solved, mini, miniDoors, miniScore, MDOOR, W, H, D, BAG, hash, far };
+const api = { Game, puzzle, canDrill, drill, softBoss, solved, mini, miniDay, miniDoors, miniScore, MDOOR, W, H, D, BAG, hash, far };
 root.Dungeon = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
