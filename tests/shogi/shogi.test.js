@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 77);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 79);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1512,4 +1512,114 @@ test('王手の受け方: こわれた保存・バッジ・入口・見た目が
   for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 王手の受け方 */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.uke'), 'ほかのページに効く ' + y);
   assert.ok(readFileSync(dir + 'next.html', 'utf8').includes('href="uke.html"'));
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('王手受け'));
+});
+
+/* ---- バッチ57: 両取りをさがす ---- */
+const Fk = require('../../games/shogi/fork.js');
+// fork.js と engine の手の作り方を使わない素朴な数え方
+const FKP = [0, 1, 3, 4, 5, 6, 8, 10], fkVal = p => FKP[Math.abs(p) & 7] || 0; // 玉は 8 で 0
+function fkReach(b, f) {
+  const G = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0]], D = [[-1, -1], [-1, 1], [1, -1], [1, 1]], L = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const STEP = { 1: [[-1, 0]], 3: [[-2, -1], [-2, 1]], 4: [[-1, 0], ...D], 5: G, 8: [...L, ...D], 9: G, 10: G, 11: G, 12: G, 14: L, 15: D }, SLIDE = { 2: [[-1, 0]], 6: D, 7: L, 14: D, 15: L };
+  const s = Math.sign(b[f]), t = Math.abs(b[f]), out = [];
+  for (const [dirs, far] of [[STEP[t] || [], false], [SLIDE[t] || [], true]]) for (const [y, x] of dirs) for (let r = (f / 9 | 0) + y * s, c = f % 9 + x; r >= 0 && r < 9 && c >= 0 && c < 9; r += y * s, c += x) { const to = r * 9 + c; if (b[to] * s > 0) break; out.push(to); if (b[to] || !far) break; }
+  return out;
+}
+const fkHit = (b, sq, s) => b.some((p, f) => p * s > 0 && fkReach(b, f).includes(sq)), fkChecked = (b, s) => fkHit(b, b.indexOf(8 * s), -s);
+// s の側の指せる手 { key: 動く駒と行き先, f: 元のマス(打つ手は -1), to, b: 指したあとの盤, hand }
+function fkMoves(b, hand, s, onlyTo = -1) {
+  const out = [], add = (key, f, to, p, h) => { const n = b.slice(); n[to] = p; if (f >= 0) n[f] = 0; if (!fkChecked(n, s)) out.push({ key, f, to, b: n, hand: h }); };
+  b.forEach((p, f) => { if (p * s <= 0) return; for (const to of fkReach(b, f)) { if (onlyTo >= 0 && to !== onlyTo) continue; const t = p * s, rank = x => s > 0 ? x / 9 | 0 : 8 - (x / 9 | 0), key = f + ':' + to;
+    if (t <= 7 && t !== 5 && (rank(f) < 3 || rank(to) < 3)) add(key, f, to, (t + 8) * s, hand);
+    if (!(((t === 1 || t === 2) && rank(to) === 0) || (t === 3 && rank(to) < 2))) add(key, f, to, p, hand); } });
+  if (s > 0 && onlyTo < 0) hand.forEach((v, t) => { if (v) b.forEach((p, to) => { const r = to / 9 | 0; if (p || (t < 3 && r === 0) || (t === 3 && r < 2) || (t === 1 && b.some((x, i) => x === 1 && i % 9 === to % 9))) return; const h = [...hand]; h[t]--; add('*' + t + ':' + to, -1, to, t, h); }); });
+  return out;
+}
+const fkSee = (b, sq, s) => { let top = null; for (const m of fkMoves(b, [], s, sq)) { const v = fkVal(b[sq]) - Math.max(0, fkSee(m.b, sq, -s) || 0); if (top === null || v > top) top = v; } return top; };
+function fkAim(b, m) { // 動かした駒がねらえる駒と、相手がその駒を取った時の相手の得
+  const hit = [];
+  for (const s of new Set(fkReach(m.b, m.to))) if (m.b[s] < 0) { if (m.b[s] === -8) { hit.push(s); continue; } if (fkMoves(m.b, m.hand, 1, s).some(x => x.f === m.to && fkVal(m.b[s]) - Math.max(0, fkSee(x.b, s, -1) || 0) > 0)) hit.push(s); }
+  return { hit: hit.sort((x, y) => x - y), lose: Math.max(0, fkSee(m.b, m.to, -1) || 0) };
+}
+const fkNow = (b, m) => fkVal(b[m.to]) - Math.max(0, fkSee(m.b, m.to, -1) || 0);
+const fkSure = (b, m) => { const c = fkVal(b[m.to]), replies = fkMoves(m.b, [], -1); return replies.length > 0 && replies.every(r => { const lost = fkVal(m.b[r.to]), mine = fkMoves(r.b, m.hand, 1).sort((x, y) => fkVal(r.b[y.to]) - fkVal(r.b[x.to])); return mine.some(x => fkVal(r.b[x.to]) >= 2 - c + lost && c - lost + fkNow(r.b, x) >= 2) || (c - lost >= 2 && mine.some(x => c - lost + fkNow(r.b, x) >= 2)); }); };
+
+test('両取り: 全問で、正解は別の数え方とも合う1つだけ・盤の約束(左右反転も)', () => {
+  const MANY = [0, 18, 4, 4, 4, 4, 2, 2];
+  for (let l = 0; l < 3; l++) {
+    assert.ok(Fk.DATA[l].length >= 30); assert.equal(new Set(Fk.DATA[l]).size, Fk.DATA[l].length);
+    Fk.DATA[l].forEach((text, i) => {
+      const q = Fk.build(l, i, (i + l) % 2), b = [...q.b], say = `${l} ${i} ${text}`;
+      assert.equal(Fk.write(Fk.parse(text).b, Fk.parse(text).hand), text); assert.equal(b.filter(v => v === 8).length, 1); assert.equal(b.filter(v => v === -8).length, 1); assert.ok(!fkChecked(b, 1) && !fkChecked(b, -1), say);
+      const n = [...q.hand]; b.forEach((v, j) => { const t = Math.abs(v); if (!v || t === 8) return; assert.ok(t < 8); n[t]++; const r = v > 0 ? j / 9 | 0 : 8 - (j / 9 | 0); assert.ok(!((t < 3 && r === 0) || (t === 3 && r < 2)), say); if (t === 1) assert.equal(b.filter((x, k) => x === v && k % 9 === j % 9).length, 1, say); }); n.forEach((v, t) => assert.ok(v <= (MANY[t] || 0), say));
+      const all = fkMoves(b, q.hand, 1), forks = all.filter(m => { const a = fkAim(b, m); return a.hit.length >= 2 && !a.lose; });
+      assert.equal(new Set(forks.map(m => m.key)).size, 1, say); for (const m of all) if (m.key !== forks[0].key) assert.ok(fkNow(b, m) < 2, say + ' ' + m.key);
+      const g = Fk.game(q), ans = Fk.solve(g), key = m => ((m & 127) > 80 ? '*' + ((m & 127) - 81) : m & 127) + ':' + (m >> 7 & 127);
+      assert.equal(g.legal().length, all.length, say); assert.deepEqual([...new Set(ans.map(key))], [forks[0].key], say);
+      for (const x of ans) { const v = (x & 127) > 80 ? (x & 127) - 81 : b[x & 127] + (x >> 14) * 8; assert.deepEqual(Fk.aim(g, x).hit, fkAim(b, forks.find(m => m.b[m.to] === v)).hit, say); }
+      const piece = (ans[0] & 127) > 80 ? (ans[0] & 127) - 81 : b[ans[0] & 127]; if (l === 0) { assert.ok((ans[0] & 127) < 81 && [3, 4, 6, 7].includes(piece) && !(ans[0] >> 14), say); assert.ok(b.filter(Boolean).length <= 10 && q.hand.every(v => !v), say); }
+    });
+  }
+});
+test('両取り: 相手がどう応じても得が残る・ほかの手では残らない・一例の手順', () => {
+  for (let l = 0; l < 3; l++) for (let i = 0; i < Fk.DATA[l].length; i++) {
+    const q = Fk.build(l, i), b = [...q.b], say = `${l} ${i}`, all = fkMoves(b, q.hand, 1), forks = all.filter(m => { const a = fkAim(b, m); return a.hit.length >= 2 && !a.lose; });
+    for (const m of forks) assert.ok(fkSure(b, m), say);
+    for (const m of all) if (m.key !== forks[0].key) assert.ok(!fkSure(b, m), say + ' ' + m.key);
+    const g = Fk.game(q), m = Fk.solve(g)[0], line = Fk.line(g, m); assert.equal(line.moves.length, 3); assert.equal(line.moves[0], m); assert.ok(line.gain >= 2, say);
+    const [, r, x] = line.moves, hit = fkAim(b, forks[0]).hit, taken = x >> 7 & 127;
+    line.moves.forEach(y => { assert.ok(g.legal().includes(y), say); if (y === x) assert.ok(g.board[taken] < 0 && hit.some(s => (s === (r & 127) ? r >> 7 & 127 : s) === taken), say + ' 取るのは、ねらった駒'); g.play(y); }); assert.equal(x & 127, m >> 7 & 127, say);
+  }
+});
+// 先まで読んだ時の駒の得(取った駒の点の差し引き)。d 手読んだあと、取り合いがおさまるまで読む
+const fkTake = (g, m) => fkVal(g.board[m >> 7 & 127]);
+function fkRead(g, d, a, b) {
+  const me = g.side, check = !d && g.inCheck(); let best = d || check ? -1000 : 0;
+  if (!d) { if (best >= b) return best; a = Math.max(a, best); }
+  for (const m of (d || check ? g.pseudo() : g.pseudo(true)).sort((x, y) => fkTake(g, y) - fkTake(g, x))) {
+    const c = fkTake(g, m); if (!d && !check && c <= a) break;
+    g.make(m); const v = g.inCheck(me) ? null : c - fkRead(g, d && d - 1, c - b, c - a); g.unmake();
+    if (v !== null && v > best) { best = v; a = Math.max(a, v); if (a >= b) break; }
+  }
+  return best;
+}
+const fkDeep = (g, m, d, a, b) => { const c = fkTake(g, m); g.make(m); const v = c - fkRead(g, d - 1, c - b, c - a); g.unmake(); return v; };
+test('両取り: 3手・4手先と取り合いまで読んでも正解は2点以上得で、ほかのどの手より2点以上よい', () => {
+  for (let l = 0; l < 3; l++) Fk.DATA[l].forEach((text, i) => {
+    const g = Fk.game(Fk.build(l, i)), ans = Fk.solve(g), key = Fk.pair(ans[0]), others = g.legal().filter(m => Fk.pair(m) !== key);
+    for (const d of [3, 4]) { const v = Math.min(...ans.map(m => fkDeep(g, m, d, -2000, 2000))); assert.ok(v >= 2, `${l} ${i} ${d}手 ${v}`); for (const m of others) assert.ok(fkDeep(g, m, d, v - 2, v - 1) <= v - 2, `${l} ${i} ${d}手 ${Fk.moveText(g, m)}`); }
+  });
+});
+test('両取り: まちがいの理由と名前が本当', () => {
+  const seen = new Set();
+  for (let l = 0; l < 3; l++) for (let i = 0; i < Fk.DATA[l].length; i += 4) {
+    const q = Fk.build(l, i), b = [...q.b], g = Fk.game(q), ans = Fk.solve(g), all = fkMoves(b, q.hand, 1);
+    for (const m of g.legal()) {
+      if (ans.includes(m)) continue;
+      const w = Fk.why(g, m), f = m & 127, to = m >> 7 & 127, x = all.find(y => y.to === to && (f > 80 ? y.f < 0 && y.b[to] === f - 81 : y.f === f && (y.b[to] !== b[f]) === !!(m >> 14))), a = fkAim(b, x), say = `${l} ${i} ${w}`;
+      assert.match(w, /^▲.+だと、.+。$/); if (/ねらえる/.test(w)) assert.match(w, /動かした駒で/);
+      const back = () => fkMoves(x.b, x.hand, -1, to).some(r => fkSee(r.b, to, 1) !== null);
+      if (/ただで取られて/.test(w)) { seen.add('free'); assert.ok(a.lose > 0 && !back() && !b[to], say); }
+      else if (/取り返しても、損/.test(w)) { seen.add('lose'); assert.ok(a.lose > 0 && back(), say); }
+      else if (/取れますが/.test(w)) { seen.add('trade'); assert.ok(b[to] < 0 && fkVal(b[to]) < a.lose, say); }
+      else if (/両取りが残りません/.test(w)) assert.ok(a.lose > 0 && fkVal(b[to]) >= a.lose, say);
+      else if (/1枚だけ|王手だけ/.test(w)) { seen.add('one'); assert.ok(!a.lose && a.hit.length === 1 && /王手だけ/.test(w) === (x.b[a.hit[0]] === -8), say); }
+      else { seen.add(/守られて/.test(w) ? 'guard' : 'none'); assert.ok(!a.lose && a.hit.length === 0 && /ありません|いません/.test(w), say); }
+      if (/守られていて/.test(w)) assert.ok(fkReach(x.b, to).some(s => x.b[s] < 0 && !a.hit.includes(s)), say);
+    }
+    const name = Fk.title(g, ans[0]), f = ans[0] & 127, t = f > 80 ? f - 81 : b[f], after = fkMoves(b, q.hand, 1).find(y => y.to === (ans[0] >> 7 & 127) && (f > 80 ? y.f < 0 && y.b[y.to] === t : y.f === f && (y.b[y.to] !== t) === !!(ans[0] >> 14))), hit = fkAim(b, after).hit;
+    assert.equal(name === 'ふんどしの桂', t === 3 && !(ans[0] >> 14)); if (name === '割り打ちの銀') assert.ok(t === 4 && f > 80); if (name === '王手飛車取り') assert.ok(hit.some(s => after.b[s] === -8) && hit.some(s => after.b[s] === -7)); if (name === '十字飛車') assert.equal(t, 7);
+    const e = Fk.explain(g, ans[0]).join(''); assert.match(e, /同時にねらっています/); assert.equal(/王手なので/.test(e), hit.some(s => after.b[s] === -8)); assert.equal(/全部は守れません/.test(e), hit.length > 2 && !/王手なので/.test(e)); assert.equal(/両方は守れません/.test(e), hit.length === 2 && !/王手なので/.test(e));
+  }
+  for (const k of ['free', 'lose', 'trade', 'one', 'guard', 'none']) assert.ok(seen.has(k), k);
+});
+test('両取り: 出す順番と時間・こわれた保存・バッジ・入口・見た目がほかにもれない', () => {
+  for (let l = 0; l < 3; l++) for (let k = 0; k < 20; k++) { const o = Fk.order(l); assert.equal(o.length, Fk.TEN); assert.equal(new Set(o.map(x => x[0])).size, Fk.TEN); if (l === 1) { const d = o.filter(x => / /.test(Fk.DATA[1][x[0]])).length; assert.ok(d >= 4 && d <= 6, String(d)); } }
+  assert.ok(new Set(Fk.order(0).map(x => x[1])).size >= 1); assert.ok(Fk.DATA.join().length < 30000);
+  for (let l = 0; l < 3; l++) Fk.DATA[l].forEach((_, i) => { const t = performance.now(), g = Fk.game(Fk.build(l, i, true)), m = Fk.solve(g)[0]; Fk.line(g, m); assert.ok(performance.now() - t <= 200); });
+  for (const t of [null, '', '{', '5', '[]', '{"best":5}', '{"best":[-1,99,"a"]}']) assert.deepEqual(Fk.readFork(t), { best: [0, 0, 0] }); assert.deepEqual(Fk.readFork('{"best":[3,10]}'), { best: [3, 10, 0] });
+  const got = fork => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ fork })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(['3', 2]), []); assert.deepEqual(got(['0']), ['fork1']); assert.deepEqual(got(['2']), ['fork1', 'fork3']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 両取り */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.fork'), 'ほかのページに効く ' + y);
+  for (const f of ['joseki.html', 'trade.html']) assert.ok(readFileSync(dir + f, 'utf8').includes('href="fork.html"'));
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('両取り'));
 });

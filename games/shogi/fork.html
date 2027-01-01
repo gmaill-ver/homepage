@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>両取りをさがす</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory read fork">
+<nav><a href="./">← 将棋</a><h1>両取りをさがす</h1><span id="info"></span></nav>
+<div class="tabs row" id="modes" role="group" aria-label="むずかしさ"></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top" style="display:none"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<ol id="moves" aria-label="そのあとの手順の一例"></ol>
+<span id="step" role="status"></span>
+<p id="why" hidden></p>
+<div class="row" id="walk" hidden><button id="back">◀ 前の手</button><button id="fwd">次の手 ▶</button></div>
+<div class="row"><button class="go" id="go">次へ</button><button id="hint">ヒント</button><button id="how">決まり</button><button id="look">設定</button></div>
+<div class="panel"><b>10問で1回目に正解したいちばん多い数</b><div id="best" class="phases"></div><p class="note">あなたは▲（下の側）です。1手で、相手の駒を2枚以上同時にねらう手（両取り）をさがして、盤で指します。駒を押してから行き先を押します。持ち駒を打つ時は、持ち駒を押してから打つマスを押します。</p><p class="note">むずかしさをかえると、1問目からになります。時間の制限はありません。10問を終えると、この端末の中だけに記録が残ります。</p></div>
+<div class="row"><a class="btn" href="joseki.html?id=fundoshi">中盤の手筋</a><a class="btn" href="trade.html">駒の取り合い</a></div>
+<div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="fork.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { TEN, MISS, LEVELS, pair, aim, solve, build, order, game, moveText, after, why, line, explain, readFork } = ShogiFork, KEY = 'shogi-fork';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readFork(t); };
+// state: play=考え中 wait=答えを見ている end=10問終わり。good は1回目で正解した数
+let level = 0, list = order(0), n = 0, good = 0, q, g, answers, state = 'play', miss = 0, hinted = false, sel = null, pend = null, steps = [], targets = [], at = 0, since = 0, note = '';
+const HOLD = 500, calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで先へ進まないように)
+const ASK = '相手の駒を2枚以上ねらう手を、指してください';
+function open(quiet) { q = build(level, ...list[n]); g = game(q); answers = solve(g); state = 'play'; miss = at = 0; hinted = false; sel = pend = null; steps = []; targets = []; note = ASK; since = Date.now(); $('promo').hidden = true; $('step').textContent = ''; render(); if (!quiet) $('board').children[q.b.findIndex(v => v > 0)].focus({ preventScroll: true }); }
+function begin(k) { level = k; list = order(k); n = good = 0; $('flash').classList.remove('go'); open(); }
+// 答えを見せる。m は正解の手
+function reveal(m, text) {
+  const l = line(g, m); steps = l.moves; targets = aim(g, m).hit; state = 'wait'; at = 1; sel = pend = null; since = Date.now(); note = text; render(); $('go').focus({ preventScroll: true });
+}
+function play(m) {
+  if (state !== 'play') return;
+  sel = pend = null;
+  const right = answers.find(x => x === m);
+  if (right !== undefined) { const first = !miss && !hinted; if (first) good++; ShogiUI.play('check'); reveal(m, first ? '正解です' : miss ? '正解です（2回目なので、記録には数えません）' : '正解です（ヒントを使ったので、記録には数えません）'); return; }
+  miss++; ShogiUI.play('lose');
+  if (miss >= MISS) { const text = why(g, m); reveal(answers[0], `${text}答えは ${moveText(g, answers[0])} です`); return; }
+  note = why(g, m) + 'もう一度さがしましょう'; render();
+}
+function hint() {
+  if (state !== 'play' || !calm()) return;
+  hinted = true; sel = pend = null; note = `ヒント：光っている${(answers[0] & 127) > 80 ? '持ち駒を打ちます' : '駒を動かします'}（この問題は記録に数えません）`; render();
+}
+function finish() {
+  state = 'end'; since = Date.now(); const s = stored(), record = good > s.best[level]; if (record) { s.best[level] = good; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  note = `10問中 ${good}問を1回目で正解しました${record ? '。新記録です' : ''}`; ShogiUI.play(good ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  ShogiBadge.note(good === TEN ? { fork: String(level) } : {}); render(); $('go').focus({ preventScroll: true });
+}
+function walk(d) { const to = at + d; if (state !== 'wait' || to < 0 || to > steps.length) return; at = to; if (d > 0) ShogiUI.play('move'); render(); $('step').textContent = at ? `${at}手目 ${text(at - 1)}` : 'はじめの盤'; }
+// i 手目の名前(その前の局面で)
+function text(i) { steps.slice(0, i).forEach(m => g.make(m)); const s = moveText(g, steps[i]); steps.slice(0, i).forEach(() => g.unmake()); return s + ['', '（相手の応手の例）', '（取る手の例）'][i]; }
+const piece = p => { const t = Math.abs(p), d = make('div', 'pc' + (t > 8 ? ' pro' : '') + (p < 0 ? ' gote' : ''), ShogiUI.FACE[t]); return ShogiUI.dress(d, t); };
+const moves = () => sel === null || state !== 'play' ? [] : g.legal().filter(m => (m & 127) === sel);
+function tap(sq) {
+  if (state !== 'play' || !$('promo').hidden) return;
+  const cand = moves().filter(m => (m >> 7 & 127) === sq);
+  if (cand.length && ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
+  pend = null;
+  if (cand.length === 2) {
+    const p = g.board[sel];
+    ShogiUI.askPromotion(piece(p), piece(p + 8), up => play(cand.find(m => !!(m >> 14) === up)));
+  } else if (cand.length === 1) play(cand[0]);
+  else { sel = g.board[sq] > 0 && sel !== sq ? sq : null; render(); }
+}
+function render() {
+  const done = state === 'wait', b = done ? after(g, steps.slice(0, at)) : null, h = new Shogi.Game();
+  h.board.set(b ? b.b : g.board); h.hand[0].set(b ? b.hand : g.hand[0]); h.hand[1].fill(0); h.king = [h.board.indexOf(8), h.board.indexOf(-8)]; h.side = done && at % 2 ? -1 : 1;
+  const hintFrom = state === 'play' && hinted ? answers[0] & 127 : null, tip = hintFrom === null ? null : hintFrom > 80 ? hintFrom | 127 << 7 : hintFrom | hintFrom << 7;
+  ShogiUI.draw({ g: h, view: 1, last: done && at ? steps[at - 1] : null, sel, pend, list: moves(), tip, names: ['持ち駒', ''], turn: 0, onSq: tap, onHand: f => { if (state === 'play') { sel = sel === f ? null : f; pend = null; render(); } } });
+  ShogiUI.label($('board'), h, 1, ['あなたの', '相手の']);
+  if (done && at === 1) for (const s of targets) { const e = $('board').children[s]; e.classList.add('jf'); e.setAttribute('aria-label', e.getAttribute('aria-label') + '、ねらっている駒'); }
+  if (!h.hand[0].some(v => v)) $('st-bot').firstChild.textContent = '持ち駒　なし';
+  $('msg').textContent = pend !== null ? '同じマスをもう一度押すと指します' : note; $('msg').className = state === 'end' ? 'fin' : miss && state === 'play' && !hinted ? 'warn' : 'ask';
+  $('info').textContent = `${n + 1}/${TEN}問目・正解${good}`;
+  $('modes').replaceChildren(...LEVELS.map((l, i) => { const b = make('button', '', l.n); b.setAttribute('aria-pressed', i === level); b.setAttribute('aria-label', `${l.n}：${l.d}`); b.onclick = () => { if (i === level && state !== 'end') return; begin(i); $('modes').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('moves').hidden = $('why').hidden = $('walk').hidden = !done;
+  $('moves').replaceChildren(...(done ? steps : []).map((_, i) => { const d = make('li', i < at ? i === at - 1 ? 'now' : 'done' : '', text(i)); if (i === at - 1) d.setAttribute('aria-current', 'step'); return d; }));
+  $('why').textContent = done ? explain(g, steps[0]).join('') : ''; $('back').disabled = at <= 0; $('fwd').disabled = at >= steps.length;
+  $('go').hidden = state === 'play'; $('go').textContent = state === 'end' ? 'もう一回' : n + 1 >= TEN ? '結果を見る' : '次へ';
+  $('hint').hidden = state !== 'play'; $('hint').disabled = hinted;
+  const r = stored(); $('best').replaceChildren(...LEVELS.map((l, i) => { const d = make('div'); d.append(make('span', '', l.n), make('b', '', r.best[i] ? `${r.best[i]}問` : '—')); return d; }));
+}
+$('go').onclick = () => { if (!calm()) return; if (state === 'end') begin(level); else if (n + 1 >= TEN) finish(); else { n++; open(); } scrollTo({ top: 0 }); };
+$('back').onclick = () => walk(-1); $('fwd').onclick = () => walk(1); $('hint').onclick = hint;
+$('how').onclick = () => ShogiUI.sheet('両取りの決まり', ...[
+  '両取りは、1手で相手の駒を2枚以上同時にねらう手です。相手は、1手ではふつう全部を守れません。',
+  'この練習の正解は、次の3つが全部できる手です。①動かした（打った）その駒が、次に取ると得になる相手の駒を2枚以上ねらっている。玉への王手も1枚に数えます。',
+  '②その駒を相手がすぐ取っても、そのマスの取り合いで相手は得をしない。',
+  '③相手がどう指しても、次のあなたの番で、駒の得が2点以上になる手が残る。',
+  '駒の点は、歩1・香3・桂4・銀5・金6・角8・飛10です。取り返される分は引いて数えます。成った駒は、もとの駒の点で数えます。',
+  '動かす駒と行き先で、正解は1つだけです。成る・成らないの両方が決まりに合う時は、どちらも正解です。',
+  '相手は持ち駒を持っていません。まちがいは1問に2回までで、2回まちがえると答えが出ます。記録に数えるのは、ヒントを使わず1回目で正解した問題です。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), () => { pend = null; render(); }, { voice: false });
+open(true);
+</script>
+</body>
+</html>
