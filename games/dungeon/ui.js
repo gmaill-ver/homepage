@@ -922,6 +922,7 @@ const HELP = [
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・まちがいさがし・おみせやさん・ならび あて・にもつはこびが遊べます。まちがいさがしは、左と右の絵で ちがう所を 3つずつ さがします（6組・時間の制限なし）。4組目からは、さかさまの子も います。1回も まちがえず、てがかりも 見ないで できた組の数が 記録に なります。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。ならび あては、かくれた なかまの ならびを 手がかりで 当てます。◎は 場所も ぴったり、△は いるけれど 場所が ちがう数です（むずかしさ3つ・当てるまでの 回数が 記録）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['めいろ工房', 'あそび小屋から 入れます。マスを おして かべを おき、じぶんの めいろを 作ります（大きさは 3つ。なぞっても おけます）。スタートと ゴールも うごかせます。「おまかせ」で 自動で 作ることも できます。遊ぶ時は ボタン・キーボード・盤を なぞって 歩きます。道が つながっている めいろは 6つまで のこせて、リンクで 家族に 送れます。のこした めいろは この端末の中だけです。おこづかいは ありません。'],
     ['なかまナンプレ', 'あそび小屋から 入れます。たて・よこ・太い わくの中に、同じ子が 1人ずつ 入るように うめる 数独（ナンプレ）です。大きさは 4×4・6×6・9×9の 3つで、問題は 毎回 新しく 作ります（答えは 1つ）。マスを えらんで 下の子を おします。数字に 切りかえることも できます。「メモ」「1つ もどす」「ヒント」が 使えて、「まちがい知らせ」は オフに できます。とちゅうは 大きさごとに のこります。解いた数と いちばん早い時間は この端末の中だけです（ヒントを 使った回の 時間は 記録に なりません）。おこづかいは ありません。'],
+    ['なかま すごろく', 'あそび小屋から 入れます。1台を まわして 2〜4人で あそぶ すごろくです（コンピュータも 入れます。1人は 人が あそびます）。コマは なかまの 絵で、はじめの6ぴきと 会った なかまから えらびます。名前も つけられます。コースは みじかい・ながいの 2つ。分かれ道では ちかみちか まわりみちを えらびます。すすむ・もどる・1回休み・もう1回の マスのほか、お題マスでは お題を やってみましょう（できたら 1マス すすむ。パスしても だいじょうぶ）。ゴールは ぴったりで なくても 入れます。とちゅうは 自動で のこります。名前と とちゅうは この端末の中だけです。おこづかいは ありません。'],
     ['ぬりえ', 'あそび小屋から 入れます。会った敵と はじめの6ぴきの 絵に、12色で 色を ぬれます。おすと つながった場所が ぬれて、「1ドットずつ」にも 切りかえられます。キーボードは 矢印で うごいて Enter で ぬります。できた絵は 12まいまで のこせて、「しゃしんに のこす」で 画像に できます。作りかけは 1まい のこります。絵は この端末の中だけです。おこづかいは ありません。'],
     ['図鑑クイズ', 'タイトルの「記録・図鑑」から 図鑑を ひらいて、モンスターか 道具の ページの いちばん下に あります。説明を読んで、だれの ことか、なんの 道具か 4つの名前から えらびます（10問）。出るのは、見つけた敵と道具だけです（武器と たては 出ません）。図鑑が ふえるほど、いろいろな問題が 出ます。さいごまで 遊ぶと、あそび小屋と おなじ 1日1回の おこづかいが もらえます。'],
     ['オルゴール', 'あそび小屋から 入れます。「きく」では ゲームの曲を えらんで 聞けます（行ったことのない 場所の曲は、行くと 聞けます）。「つくる」では、16こま × 音8つの マスを おして じぶんの曲を 作ります（1こまに 音は 2つまで）。音色と はやさは 3つずつ。「おまかせ」で きれいな曲を 作ってもらうことも できます。題名を つけて 6曲まで のこせて、リンクで 家族に 送れます。のこした曲は この端末の中だけです。BGMが オフの時は 音が出ません。おこづかいは ありません。'],
@@ -1135,7 +1136,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null, Meiro ? row('🧱', 'めいろ工房', 'かべを おいて じぶんの めいろを 作り、歩いて 遊ぶ（おこづかいは ないよ）', '', () => meiroHome()) : null, Nanpure ? row('🔢', 'なかまナンプレ', 'なかまの 絵で あそぶ 数独。4×4から 9×9まで（おこづかいは ないよ）', '', () => nanpureHome()) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null, Meiro ? row('🧱', 'めいろ工房', 'かべを おいて じぶんの めいろを 作り、歩いて 遊ぶ（おこづかいは ないよ）', '', () => meiroHome()) : null, Nanpure ? row('🔢', 'なかまナンプレ', 'なかまの 絵で あそぶ 数独。4×4から 9×9まで（おこづかいは ないよ）', '', () => nanpureHome()) : null, Sugoroku ? row('🎲', 'なかま すごろく', '1台を まわして 2〜4人で。コンピュータも 入れる（おこづかいは ないよ）', '', () => { sugorokuHome(); guard(); }) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1946,6 +1947,97 @@ function nanpurePlay(size, renew) {
   nanpureSeen = () => { if (!grid.isConnected || $('over').hidden) return; if (document.hidden) { tick(true); save(); } else last = Date.now(); };
   keep(); tick(); paint();
 }
+// ---- なかま すごろく ---- 進め方は sugoroku.js。端末の中の dg.sugoroku に 人ごと(set=前回の メンバー game=とちゅう)。おこづかいは ない
+const Sugoroku = typeof DungeonSugoroku !== 'undefined' && typeof DungeonSprites !== 'undefined' ? DungeonSugoroku : null; // 読めなくても、ほかは動く
+let sugorokuMem = null, sugorokuOwner = null; // sugorokuMem: 保存できない端末では、開いている間だけ おぼえる
+const sugorokuSprite = id => { const d = Object.hasOwn(MON, id) && MON[id]; return !!d && Object.hasOwn(DungeonSprites.BY_EMOJI, d.e); };
+const sugorokuPool = () => Object.keys(MON).filter(k => (Sugoroku.BASE.includes(k) || Object.hasOwn(Net.meta.met || {}, k) && Net.meta.met[k]) && sugorokuSprite(k));
+function sugorokuBook() {
+  const o = plain(plain(sugorokuMem || store.get('dg.sugoroku', {}))[whoami()]), set = plain(o.set), pool = sugorokuPool(), used = new Set();
+  const list = (Array.isArray(set.list) ? set.list : []).slice(0, Sugoroku.MAX).map(plain);
+  while (list.length < Sugoroku.MIN) list.push({ cpu: list.length > 0 });
+  const members = list.map(x => { const who = pool.includes(x.who) && !used.has(x.who) ? x.who : pool.find(k => !used.has(k) && !list.some(y => y.who === k)) || pool.find(k => !used.has(k)); used.add(who); return { who, name: Sugoroku.cleanName(x.name), cpu: x.cpu === true }; });
+  if (members.every(x => x.cpu)) members[0].cpu = false;
+  return { set: { len: Object.hasOwn(Sugoroku.LEN, set.len) ? set.len : 'short', list: members }, game: Sugoroku.clean(o.game, sugorokuSprite) };
+}
+function sugorokuSet(f) { // のこせたら true
+  const o = sugorokuBook(); f(o); const all = { ...plain(sugorokuMem || store.get('dg.sugoroku', {})), [whoami()]: o };
+  try { localStorage.setItem('dg.sugoroku', JSON.stringify(all)); sugorokuMem = null; return true; } catch (e) { sugorokuMem = all; return false; }
+}
+function sugorokuPiece(id, label) { const e = face(MON[id].e); if (e.setAttribute) { if (label) e.setAttribute('aria-label', label); else e.setAttribute('aria-hidden', 'true'); } return e; }
+function sugorokuOpen(parts, back) { toyN++; open([head('🎲', 'なかま すごろく'), h('div', { className: 'sgrk' }, ...parts.filter(Boolean))], back); sugorokuOwner = whoami(); }
+function sugorokuWho() { if (Sugoroku && !$('over').hidden && $('box').querySelector('.sgrk') && sugorokuOwner !== whoami()) sugorokuHome(); }
+function sugorokuFocus(...keys) { // かきなおした後、焦点が どこにも なくならないように。keys の はじめに 見つかった所、なければ 先頭の操作
+  const b = [...keys.map(k => `.sgrk ${k}`), '.sgrk button:not(:disabled)'].map(q => $('box').querySelector(q)).find(Boolean); if (b) b.focus({ preventScroll: true });
+}
+function sugorokuHome(...focus) {
+  const o = sugorokuBook(), who = whoami(), { len, list } = o.set, g = o.game, y = $('box').querySelector('.sgrk-setup') ? $('box').scrollTop : 0;
+  const stale = () => { if (who === whoami()) return false; sugorokuHome(); return true; };
+  const edit = (f, ...keys) => { if (stale()) return; sugorokuSet(x => f(x.set)); sugorokuHome(...keys.map(k => `[data-k="${k}"]`)); guard(); };
+  const keyed = (b, k) => { b.dataset.k = k; return b; };
+  const member = (m, i) => {
+    const pic = btn('', () => { if (!stale()) { sugorokuPick(i); guard(); } }, 'sgrk-pic'); pic.append(sugorokuPiece(m.who), h('small', {}, 'かえる')); pic.setAttribute('aria-label', `${i + 1}ばんの コマ：${MON[m.who].n}。おすと かえる`);
+    const name = h('input', { type: 'text', value: m.name, maxLength: Sugoroku.NAME * 2, placeholder: m.cpu ? 'コンピュータ' : `${i + 1}ばんさん`, autocomplete: 'off', oninput: () => { if (who === whoami()) sugorokuSet(x => { x.set.list[i].name = name.value; }); } }); name.setAttribute('aria-label', `${i + 1}ばんの 名前`);
+    const kind = btn(m.cpu ? 'コンピュータ' : '人', () => { if (!m.cpu && list.filter(x => !x.cpu).length < 2) { say.textContent = '1人は 人が あそんでね。'; return; } edit(s => { s.list[i].cpu = !m.cpu; }, `kind${i}`); }); kind.setAttribute('aria-label', `${i + 1}ばんは ${m.cpu ? 'コンピュータ' : '人'}。おすと かえる`);
+    return h('div', { className: 'sgrk-member' }, keyed(pic, `pic${i}`), name, keyed(kind, `kind${i}`));
+  };
+  const say = h('p', { role: 'status', className: 'sgrk-note' });
+  const begin = () => { if (stale()) return; sugorokuSet(x => { x.game = Sugoroku.make(x.set.len, x.set.list); }); sugorokuPlay(); guard(); };
+  sugorokuOpen([h('div', { className: 'sgrk-setup' },
+    h('p', {}, '1台を まわして、じゅんばんに サイコロを ふろう。'),
+    g ? btn(`つづきから（${Sugoroku.LEN[g.len].n}・${g.p[g.turn].name}の番）`, () => { if (!stale()) { sugorokuPlay(); guard(); } }, 'go sgrk-wide') : null,
+    g ? h('p', { className: 'sgrk-note' }, 'コースや メンバーを かえても、つづきは 前のままです。「はじめから あそぶ」で かわります。') : null,
+    h('h3', {}, 'コース'), h('div', { className: 'sgrk-two' }, ...Object.entries(Sugoroku.LEN).map(([k, L]) => { const b = keyed(btn('', () => edit(s => { s.len = k; }, `len-${k}`), k === len ? 'on' : ''), `len-${k}`); b.append(L.n, h('small', {}, L.d)); b.setAttribute('aria-pressed', String(k === len)); return b; })),
+    h('h3', {}, `あそぶ人　${list.length}人`), ...list.map(member),
+    h('div', { className: 'sgrk-two' }, list.length < Sugoroku.MAX ? keyed(btn('人を ふやす', () => edit(s => { s.list.push({ cpu: false }); }, 'add', 'del')), 'add') : null, list.length > Sugoroku.MIN ? keyed(btn('1人 へらす', () => edit(s => { s.list.pop(); }, 'del', 'add')), 'del') : null),
+    say, g ? twice('はじめから あそぶ', begin) : btn('はじめる', begin, 'go sgrk-wide'),
+    h('p', { className: 'sgrk-note' }, '名前と とちゅうは この端末の中だけに のこります。おこづかいは ありません。'),
+    btns(btn('あそび小屋へ', () => { toyhouse(); guard(); })))], toyhouse);
+  $('box').scrollTop = y; sugorokuFocus(...focus);
+}
+function sugorokuPick(i) {
+  const o = sugorokuBook(), who = whoami(), used = o.set.list.map(x => x.who);
+  sugorokuOpen([h('p', {}, `${i + 1}ばんの コマを えらぼう。会った なかまが ふえると、ふえます。`),
+    h('div', { className: 'sgrk-pool' }, ...sugorokuPool().map(id => { const other = used.indexOf(id), b = btn('', () => { if (who !== whoami()) return sugorokuHome(); sugorokuSet(x => { x.set.list[i].who = id; }); sugorokuHome(`[data-k="pic${i}"]`); guard(); }, used[i] === id ? 'on' : ''); b.disabled = other >= 0 && other !== i; b.append(sugorokuPiece(id), h('small', {}, MON[id].n)); return b; })),
+    btns(btn('もどる', () => { sugorokuHome(`[data-k="pic${i}"]`); guard(); }))], () => sugorokuHome(`[data-k="pic${i}"]`));
+  sugorokuFocus('button.on');
+}
+function sugorokuPlay() {
+  const who = whoami(); let g = sugorokuBook().game, lost = false;
+  if (!g) return sugorokuHome();
+  const len = g.len, B = Sugoroku.board(len), turn = h('p', { className: 'sgrk-turn' }), die = h('p', { className: 'sgrk-die' }), say = h('div', { role: 'status', className: 'sgrk-say' }), act = h('div', { className: 'sgrk-act' }), map = h('div', { className: 'sgrk-map' });
+  const cells = B.cells.map(c => h('div', { className: `sgrk-cell t-${c.t === '.' ? 'none' : c.t}` }));
+  const grid = ids => h('div', { className: 'sgrk-road' }, ...ids.map(i => cells[i]));
+  map.append(...B.parts.map(p => Array.isArray(p[0]) ? h('div', { className: 'sgrk-fork' }, h('b', {}, `ちかみち（${p[0].length}マス）`), grid(p[0]), h('b', {}, `まわりみち（${p[1].length}マス）`), grid(p[1])) : grid(p)));
+  map.tabIndex = 0; map.setAttribute('role', 'group'); map.setAttribute('aria-label', 'すごろくの 盤');
+  const act1 = f => () => {
+    if (who !== whoami()) return sugorokuHome();
+    const next = f(g); if (next === g) return; g = next;
+    lost = !sugorokuSet(x => { x.game = g.over ? null : g; }); Snd.play(g.over ? 'win' : 'tap'); buzz(20); paint(); guard();
+    const b = act.querySelector('button'); if (b) b.focus({ preventScroll: true });
+  };
+  const label = i => B.forks.some(f => f.from === i) ? `分かれ道${Sugoroku.CELL[B.cells[i].t] ? '・' + Sugoroku.CELL[B.cells[i].t] : ''}` : Sugoroku.CELL[B.cells[i].t];
+  const paint = () => {
+    const p = g.p[g.turn], w = g.wait;
+    cells.forEach((el, i) => {
+      const here = g.p.map((x, n) => [x, n]).filter(([x]) => x.at === i);
+      el.replaceChildren(h('span', { className: 'sgrk-label' }, label(i)), h('span', { className: 'sgrk-pieces' }, ...here.map(([x, n]) => h('i', { className: `c${n}${!g.over && n === g.turn ? ' now' : ''}` }, sugorokuPiece(x.who, x.name)))));
+      el.setAttribute('aria-label', `${i + 1}マスめ ${label(i)}${here.length ? ` ${here.map(([x]) => x.name).join('・')}` : ''}`);
+    });
+    turn.replaceChildren(...g.over ? ['おしまい！'] : [sugorokuPiece(p.who), h('span', {}, `${p.name}の番${p.cpu ? '（コンピュータ）' : ''}`), h('small', {}, `ゴールまで ${Sugoroku.far(len, p)}マス`)]);
+    die.textContent = g.die ? `${w ? '' : 'まえの '}サイコロ ${g.die}` : 'サイコロを ふろう'; // 番が かわった後は、前に ふった目
+    say.replaceChildren(...g.say.map(t => h('p', {}, t)), ...lost ? [h('p', {}, 'この端末には 保存できません。とじるまでは おぼえています。')] : []);
+    if (g.over) act.replaceChildren(h('ol', { className: 'sgrk-rank' }, ...[...g.p].sort((a, b) => a.rank - b.rank).map(x => h('li', {}, sugorokuPiece(x.who), `${x.rank}ばん　${x.name}`))), btn('もう一度 あそぶ', () => { if (who !== whoami()) return sugorokuHome(); sugorokuSet(x => { x.game = Sugoroku.make(x.set.len, x.set.list); }); sugorokuPlay(); guard(); }, 'go sgrk-wide'));
+    else if (p.cpu) act.replaceChildren(...w && w.k === 'odai' ? [h('p', { className: 'sgrk-odai' }, Sugoroku.ODAI[w.i])] : [], btn('コンピュータを すすめる', act1(s => Sugoroku.cpu(s)), 'go sgrk-wide'));
+    else if (!w) act.replaceChildren(btn('サイコロを ふる', act1(s => Sugoroku.roll(s)), 'go sgrk-wide'));
+    else if (w.k === 'fork') act.replaceChildren(h('div', { className: 'sgrk-two' }, btn('ちかみち', act1(s => Sugoroku.choose(s, 0))), btn('まわりみち', act1(s => Sugoroku.choose(s, 1)))));
+    else act.replaceChildren(h('p', { className: 'sgrk-odai' }, Sugoroku.ODAI[w.i]), h('div', { className: 'sgrk-two' }, btn('できた！', act1(s => Sugoroku.answer(s, true)), 'go'), btn('パス', act1(s => Sugoroku.answer(s, false)))));
+    const at = cells[g.over ? B.goal : p.at]; if (at.offsetParent) map.scrollTop += at.getBoundingClientRect().top - map.getBoundingClientRect().top - map.clientHeight / 3;
+  };
+  sugorokuOpen([h('div', { className: 'sgrk-play' }, h('div', {}, turn, die, say, act), h('div', {}, map, btns(btn('やめる（とちゅうは のこる）', () => { sugorokuHome(); guard(); }))))], () => sugorokuHome());
+  paint(); sugorokuFocus('.sgrk-act button');
+}
+
 // ---- ゆうびんポスト ---- 記録は この端末の中だけ(dg.post)。毎日3通。その日におえた冒険の合計で かなう
 const LETTERS = Object.freeze(['kills', 'floor', 'event', 'chest', 'medals', 'magic', 'friends', 'boss', 'coin', 'lv']);
 function postNow() { const o = ownLog('dg.post'), ok = o.day === today(), n = {}; for (const k of LETTERS) n[k] = ok ? Math.max(0, Math.min(1e6, Math.floor(Number((o.n || {})[k]) || 0))) : 0; return { day: today(), n, got: [0, 1, 2].map(i => ok && Array.isArray(o.got) && o.got[i] ? 1 : 0), last: typeof o.last === 'string' ? o.last : '' }; }
@@ -2003,7 +2095,7 @@ window.addEventListener('resize', () => { if (game) { view.resize(); view.refres
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });
 document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on && !oruQuiet) Snd.bgm('title'); }, { once: true });
 if (window.DungeonScene) DungeonScene.banner($('scene'));
-bigText(); Net.init(() => { craftWho(); oruWho(); meiroWho(); nanpureWho(); title(); });
+bigText(); Net.init(() => { craftWho(); oruWho(); meiroWho(); nanpureWho(); sugorokuWho(); title(); });
 // 結果の画面を閉じずに終わった冒険があれば、記録だけつける
 for (const k of SLOTS) settleFallen(k);
 title();

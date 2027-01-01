@@ -341,3 +341,28 @@ textarea.link{font-size:13px;word-break:break-all;resize:none}
 #box .nanpure .nanpure-say{min-height:1.5em;margin:4px 0;font-size:13px;line-height:1.5;color:#ffd77a;background:#05060c}#box .nanpure .nanpure-time{margin:2px 0;font-size:13px;text-align:center;color:#e9ecf8;background:#05060c}#box .nanpure .nanpure-note{font-size:12px;color:#c9cde0;background:#05060c}
 .bigtext #box .nanpure .nanpure-say,.bigtext #box .nanpure .nanpure-time,.bigtext #box .nanpure .nanpure-note,.bigtext #box .nanpure .nanpure-tools button{font-size:15px}
 @media(max-height:430px){.nanpure .nanpure-play{display:grid;grid-template-columns:minmax(0,66dvh) minmax(0,1fr);gap:0 12px;align-items:start}.nanpure .nanpure-grid{width:100%}}
+/* なかま すごろく */
+.sgrk h3{margin:10px 0 4px;font-size:14px}.sgrk .dot{width:32px;height:32px;image-rendering:pixelated}
+#box .sgrk button{min-width:0;min-height:46px;padding:4px 6px;font-size:14px;line-height:1.4;color:#e9ecf8;background:#222844}
+#box .sgrk button.go{color:#1a1405;background:#ffd23f}#box .sgrk button.on{color:#1a1405;background:#bfe0a8}
+#box .sgrk button.sgrk-wide{display:block;width:100%;margin:6px 0}.sgrk button small{display:block;font-size:11px}
+.sgrk .sgrk-two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0}
+.sgrk .sgrk-member{display:grid;grid-template-columns:56px minmax(0,1fr) 104px;gap:6px;align-items:center;margin:4px 0}
+#box .sgrk .sgrk-member input{min-width:0;width:100%;min-height:46px;padding:4px 8px;font-size:16px;box-sizing:border-box;color:#2b2438;background:#fbf6e9;border:2px solid #4a3624;border-radius:6px}
+.sgrk .sgrk-pool{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#box .sgrk .sgrk-pool button:disabled{opacity:.35}
+.sgrk .sgrk-turn{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:16px;font-weight:700;overflow-wrap:anywhere}.sgrk .sgrk-turn small{margin-left:auto;font-size:12px;font-weight:400;white-space:nowrap}
+.sgrk .sgrk-die{margin:2px 0;font-size:22px;font-weight:700;text-align:center}
+#box .sgrk .sgrk-say{min-height:3.2em;font-size:13px;line-height:1.5;color:#ffd77a;background:#05060c}.sgrk .sgrk-say p{margin:0;overflow-wrap:anywhere}
+#box .sgrk .sgrk-odai{margin:6px 0;padding:8px;font-size:16px;line-height:1.6;color:#2b2438;background:#fbf6e9;border-radius:8px}
+.sgrk .sgrk-map{max-height:38dvh;min-height:150px;overflow-y:auto;margin-top:8px;padding:4px;color:#2b2438;background:#4a3624;border-radius:8px}
+.sgrk .sgrk-road{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:3px;margin:3px 0}
+.sgrk .sgrk-fork{padding:3px 4px;margin:3px 0;color:#fbf6e9;background:#6b5138;border-radius:6px}.sgrk .sgrk-fork b{font-size:12px}
+.sgrk .sgrk-cell{display:flex;flex-direction:column;align-items:center;min-width:0;min-height:52px;color:#2b2438;background:#fbf6e9;border-radius:4px}
+.sgrk .sgrk-cell.t-f{color:#123a10;background:#bfe0a8}.sgrk .sgrk-cell.t-b{color:#5a1210;background:#ffc9c4}.sgrk .sgrk-cell.t-r{color:#1c2c55;background:#c3d3f5}.sgrk .sgrk-cell.t-s{color:#3d2c00;background:#ffe27a}.sgrk .sgrk-cell.t-q{color:#3b1650;background:#e6cbf5}.sgrk .sgrk-cell.t-S,.sgrk .sgrk-cell.t-G{color:#1a1405;background:#ffd23f}
+.sgrk .sgrk-label{font-size:11px;font-weight:700;line-height:1.4;text-align:center;overflow-wrap:anywhere}.sgrk .sgrk-pieces{display:flex;flex-wrap:wrap;justify-content:center}
+.sgrk .sgrk-pieces i{display:block;line-height:0;border:2px solid;border-radius:4px}.sgrk .sgrk-pieces i.c0{border-color:#d8352c}.sgrk .sgrk-pieces i.c1{border-color:#1d5fa8}.sgrk .sgrk-pieces i.c2{border-color:#2f8f46}.sgrk .sgrk-pieces i.c3{border-color:#8a4fc0}.sgrk .sgrk-pieces i.now{outline:2px solid #1a1405}
+.sgrk .sgrk-pieces .dot{width:18px;height:18px}
+.sgrk .sgrk-rank{padding:0;list-style:none;font-size:16px}.sgrk .sgrk-rank li{display:flex;align-items:center;gap:8px;margin:4px 0;overflow-wrap:anywhere}
+.sgrk .sgrk-note{font-size:12px;line-height:1.6}.bigtext #box .sgrk .sgrk-note,.bigtext #box .sgrk .sgrk-say,.bigtext #box .sgrk button{font-size:16px}
+.bigtext .sgrk .sgrk-road{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}.bigtext .sgrk .sgrk-label{font-size:14px}.bigtext .sgrk .sgrk-fork b{font-size:15px}
+@media(max-height:430px){.sgrk .sgrk-play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:start}.sgrk .sgrk-map{max-height:60dvh;margin-top:0}}
