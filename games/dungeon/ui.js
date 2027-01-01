@@ -806,7 +806,23 @@ function dex(tab, at) { // at: ひらいた後に、この敵のページを出�
   const shines = Object.keys(MON).filter(id => (m.shine || {})[id] || (s.shine || {})[id]).length;
   const now0 = game ? zoneNow() : 0, groups = mon ? ZONE.map((z, i) => [z, ids.filter(id => (MON[id].boss ? zone(bossAt(id)) : zone(MON[id].lo || 1)) === i), i === now0]) : ORDER.map((t, i) => [TYPE[t], ids.filter(id => ITEM[id].t === t), !i]);
   open([h('h2', {}, `図鑑　${ids.filter(has).length} / ${ids.length}`), tabs, mon ? h('p', { className: 'dim' }, `きらきら ${shines}種類。場所を おすと ひらきます。名前を おすと くわしく見られます。`) : null,
-    ...groups.map(([t, l, on]) => { const k = (mon ? 'm' : 'i') + t, d = fold(t, `${l.filter(has).length} / ${l.length}`, l.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) { const r = row('❔', '？？？', mon ? `出る階：${whereOf(id)}` : ''); if (mon) r.classList.add('yet'); return r; } const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '', mon ? () => page(id) : undefined); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}${(m.shine || {})[id] || (s.shine || {})[id] ? '・きらきらも見つけた' : ''}`)); return r; }), k in dexOpen ? dexOpen[k] : on); d.querySelector('summary').onclick = () => { dexOpen[k] = !d.open; }; return d; }), btns(btn('とじる', close))]);
+    ...groups.map(([t, l, on]) => { const k = (mon ? 'm' : 'i') + t, d = fold(t, `${l.filter(has).length} / ${l.length}`, l.map(id => { const d = mon ? MON[id] : ITEM[id]; if (!has(id)) { const r = row('❔', '？？？', mon ? `出る階：${whereOf(id)}` : ''); if (mon) r.classList.add('yet'); return r; } const r = row(d.e, d.n, d.d || [`${TYPE[d.t]}・強さ ${d.v}`, ...(d.ab || []).map(a => ABN[a])].join('・'), mon && kills(id) ? kills(id) + '匹' : '', mon ? () => page(id) : undefined); if (mon) r.querySelector('.m').append(h('small', { className: 'where' }, `出る階：${whereOf(id)}${(m.shine || {})[id] || (s.shine || {})[id] ? '・きらきらも見つけた' : ''}`)); return r; }), k in dexOpen ? dexOpen[k] : on); d.querySelector('summary').onclick = () => { dexOpen[k] = !d.open; }; return d; }), btns(!game && Zukan ? btn(`図鑑クイズ${toyBest('zukan') ? `（${Math.min(toyBest('zukan'), Zukan.LEN)} / ${Zukan.LEN}）` : ''}`, () => { zukan(tab); guard(); }) : null, btn('とじる', close))]);
+}
+// ---- 図鑑クイズ ---- 見つけた敵と道具だけから 出す。いちばん多く できた数を のこす(dg.toy の zukan)
+const Zukan = typeof DungeonZukan === 'undefined' ? null : DungeonZukan;
+function zukan(tab) {
+  const me = ++toyN, me2 = whoami(), m = Net.meta, seen = o => Object.keys(o || {}).filter(k => o[k]), p = Zukan.pool(seen(m.met), seen(m.got), MON, ITEM), back = () => { toyN++; dex(tab); guard(); };
+  if (p.length < Zukan.LEN) return open([h('h2', {}, '図鑑クイズ'), h('p', {}, '図鑑の説明を読んで、だれの ことか、なんの 道具か あてる クイズです。'), h('p', { className: 'goal' }, `図鑑が もう少し ふえると あそべます。（あと ${Zukan.LEN - p.length}しゅるいより 少し多く 見つけよう）`), btns(btn('図鑑にもどる', back, 'go'))], back);
+  const l = Zukan.ask(p), name = (q, id) => (q.item ? ITEM : MON)[id].n; let at = 0, hit = 0, done = false;
+  const info = h('p', { role: 'status', tabIndex: -1 }), text = h('p', { className: 'zq', id: 'zq', tabIndex: -1 }), list = h('div', { className: 'btns two names' }), foot = h('div', {});
+  const show = () => { const q = l[at]; done = false; info.textContent = `${at + 1} / ${Zukan.LEN}問目　${q.item ? 'なんの 道具？' : 'これは だれ？'}　せいかい ${hit}`; text.replaceChildren(q.text); list.replaceChildren(...q.list.map((id, i) => btn(name(q, id), () => pick(i)))); foot.replaceChildren(h('div', { className: 'btns two' }, h('span', {}), btn('やめる', back))); $('box').scrollTop = 0; if (at) text.focus({ preventScroll: true }); }; // つぎの問題文へ うつる(読み上げで 問題が 読まれるように)
+  const pick = i => { if (done || me !== toyN) return; const q = l[at], yes = i === q.ans; done = true; if (yes) hit++; at++; Snd.play(yes ? 'friend' : 'trap');
+    [...list.children].forEach((b, k) => { b.disabled = true; if (k === q.ans) { b.className = 'yes'; b.setAttribute('aria-label', `${b.textContent}：せいかい`); } else if (k === i) { b.className = 'no'; b.setAttribute('aria-label', `${b.textContent}：ちがう`); } });
+    info.textContent = `${yes ? 'せいかい！' : 'ざんねん。'} 「${name(q, q.id)}」でした。　せいかい ${hit} / ${at}`; text.replaceChildren(face((q.item ? ITEM : MON)[q.id].e), ' ', q.text);
+    if (at < Zukan.LEN) foot.replaceChildren(h('p', { className: 'zr', ariaHidden: 'true' }, yes ? 'せいかい！' : `ざんねん。「${name(q, q.id)}」`), h('div', { className: 'btns two' }, btn('つぎの 問題', () => { show(); guard(); }, 'go'), btn('やめる', back)));
+    else { const say = `おしまい！ ${hit}問 せいかい。${hit === Zukan.LEN ? '図鑑はかせだ！' : ''}`; foot.replaceChildren(me2 === whoami() ? toyDone('zukan', hit, (a, b) => a > b, say) : h('p', { className: 'goal', role: 'status' }, say, '　遊んでいる人が かわったので、記録は しませんでした。'), h('div', { className: 'btns two' }, btn('もう一度', () => zukan(tab), 'go'), btn('図鑑にもどる', back))); }
+    foot.querySelector('button').focus({ preventScroll: true }); if (foot.scrollIntoView) foot.scrollIntoView({ block: 'nearest' }); guard(); };
+  open([h('h2', {}, '図鑑クイズ'), info, text, list, foot], null); show(); guard();
 }
 // 遊び方は章に分けて、知りたいところだけ読めるようにする
 const HELP = [
@@ -865,6 +881,7 @@ const HELP = [
     ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数、今日の最高点、とびらの印だけが、この端末に のこります。とちゅうで とじると、その回は おわりです。おわった後の「挑戦状を 送る」で、同じ地形の冒険を 家族に リンクで 送れます。「今日の ちょこっと冒険」は、その日は みんな 同じ職業・同じ地形です。「とびら帳」には、とおって やりとげた とびらが 職業ごとに のこります。'],
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・まちがいさがし・おみせやさん・にもつはこびが遊べます。まちがいさがしは、左と右の絵で ちがう所を 3つずつ さがします（6組・時間の制限なし）。4組目からは、さかさまの子も います。1回も まちがえず、てがかりも 見ないで できた組の数が 記録に なります。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
+    ['図鑑クイズ', 'タイトルの「記録・図鑑」から 図鑑を ひらいて、モンスターか 道具の ページの いちばん下に あります。説明を読んで、だれの ことか、なんの 道具か 4つの名前から えらびます（10問）。出るのは、見つけた敵と道具だけです（武器と たては 出ません）。図鑑が ふえるほど、いろいろな問題が 出ます。さいごまで 遊ぶと、あそび小屋と おなじ 1日1回の おこづかいが もらえます。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
     ['道場の問題を つくる', 'ちえの道場の 窓から つくれます。かべ・主人公・階段・敵・道具を 置いて、「ためす」で じぶんで とけたら、20問まで のこせて、リンクで 家族に 送れます。リンクに 入るのは 問題と 名前だけです。'],
     ['ゆうびんポスト', '毎日 3通の おねがいが とどきます。その日に おえた冒険の 合計で かなうと、「おれい券」が もらえます。'],
