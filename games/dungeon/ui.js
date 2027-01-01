@@ -312,7 +312,7 @@ document.addEventListener('contextmenu', e => { if (!$('play').hidden) e.prevent
 const KB = { ArrowUp: 0, ArrowRight: 2, ArrowDown: 4, ArrowLeft: 6, w: 0, e: 1, d: 2, c: 3, x: 4, z: 5, a: 6, q: 7, s: -1, ' ': -1 };
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && !$('over').hidden && $('box').className === 'talking' && document.activeElement === document.body) { e.preventDefault(); if (!e.repeat && closeFn) closeFn(); return; }
-  if (e.key === 'Escape') { if (!$('over').hidden) { if (closeFn) closeFn(); } else if (aim) endAim(); return; }
+  if (e.key === 'Escape') { if (e.isComposing || e.keyCode === 229) return; /* 日本語変換の 取り消し */ if (!$('over').hidden) { if (closeFn) closeFn(); } else if (aim) endAim(); return; }
   if (!game || !$('over').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key in KB) { e.preventDefault(); press(KB[e.key]); } else if (e.key === 'i') bag(); else if (e.key === 'f') $('aAuto').click(); else if (e.key === 'Enter' && document.activeElement === document.body) $('aStairs').click();
 });
@@ -579,7 +579,43 @@ function home() { if (game.s.next && game.s.floor >= 50) { const more = () => { 
 
 // ---- おわり ----
 function report(g, r, word) { postCount(g, r.id);
+  const had = Net.history().some(x => x.id === r.id), seen = nikkiSeen(); // 絵日記の材料: 記録する前の 図鑑と くらべる
   const s = g.s, q = s.rule ? null : goalOf(String(s.date || '')), t = s.tally && { ...s.tally, goal: q && s.over[q.k] >= q.v ? 1 : 0, coin: s.over.coin || 0 }; Net.finish({ tally: t, pals: s.pals, bond: s.bond, combo: s.combos, memo: s.memos, more: s.more, sea: s.sea, shine: s.shine, id: r.id, mode: s.mode, date: s.date, cls: s.cls, avatar: r.av, over: s.over, relic: fell(g) ? g.relic() : null, word, met: s.met, got: s.got, magic: s.magic, friends: s.friends, medals: s.medals || 0, practice: !!r.practice });
+  if (!had) nikkiKeep(s, r.id, seen);
+}
+// ---- ぼうけん 絵日記 ---- 文と 絵の材料は nikki.js。端末の中の dg.nikki に、人ごと・冒険の id ごとに のこす(家族へは 送らない)
+const Nikki = typeof DungeonNikki === 'undefined' ? null : DungeonNikki; let nikkiMem = null; // nikkiMem: 保存できない端末では、開いている間だけ おぼえる
+const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+function nikkiSeen() { // 図鑑が そろっているか わからない時は null: 家族の記録を まだ受け取っていない・図鑑が空なのに 履歴がある
+  const met = Net.meta.met; return whoami() !== 'guest' && !Net.family() || !Object.keys(met).length && Net.history().length ? null : met;
+}
+function nikkiBook() { // いまの人の分。ログインする前に 遊んだ分は、履歴と いっしょに ひきつぐ
+  const all = { ...plain(nikkiMem || store.get('dg.nikki', {})) }, who = whoami(), list = Net.history().map(x => x.id), me = { ...plain(all[who]) };
+  if (who !== 'guest') { const g = { ...plain(all.guest) }; for (const id of list) if (Object.hasOwn(g, id)) { if (!Object.hasOwn(me, id)) me[id] = g[id]; delete g[id]; } all.guest = g; }
+  return { all, who, list, me };
+}
+function nikkiSet(id, f) { // 履歴に ある冒険だけ。のこせたら true
+  const { all, who, list, me } = nikkiBook(); if (!list.includes(id)) return false;
+  me[id] = f(Nikki.clean(me[id])); all[who] = Nikki.prune(me, who === 'guest' ? [...new Set([...list, ...Object.keys(me)])] : list); // guest の分は、ログインした人が まだ ひきついでいないことが あるので、新しい60件まで すてない
+  try { localStorage.setItem('dg.nikki', JSON.stringify(all)); nikkiMem = null; return true; } catch (e) { nikkiMem = all; return false; }
+}
+function nikkiKeep(s, id, seen) { if (Nikki) try { nikkiSet(id, o => ({ ...o, ...Nikki.material(s, seen) })); } catch (e) { console.error(e); } } // 日記で こまっても、冒険の おわりは とめない
+function nikkiBox(r) {
+  if (!Nikki || !Net.history().some(x => x.id === r.id)) return null;
+  const who = whoami(), get = () => Nikki.clean(nikkiBook().me[r.id]), pic = h('div', {}), said = h('p', { className: 'nsaid' }), say = h('p', { role: 'status', className: 'nmsg' }), input = h('input', { type: 'text', maxLength: Nikki.WORD * 2 /* 絵文字は 2文字と 数えるので。切りそろえは Nikki.word */, value: get().word || '', placeholder: '20文字まで', autocomplete: 'off' });
+  const p = Nikki.picture(r, get()), span = (c, e) => h('span', { className: c }, face(e));
+  pic.className = `npic nz${p.z}`; pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', p.label);
+  const stamps = h('div', { className: 'nstamps' }, ...Nikki.STAMP.map(x => { const b = btn('', () => write(o => { if (o.stamp === x.id) delete o.stamp; else o.stamp = x.id; return o; }, get().stamp === x.id ? 'はんこを とった。' : `${x.n}の はんこを おした！`)); b.append(face(x.e)); b.setAttribute('aria-label', `${x.n}の はんこ`); return b; }));
+  const draw = () => { const o = get(), s = Nikki.STAMP.find(x => x.id === o.stamp);
+    pic.replaceChildren(...[span('nme', p.me), ...p.pals.map(e => span('npal', e)), ...p.foes.map(e => span('nfoe', e)), s ? span('nhan', s.e) : null].filter(Boolean));
+    said.textContent = o.word ? `ひとこと：${o.word}` : ''; said.hidden = !o.word; [...stamps.children].forEach((b, i) => b.setAttribute('aria-pressed', String(Nikki.STAMP[i].id === o.stamp))); };
+  const write = (f, done) => { if (who !== whoami()) { say.textContent = '遊んでいる人が かわったので、書きこみませんでした。'; return; }
+    const ok = nikkiSet(r.id, f); say.textContent = ok ? done : 'この端末では 保存できませんでした。とじるまでは のこります。'; draw(); };
+  const keep = () => { const w = Nikki.word(input.value); input.value = w; write(o => { if (w) o.word = w; else delete o.word; return o; }, w ? 'ひとことを のこした！' : 'ひとことを けした。'); };
+  input.setAttribute('aria-label', 'ひとこと（20文字まで）'); input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) keep(); };
+  draw();
+  return h('section', { className: 'nikki' }, h('h3', {}, 'ぼうけん 絵日記'), pic, h('p', { className: 'ntext' }, Nikki.story(r, get()).join('')), said, h('label', {}, 'ひとこと', input),
+    h('div', { className: 'nacts' }, btn('のこす', keep), btn('けす', () => { input.value = ''; write(o => { delete o.word; delete o.stamp; return o; }, 'ひとことと はんこを けした。'); })), h('p', { className: 'nhead' }, 'はんこを 1つ えらぼう'), stamps, say);
 }
 const fell = g => !g.s.over.alive && g.s.over.cause.endsWith('やられた');
 function ending() {
@@ -640,7 +676,7 @@ function histPage(r, back) {
   add('冒険', `${MODE[r.mode]}${r.practice ? '（練習）' : ''}・${CLS[r.cls].n}`); add('けっか', `${r.floor}階で${r.cause}`); add('レベル', r.lv);
   if (Number.isInteger(r.kills)) { add('たおした数', r.kills + '匹'); add('ターン', r.turn.toLocaleString()); } if (r.perks && r.perks.length) add('ひらめき', r.perks.map(k => PERK[k].n).join('・'));
   const p = partsBox(r); p.open = true;
-  open([h('div', { className: 'big' }, face(r.avatar), h('h2', {}, `${r.score.toLocaleString()}点`)), h('dl', { className: 'facts' }, ...v), p, btns(btn('もどる', back, 'go'))], back);
+  open([h('div', { className: 'big' }, face(r.avatar), h('h2', {}, `${r.score.toLocaleString()}点`)), nikkiBox(r), h('dl', { className: 'facts' }, ...v), p, btns(btn('もどる', back, 'go'))], back);
 }
 // ふりかえり: 冒険の履歴(新しい順)から、さいきんの のび・よく やられる相手・あぶない階・職業ごとの平均を出す
 const foeOf = cause => { const n = String(cause || '').replace('きらきら', ''); return Object.keys(MON).find(id => n === MON[id].n + 'にやられた') || null; };
@@ -841,6 +877,7 @@ const HELP = [
     ['長押し', '気になる場所や敵を長押しすると、説明が出ます。'],
     ['敵と れんしゅう', 'タイトルの「図鑑」で、会ったことのある敵の名前を おすと、その敵1匹と れんしゅうできます。たおれても なにも なくならず、記録にも のこりません。5階ごとの主とは、1回 たおすと れんしゅうできます。'],
     ['ふりかえり', 'タイトルの「冒険の記録」にあります。よく やられる相手や あぶない階が わかります。相手の名前を おすと、図鑑の せつめいが 出ます。'],
+    ['ぼうけん 絵日記', '冒険が おわると、その冒険の 絵日記が できます。「冒険の記録」の「冒険の履歴」で 1件を えらぶと 読めます。ひとこと（20文字まで）を 書いたり、はんこを 1つ おしたりできます。書いたものは この端末の中だけに のこり、家族には 送りません。'],
     ['ボスめぐり', 'たおした主が 2体になると、図鑑の 主のページに 出ます。浅い階の主から順に、つづけて たたかいます。体力は 1体ごとに 全部もどります。いちばんの記録だけ、この端末に のこります。']]],
   ['⚔️', '職業', '8つの職業と うでまえ', [
     ...Object.values(CLS).map(c => [c.n, c.d + '。' + (c.un ? `（${c.un}と使える）` : '')]),
