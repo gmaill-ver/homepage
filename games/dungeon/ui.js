@@ -920,6 +920,7 @@ const HELP = [
     ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数、今日の最高点、とびらの印だけが、この端末に のこります。とちゅうで とじると、その回は おわりです。おわった後の「挑戦状を 送る」で、同じ地形の冒険を 家族に リンクで 送れます。「今日の ちょこっと冒険」は、その日は みんな 同じ職業・同じ地形です。「とびら帳」には、とおって やりとげた とびらが 職業ごとに のこります。'],
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・まちがいさがし・おみせやさん・ならび あて・にもつはこびが遊べます。まちがいさがしは、左と右の絵で ちがう所を 3つずつ さがします（6組・時間の制限なし）。4組目からは、さかさまの子も います。1回も まちがえず、てがかりも 見ないで できた組の数が 記録に なります。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。ならび あては、かくれた なかまの ならびを 手がかりで 当てます。◎は 場所も ぴったり、△は いるけれど 場所が ちがう数です（むずかしさ3つ・当てるまでの 回数が 記録）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
+    ['めいろ工房', 'あそび小屋から 入れます。マスを おして かべを おき、じぶんの めいろを 作ります（大きさは 3つ。なぞっても おけます）。スタートと ゴールも うごかせます。「おまかせ」で 自動で 作ることも できます。遊ぶ時は ボタン・キーボード・盤を なぞって 歩きます。道が つながっている めいろは 6つまで のこせて、リンクで 家族に 送れます。のこした めいろは この端末の中だけです。おこづかいは ありません。'],
     ['ぬりえ', 'あそび小屋から 入れます。会った敵と はじめの6ぴきの 絵に、12色で 色を ぬれます。おすと つながった場所が ぬれて、「1ドットずつ」にも 切りかえられます。キーボードは 矢印で うごいて Enter で ぬります。できた絵は 12まいまで のこせて、「しゃしんに のこす」で 画像に できます。作りかけは 1まい のこります。絵は この端末の中だけです。おこづかいは ありません。'],
     ['図鑑クイズ', 'タイトルの「記録・図鑑」から 図鑑を ひらいて、モンスターか 道具の ページの いちばん下に あります。説明を読んで、だれの ことか、なんの 道具か 4つの名前から えらびます（10問）。出るのは、見つけた敵と道具だけです（武器と たては 出ません）。図鑑が ふえるほど、いろいろな問題が 出ます。さいごまで 遊ぶと、あそび小屋と おなじ 1日1回の おこづかいが もらえます。'],
     ['オルゴール', 'あそび小屋から 入れます。「きく」では ゲームの曲を えらんで 聞けます（行ったことのない 場所の曲は、行くと 聞けます）。「つくる」では、16こま × 音8つの マスを おして じぶんの曲を 作ります（1こまに 音は 2つまで）。音色と はやさは 3つずつ。「おまかせ」で きれいな曲を 作ってもらうことも できます。題名を つけて 6曲まで のこせて、リンクで 家族に 送れます。のこした曲は この端末の中だけです。BGMが オフの時は 音が出ません。おこづかいは ありません。'],
@@ -1133,7 +1134,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null, Meiro ? row('🧱', 'めいろ工房', 'かべを おいて じぶんの めいろを 作り、歩いて 遊ぶ（おこづかいは ないよ）', '', () => meiroHome()) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1421,11 +1422,11 @@ function craftEnd(ok) {
     btns(btn('もう一度', () => craftPlay(p, from), ok ? '' : 'go'), btn(CRAFT_BACK[from], () => craftLeave(from), ok ? 'go' : ''))], null);
 }
 function craftLink() { // URL の # の後ろの問題。読んだら # は消す(開き直すたびに 出ないように)
-  const kind = (/^#([qcm])=/.exec(location.hash) || [])[1]; if (!kind || !(kind === 'm' ? Oru : Craft)) return;
+  const kind = (/^#([qcmr])=/.exec(location.hash) || [])[1]; if (!kind || !(kind === 'm' ? Oru : kind === 'r' ? Meiro : Craft)) return;
   const code = location.hash.slice(3); history.replaceState(history.state, '', location.pathname + location.search);
   if (!$('play').hidden) { save(); toTitle(); } // とちゅうの冒険は 保存してから
   if (!$('village').hidden) $('vBack').onclick(); // 村にいたら、もどるボタンと同じ片づけ(村の曲も止める)
-  kind === 'm' ? oruGot(code) : kind === 'c' ? dareGot(code) : craftOpen(code);
+  kind === 'r' ? meiroGot(code) : kind === 'm' ? oruGot(code) : kind === 'c' ? dareGot(code) : craftOpen(code);
 }
 window.addEventListener('hashchange', craftLink);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) craftWho(); });
@@ -1689,6 +1690,163 @@ function nuriePhoto(a, c, say, out) {
   } catch (e) { console.error(e); }
   show();
 }
+// ---- めいろ工房 ---- 形は meiro.js。端末の中の dg.meiro に 人ごと(list=のこしためいろ(リンクの文字) draft=つくりかけ by=作った人の名前)。おこづかいは ない
+const Meiro = typeof DungeonMeiro !== 'undefined' ? DungeonMeiro : null; // meiro.js が読めなくても、ほかは動く
+let meiroMem = null, meiroOwner = null, meiroAgain = null; // meiroMem: 保存できない端末では、開いている間だけ おぼえる。meiroAgain: 人が かわった時に 開く画面
+function meiroTake() { // ログインする前(guest)に 作った分は、ログインした人が ひきつぐ。こえる分は guest に のこす
+  const all = { ...plain(meiroMem || store.get('dg.meiro', {})) }, who = whoami(); if (who === 'guest' || !all.guest) return all;
+  const codes = v => [...new Set(Array.isArray(v.list) ? v.list : [])].filter(c => Meiro.decode(c)), g = { ...plain(all.guest) }, me = { ...plain(all[who]) }, mine = codes(me).slice(0, Meiro.KEEP), rest = []; let moved = false;
+  for (const c of codes(g)) { if (mine.includes(c)) moved = true; else if (mine.length < Meiro.KEEP) { mine.push(c); moved = true; } else rest.push(c); }
+  if (Meiro.clean(g.draft) && !Meiro.clean(me.draft)) { me.draft = g.draft; delete g.draft; moved = true; }
+  if (!me.by && g.by) { me.by = g.by; moved = true; }
+  if (!moved) return all;
+  all[who] = { ...me, list: mine }; all.guest = { ...g, list: rest };
+  try { localStorage.setItem('dg.meiro', JSON.stringify(all)); meiroMem = null; } catch (e) { meiroMem = all; }
+  return all;
+}
+function meiroBook() {
+  const o = plain(meiroTake()[whoami()]), list = [...new Set(Array.isArray(o.list) ? o.list : [])].filter(c => Meiro.decode(c)).slice(0, Meiro.KEEP), draft = Meiro.clean(o.draft);
+  return { list, draft, from: draft && list.includes(o.draft.from) ? o.draft.from : '', by: Meiro.cleanBy(o.by) };
+}
+function meiroSet(f) { // のこせたら true
+  const o = meiroBook(); f(o); const all = { ...meiroTake(), [whoami()]: { list: o.list, draft: o.draft && { ...o.draft, from: o.from }, by: o.by } };
+  try { localStorage.setItem('dg.meiro', JSON.stringify(all)); meiroMem = null; return true; } catch (e) { meiroMem = all; return false; }
+}
+const MEIRO_NOSAVE = 'この端末では 保存できませんでした。とじるまでは のこります。', MEIRO_CUT = '道が つながっていません。スタートから ゴールまで 行けるように してね。';
+const meiroSay = () => h('p', { role: 'status', className: 'meiro-say' });
+const meiroKind = m => { const s = Meiro.SIZES.find(v => v.size === m.size); return `${s.n}（${m.size}×${m.size}）・いちばん短くて ${Meiro.shortest(m)}歩`; };
+function meiroOpen(title, body, back, again = meiroHome) { toyN++; const t = head('🧱', title); t.className = 'meiro-h'; open([t, h('div', { className: 'meiro' }, ...body)], back); meiroOwner = whoami(); meiroAgain = again; guard(); }
+function meiroWho() { if (Meiro && !$('over').hidden && $('box').querySelector('.meiro') && meiroOwner !== whoami()) meiroAgain(); } // 人が かわった時だけ、前の人の画面を かえる
+const meiroStale = who => { if (who === whoami()) return false; meiroHome(); return true; };
+function meiroHome() {
+  const n = meiroBook().list.length;
+  meiroOpen('めいろ工房', [h('p', {}, 'かべを おいて じぶんの めいろを 作り、歩いて 遊べます。家族に 送ることも できます。'), h('div', { className: 'list' },
+    row('🧱', 'つくる', 'かべを おく。おまかせも できる', '', () => meiroMake()), row('📒', 'のこしためいろ', '遊ぶ・なおす・送る', `${n} / ${Meiro.KEEP}`, meiroSaved)), btns(btn('あそび小屋へ', () => { toyhouse(); guard(); }))], toyhouse);
+}
+// 盤。マスは <i> か <button>。指の場所は 盤の 大きさから 計算する
+function meiroBoard(size, tag) {
+  const grid = h('div', { className: 'meiro-grid' }), cells = Array.from({ length: size * size }, () => h(tag, {}));
+  grid.style.gridTemplateColumns = `repeat(${size},1fr)`; grid.append(...cells);
+  const point = e => { const r = grid.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * size), Math.floor((e.clientY - r.top) / r.height * size)]; };
+  const at = ([x, y]) => { return x >= 0 && y >= 0 && x < size && y < size ? y * size + x : -1; };
+  const drag = (down, move) => { let finger = null; // 2本目の指は 見ない
+    grid.addEventListener('pointerdown', e => { if (performance.now() < lock || e.button > 0 || finger !== null && finger !== e.pointerId) return; e.preventDefault(); finger = e.pointerId; const xy = point(e); down(at(xy), xy); if (grid.setPointerCapture) try { grid.setPointerCapture(e.pointerId); } catch (x) {} });
+    grid.addEventListener('pointermove', e => { if (e.pointerId === finger) { const xy = point(e); move(at(xy), xy); } });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) grid.addEventListener(n, e => { if (e.pointerId === finger) finger = null; }); };
+  return { grid, cells, drag };
+}
+const meiroPaint = (cells, m) => cells.forEach((e, i) => { const k = i === m.s ? 'st' : i === m.g ? 'go-at' : m.w[i] === '1' ? 'wall' : ''; e.className = k; e.textContent = k === 'st' ? 'ス' : k === 'go-at' ? 'ゴ' : ''; });
+const meiroWhat = (m, i) => (i === m.s ? 'スタート' : i === m.g ? 'ゴール' : m.w[i] === '1' ? 'かべ' : '道');
+function meiroMake(kept) { // kept: 歩く・送る から もどった時の 「1つ もどす」
+  const who = whoami(), o = meiroBook(), undo = kept && kept.who === who ? kept.undo : [], again = () => meiroMake({ who, undo }), say = meiroSay(), far = h('p', { className: 'meiro-far' }), info = h('p', { className: 'meiro-from' });
+  let m = o.draft || Meiro.blank(), from = o.from, tool = 'wall', cur = 0, brush = null, stroke = false, last = null, board;
+  const keep = () => { if (!meiroSet(x => { x.draft = { ...m, n: Meiro.cleanName(m.n) }; x.from = from; })) say.textContent = MEIRO_NOSAVE; };
+  const holder = h('div', { className: 'meiro-holder' });
+  const remember = extra => { undo.push({ size: m.size, w: m.w, s: m.s, g: m.g, by: m.by, from, ...extra }); if (undo.length > 100) undo.shift(); };
+  const apply = next => { if (!next) { say.textContent = tool === 'wall' ? 'スタートと ゴールの マスには かべを おけません。' : 'スタートと ゴールは べつの マスに おいてね。'; return; }
+    if (next.w === m.w && next.s === m.s && next.g === m.g) return; if (!stroke) remember(); stroke = brush !== null; m = { ...next, by: '' }; say.textContent = ''; keep(); paint(); };
+  const tap = i => { if (i < 0 || meiroStale(who)) return; cur = i; apply(tool === 'wall' ? Meiro.wall(m, i, m.w[i] !== '1') : Meiro.mark(m, tool, i)); };
+  const build = () => {
+    board = meiroBoard(m.size, 'button'); cur = Math.min(cur, m.size * m.size - 1);
+    board.cells.forEach((b, i) => { b.onclick = e => { if (e.detail === 0) { brush = null; stroke = false; tap(i); } }; b.onfocus = () => { cur = i; roving(); }; }); // キーボードと 読み上げ
+    board.drag((i, xy) => { brush = null; stroke = false; last = xy; if (i < 0) return; if (tool === 'wall' && i !== m.s && i !== m.g) brush = m.w[i] !== '1'; tap(i); },
+      (_, xy) => { if (brush === null || meiroStale(who)) return; const from = last; last = xy; for (const i of Meiro.between(m.size, from, xy)) if (i !== m.s && i !== m.g) apply(Meiro.wall(m, i, brush)); }); // はじめの マスと おなじ ぬり方で つづける
+    board.grid.setAttribute('role', 'group'); board.grid.setAttribute('aria-label', 'めいろの マス。矢印キーで うごけます');
+    board.grid.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault();
+      const x = Math.max(0, Math.min(m.size - 1, cur % m.size + d[0])), y = Math.max(0, Math.min(m.size - 1, Math.floor(cur / m.size) + d[1])); cur = y * m.size + x; roving(); board.cells[cur].focus(); };
+    holder.replaceChildren(board.grid);
+  };
+  const roving = () => board.cells.forEach((b, i) => { b.tabIndex = i === cur ? 0 : -1; });
+  const paint = () => {
+    if (board.cells.length !== m.size * m.size) build();
+    meiroPaint(board.cells, m); board.cells.forEach((b, i) => b.setAttribute('aria-label', `上から${Math.floor(i / m.size) + 1}・左から${i % m.size + 1}：${meiroWhat(m, i)}`)); roving();
+    const n = Meiro.shortest(m); far.textContent = n === null ? MEIRO_CUT : `ゴールまで いちばん短くて ${n}歩`; walk.disabled = save.disabled = send.disabled = n === null;
+    const saved = from && Meiro.decode(from); info.textContent = saved ? `「${saved.n}」を なおしています。「のこす」で 上書きします。` : 'あたらしい めいろです。';
+    sizes.forEach((b, i) => b.setAttribute('aria-pressed', String(Meiro.SIZES[i].size === m.size))); tools.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === tool))); back1.disabled = !undo.length;
+  };
+  // まるごと かえる時は、のこした めいろを 上書きしないように はなす
+  const fresh = (next, text) => { if (meiroStale(who)) return; const old = from && Meiro.decode(from); remember(old ? { n: m.n } : {}); m = { ...next, n: old ? '' : m.n, by: '' }; if (old) { from = ''; name.value = ''; } say.textContent = old ? `${text}「${old.n}」は そのまま のこっています。` : text; keep(); paint(); };
+  const sizes = Meiro.SIZES.map(v => btn(v.n, () => { if (v.size !== m.size) fresh(Meiro.blank(v.size), `${v.n} 大きさに しました。「1つ もどす」で もどせます。`); }));
+  const tools = [['wall', 'かべ'], ['s', 'スタート'], ['g', 'ゴール']].map(([k, t]) => [k, btn(t, () => { tool = k; say.textContent = k === 'wall' ? 'マスを おすと かべを おく・けす。なぞっても できます。' : `${t}に したい マスを おしてね。`; paint(); })]);
+  const back1 = btn('1つ もどす', () => { if (meiroStale(who) || !undo.length) return; const u = undo.pop(); from = u.from; if (u.n !== undefined) m.n = name.value = u.n; m = { ...m, size: u.size, w: u.w, s: u.s, g: u.g, by: u.by }; say.textContent = '1つ もどしました。'; keep(); paint(); });
+  const omakase = btn('おまかせ', () => fresh(Meiro.auto(m.size), 'おまかせで 作りました。'));
+  const wipe = btn('ぜんぶ けす', () => { if (!wipe.dataset.sure) { wipe.dataset.sure = 1; wipe.textContent = 'もう一度おすと ぜんぶ けす'; guard(); return; } delete wipe.dataset.sure; wipe.textContent = 'ぜんぶ けす'; fresh(Meiro.blank(m.size), 'ぜんぶ けしました。'); });
+  wipe.onblur = () => { delete wipe.dataset.sure; wipe.textContent = 'ぜんぶ けす'; };
+  const name = h('input', { type: 'text', value: m.n, maxLength: Meiro.NAME * 2, placeholder: Meiro.DEFNAME, autocomplete: 'off' });
+  name.oninput = () => { if (who !== whoami()) return; m.n = name.value; keep(); };
+  const titled = () => ({ ...m, n: Meiro.cleanName(m.n) || Meiro.DEFNAME });
+  const walk = btn('歩いて みる', () => { if (!meiroStale(who)) meiroPlay(titled(), again); }, 'go');
+  const save = btn('のこす', () => { if (meiroStale(who)) return;
+    const code = Meiro.encode(titled()); if (!code) { say.textContent = MEIRO_CUT; return; }
+    const l = meiroBook().list, i = l.indexOf(from); if (i < 0 && !l.includes(code) && l.length >= Meiro.KEEP) { say.textContent = `のこせるのは ${Meiro.KEEP}つまでです。「のこしためいろ」で どれかを けしてね。`; return; }
+    const merged = i >= 0 && code !== from && l.includes(code);
+    if (i >= 0) l[i] = code; else if (!l.includes(code)) l.push(code);
+    m.n = name.value = Meiro.decode(code).n; from = code; undo.length = 0;
+    const ok = meiroSet(x => { x.list = [...new Set(l)]; x.draft = { ...m }; x.from = code; }); say.textContent = (ok ? `「${m.n}」を のこしました！` : MEIRO_NOSAVE) + (merged ? `おなじ めいろが もう あったので、1つに まとめました（のこしためいろは ${new Set(l).size}つ）。` : ''); paint(); }, 'go');
+  const send = btn('リンクで 送る', () => { if (!meiroStale(who) && Meiro.encode(titled())) meiroSend(titled(), again); });
+  build();
+  meiroOpen('めいろを つくる', [h('div', { className: 'meiro-make' }, h('div', {}, holder, far),
+    h('div', {}, h('div', { className: 'meiro-three' }, ...tools.map(x => x[1])), say, h('div', { className: 'meiro-two' }, back1, omakase, wipe, walk), h('p', {}, '大きさ（かえると まっさらに なります）'), h('div', { className: 'meiro-three' }, ...sizes),
+      info, h('label', { className: 'meiro-name' }, `題名（${Meiro.NAME}文字まで）`, name), h('div', { className: 'meiro-two' }, save, send), btns(btn('もどる', meiroHome))))], meiroHome);
+  paint();
+}
+function meiroPlay(maze, back) {
+  const who = whoami(), board = meiroBoard(maze.size, 'i'), info = h('p', { role: 'status', className: 'meiro-far' }), say = meiroSay(), where = h('span', { role: 'status', className: 'meiro-sr' }), best = Meiro.shortest(maze), me = face(pref.av);
+  let p = maze.s, n = 0, over = false;
+  const live = () => board.grid.isConnected && !$('over').hidden;
+  const draw = () => {
+    meiroPaint(board.cells, maze); const e = board.cells[p]; e.className += ' man'; e.replaceChildren(me);
+    info.textContent = `歩いた ${n}歩（いちばん短くて ${best}歩）`;
+    where.textContent = `上から${Math.floor(p / maze.size) + 1}・左から${p % maze.size + 1}。すすめる向き：${[['up', 'うえ'], ['left', 'ひだり'], ['right', 'みぎ'], ['down', 'した']].filter(([d]) => Meiro.step(maze, p, d) !== null).map(x => x[1]).join('・')}`;
+  };
+  const go = d => {
+    if (over || !live() || meiroStale(who)) return false; const q = Meiro.step(maze, p, d); if (q === null) { say.textContent = 'そっちは 行けません。'; return false; }
+    p = q; n++; say.textContent = ''; Snd.play('step'); draw();
+    if (p === maze.g) { over = true; say.textContent = `ゴール！ ${n}歩で つきました。${n <= best ? 'いちばん短い 道です！' : ''}`; Snd.play('win'); buzz([20, 40, 30]); }
+    return true;
+  };
+  const trace = i => { if (i < 0 || over || !live()) return; const l = Meiro.straight(maze, p, i); if (l) for (const d of l) if (!go(d)) break; };
+  board.drag(trace, trace);
+  board.grid.setAttribute('role', 'application'); board.grid.setAttribute('aria-label', 'めいろ。矢印キーか ボタンで 歩きます');
+  const pad = h('div', { className: 'ppad' }, ...[['up', '↑', 'うえ'], ['left', '←', 'ひだり'], ['right', '→', 'みぎ'], ['down', '↓', 'した']].map(([d, t, label]) => { const b = h('button', { className: d, onclick: () => go(d) }, t); b.setAttribute('aria-label', label); return b; }));
+  meiroOpen(maze.n || Meiro.DEFNAME, [h('div', { className: 'meiro-walk' }, h('div', {}, board.grid, info), h('div', {}, say, where,
+    h('div', { className: 'pctl' }, pad, h('div', { className: 'pbtn' }, btn('はじめから', () => { if (!live() || meiroStale(who)) return; p = maze.s; n = 0; over = false; say.textContent = 'スタートに もどりました。'; draw(); }), btn('やめる', () => back())))))], back);
+  draw(); say.textContent = 'スから ゴまで 歩こう。盤を なぞっても 歩けます。';
+  pushKey = d => { if (live() && !over) { go(d); return true; } return false; };
+}
+function meiroSaved() {
+  const who = whoami(), say = meiroSay(), o = meiroBook();
+  const items = o.list.map(code => {
+    const m = Meiro.decode(code);
+    const edit = btn('なおす', () => { if (meiroStale(who)) return; const b = meiroBook(), now = b.draft && Meiro.encode({ ...b.draft, n: b.draft.n || Meiro.DEFNAME });
+      const lose = b.draft && (b.from ? b.from !== code && now !== b.from : b.draft.w.includes('1') && !b.list.includes(now));
+      if (lose && !edit.dataset.sure) { edit.dataset.sure = 1; edit.textContent = 'もう一度'; say.textContent = 'まだ のこしていない つくりかけが 消えます。よければ「もう一度」を おしてね。'; guard(); return; }
+      if (b.from !== code) meiroSet(x => { x.draft = { ...m }; x.from = code; }); meiroMake(); });
+    const del = twice('けす', () => { if (meiroStale(who)) return; meiroSet(x => { x.list = x.list.filter(c => c !== code); if (x.from === code) x.from = ''; }); meiroSaved(); });
+    return h('section', { className: 'meiro-item' }, h('b', {}, m.n || Meiro.DEFNAME), h('small', {}, `${meiroKind(m)}${m.by ? `・作った人 ${m.by}` : ''}`), h('div', { className: 'meiro-acts' },
+      btn('あそぶ', () => { if (!meiroStale(who)) meiroPlay(m, meiroSaved); }), edit, btn('リンク', () => { if (!meiroStale(who)) meiroSend(m, meiroSaved); }), del));
+  });
+  meiroOpen('のこしためいろ', [h('p', {}, items.length ? `${items.length} / ${Meiro.KEEP}` : 'まだ ありません。「つくる」で 作って、のこしてね。'), say, ...items, btns(btn('もどる', meiroHome))], meiroHome);
+}
+function meiroSend(maze, back) {
+  const who = whoami(), name = h('input', { type: 'text', value: maze.by || meiroBook().by, maxLength: 20, autocomplete: 'off' }), box = h('textarea', { className: 'link', readOnly: true, rows: 4 }), say = meiroSay(); box.setAttribute('aria-label', 'めいろのリンク');
+  const url = () => `${location.origin}${location.pathname}#r=${Meiro.encode({ ...maze, by: name.value })}`;
+  name.oninput = () => { box.value = url(); say.textContent = ''; }; box.value = url();
+  const remember = () => { if (who === whoami()) meiroSet(x => { x.by = Meiro.cleanBy(name.value); }); };
+  const copy = () => { remember(); const no = () => { box.focus(); box.select(); say.textContent = 'うえの文字を 長押しして コピーしてください。'; }; if (!navigator.clipboard) return no(); navigator.clipboard.writeText(box.value).then(() => { say.textContent = 'コピーしました。'; }, no); };
+  meiroOpen('めいろを 送る', [h('p', {}, `「${maze.n}」のリンクです。入っているのは めいろと 題名と、書いた時の 作った人の名前だけです。`), h('label', { className: 'meiro-name' }, '作った人の名前（書かなくても いい）', name), box, say,
+    btns(btn('コピーする', copy, 'go'), navigator.share ? btn('共有する', () => { remember(); navigator.share({ title: '我が家ダンジョンの めいろ', url: box.value }).catch(() => {}); }) : null, btn('もどる', () => back()))], () => back());
+}
+function meiroGot(code) { // リンクで とどいた めいろ
+  const m = Meiro.decode(code);
+  if (!m) return meiroOpen('めいろ工房', [h('p', { role: 'alert' }, code.length > Meiro.LINK ? 'このリンクは 長すぎるので、ひらけませんでした。' : 'このリンクの めいろは ひらけませんでした。とちゅうで 切れたり、書きかわったり しているかも しれません。もういちど 送ってもらってね。'), btns(btn('とじる', close))], close);
+  const say = meiroSay(), again = () => meiroGot(code), keep = btn('じぶんの めいろに のこす', () => {
+    if (meiroOwner !== whoami()) return again();
+    const l = meiroBook().list; if (l.includes(code)) { say.textContent = 'もう のこしてあります。'; return; }
+    if (l.length >= Meiro.KEEP) { say.textContent = `のこせるのは ${Meiro.KEEP}つまでです。あそび小屋の めいろ工房で どれかを けしてから、リンクを もういちど ひらいてね。`; return; }
+    const ok = meiroSet(x => { x.list = [...l, code]; }); say.textContent = ok ? 'のこしました！ あそび小屋の めいろ工房で 遊べます。' : MEIRO_NOSAVE; });
+  meiroOpen('めいろが とどいたよ', [h('p', { className: 'meiro-title' }, `「${m.n || Meiro.DEFNAME}」`), h('p', {}, `${m.by ? `作った人：${m.by}　` : ''}${meiroKind(m)}`), say, h('div', { className: 'meiro-two' }, btn('歩いて 遊ぶ', () => meiroPlay(m, again), 'go'), keep), btns(btn('とじる', close))], close, again);
+}
 // ---- ゆうびんポスト ---- 記録は この端末の中だけ(dg.post)。毎日3通。その日におえた冒険の合計で かなう
 const LETTERS = Object.freeze(['kills', 'floor', 'event', 'chest', 'medals', 'magic', 'friends', 'boss', 'coin', 'lv']);
 function postNow() { const o = ownLog('dg.post'), ok = o.day === today(), n = {}; for (const k of LETTERS) n[k] = ok ? Math.max(0, Math.min(1e6, Math.floor(Number((o.n || {})[k]) || 0))) : 0; return { day: today(), n, got: [0, 1, 2].map(i => ok && Array.isArray(o.got) && o.got[i] ? 1 : 0), last: typeof o.last === 'string' ? o.last : '' }; }
@@ -1746,7 +1904,7 @@ window.addEventListener('resize', () => { if (game) { view.resize(); view.refres
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });
 document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on && !oruQuiet) Snd.bgm('title'); }, { once: true });
 if (window.DungeonScene) DungeonScene.banner($('scene'));
-bigText(); Net.init(() => { craftWho(); oruWho(); title(); });
+bigText(); Net.init(() => { craftWho(); oruWho(); meiroWho(); title(); });
 // 結果の画面を閉じずに終わった冒険があれば、記録だけつける
 for (const k of SLOTS) settleFallen(k);
 title();
