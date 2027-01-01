@@ -9,6 +9,7 @@ try { const old = localStorage.getItem(KEY) !== '0', get = k => { const v = loca
 const any = () => bgmOn || seOn;
 function keep() { try { for (const [k, v] of [[KEY, any()], [KEY_BGM, bgmOn], [KEY_SE, seOn]]) localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* 保存できない環境 */ } }
 let ac = null, lim = null, sfx = null, mus = null, hiss = null, kind = null, timer = 0, step = 0, when = 0, last = {};
+let own = null, t0 = 0; // オルゴールの じぶんの曲(kind が 'oru' の時): { b, w, v, l, notes: [こまごとの音] }
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
 function start() {
@@ -134,8 +135,9 @@ const BGM = {
 };
 function tick() { // 少し先まで予約する
   timer = 0; if (!kind || !bgmOn || !ac || document.hidden) return;
-  const m = BGM[kind]; if (when < ac.currentTime) when = ac.currentTime + .06;
+  const m = kind === 'oru' ? own : BGM[kind]; if (when < ac.currentTime) { when = ac.currentTime + .06; t0 = when - step * m.b; }
   while (when < ac.currentTime + .5) {
+    if (kind === 'oru') { for (const n of m.notes[step % m.notes.length]) tone(when, hz(n), hz(n), m.b * m.l, m.v, m.w, mus); when += m.b; step++; continue; }
     const n = m.lead[step % m.lead.length], b = step % 2 ? 0 : m.bass[step / 2 % m.bass.length];
     const v = m.v || (m.w === 'square' ? .3 : .75), l = m.b * (m.l || 2.2);
     if (n) { tone(when, hz(n), hz(n), l, v, m.w, mus); if (m.e) tone(when + m.b * m.e, hz(n), hz(n), l * .8, v * .3, m.w, mus); }
@@ -170,5 +172,9 @@ window.DungeonSound = {
     last[name] = t; SE[name](t + .005);
   },
   bgm(k) { k = BGM[k] ? k : null; if (k === kind) return; kind = k; begin(); },
+  // オルゴール。BGMの音の大きさと オン・オフに したがう。keep=鳴らしたまま 中身だけ かえる
+  tune(m, keep) { own = m; if (keep && kind === 'oru') return; kind = 'oru'; if (bgmOn && start()) { wake(); begin(); } },
+  get at() { if (kind !== 'oru' || !timer || !ac || ac.state !== 'running') return -1; const n = Math.floor((ac.currentTime - t0) / own.b); return n < 0 ? -1 : n % own.notes.length; }, // いま鳴っている こま
+  note(n, w) { if (!bgmOn || !ac || document.hidden) return; wake(); tone(ac.currentTime + .005, hz(n), hz(n), .35, w === 'square' ? .25 : .6, w, mus); }, // マスを おした時の 1音
 };
 })();

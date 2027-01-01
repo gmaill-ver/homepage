@@ -20,13 +20,14 @@ let game = null, run = null, aim = null, auto = 0, closeFn = null;
 
 // ---- 小窓 ----
 let redo = null; // 記録が届いた時に かきなおす窓(タイトルの 選ぶ窓だけ)
+let oruNow = null, oruQuiet = false, oruOwner = null; // オルゴールで 鳴らしている物・聞く/作る画面(ゲームの曲を 止めている)・画面を ひらいた人
 let typing = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const inert = v => { for (const id of ['title', 'play', 'village']) $(id).inert = v; }; // 窓が出ている間、後ろのボタンをキーボードで押せないようにする
 // 会話を連打したとき、次に出たボタンまで押してしまわないように少しだけ待つ
 let lock = 0; const guard = () => { lock = performance.now() + 400; };
 document.addEventListener('click', e => { if (performance.now() < lock) { e.stopPropagation(); e.preventDefault(); } }, true);
-function open(content, onClose) { redo = null; inert(true);  stopAuto(); clearInterval(typing); $('box').className = ''; $('box').replaceChildren(...[content].flat().filter(Boolean)); $('box').scrollTop = 0; $('over').hidden = false; closeFn = onClose === undefined ? close : onClose; }
-function close() { redo = null; inert(false); clearInterval(typing); $('over').hidden = true; closeFn = null; }
+function open(content, onClose) { oruLeave(); redo = null; inert(true);  stopAuto(); clearInterval(typing); $('box').className = ''; $('box').replaceChildren(...[content].flat().filter(Boolean)); $('box').scrollTop = 0; $('over').hidden = false; closeFn = onClose === undefined ? close : onClose; }
+function close() { oruLeave(); redo = null; inert(false); clearInterval(typing); $('over').hidden = true; closeFn = null; }
 // 窓を開いたタップの続きで、その窓が閉じないようにする(窓の外で押しはじめたときだけ閉じる)
 let pressed = null; document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 $('over').onclick = e => { if (e.target === $('over') && pressed === e.target && closeFn) closeFn(); };
@@ -920,6 +921,7 @@ const HELP = [
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・まちがいさがし・おみせやさん・ならび あて・にもつはこびが遊べます。まちがいさがしは、左と右の絵で ちがう所を 3つずつ さがします（6組・時間の制限なし）。4組目からは、さかさまの子も います。1回も まちがえず、てがかりも 見ないで できた組の数が 記録に なります。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。ならび あては、かくれた なかまの ならびを 手がかりで 当てます。◎は 場所も ぴったり、△は いるけれど 場所が ちがう数です（むずかしさ3つ・当てるまでの 回数が 記録）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['図鑑クイズ', 'タイトルの「記録・図鑑」から 図鑑を ひらいて、モンスターか 道具の ページの いちばん下に あります。説明を読んで、だれの ことか、なんの 道具か 4つの名前から えらびます（10問）。出るのは、見つけた敵と道具だけです（武器と たては 出ません）。図鑑が ふえるほど、いろいろな問題が 出ます。さいごまで 遊ぶと、あそび小屋と おなじ 1日1回の おこづかいが もらえます。'],
+    ['オルゴール', 'あそび小屋から 入れます。「きく」では ゲームの曲を えらんで 聞けます（行ったことのない 場所の曲は、行くと 聞けます）。「つくる」では、16こま × 音8つの マスを おして じぶんの曲を 作ります（1こまに 音は 2つまで）。音色と はやさは 3つずつ。「おまかせ」で きれいな曲を 作ってもらうことも できます。題名を つけて 6曲まで のこせて、リンクで 家族に 送れます。のこした曲は この端末の中だけです。BGMが オフの時は 音が出ません。おこづかいは ありません。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
     ['道場の問題を つくる', 'ちえの道場の 窓から つくれます。かべ・主人公・階段・敵・道具を 置いて、「ためす」で じぶんで とけたら、20問まで のこせて、リンクで 家族に 送れます。リンクに 入るのは 問題と 名前だけです。'],
     ['ゆうびんポスト', '毎日 3通の おねがいが とどきます。その日に おえた冒険の 合計で かなうと、「おれい券」が もらえます。'],
@@ -1130,7 +1132,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo)), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1418,14 +1420,172 @@ function craftEnd(ok) {
     btns(btn('もう一度', () => craftPlay(p, from), ok ? '' : 'go'), btn(CRAFT_BACK[from], () => craftLeave(from), ok ? 'go' : ''))], null);
 }
 function craftLink() { // URL の # の後ろの問題。読んだら # は消す(開き直すたびに 出ないように)
-  if (!Craft || !/^#[qc]=/.test(location.hash)) return;
-  const dare = location.hash[1] === 'c', code = location.hash.slice(3); history.replaceState(history.state, '', location.pathname + location.search);
+  const kind = (/^#([qcm])=/.exec(location.hash) || [])[1]; if (!kind || !(kind === 'm' ? Oru : Craft)) return;
+  const code = location.hash.slice(3); history.replaceState(history.state, '', location.pathname + location.search);
   if (!$('play').hidden) { save(); toTitle(); } // とちゅうの冒険は 保存してから
   if (!$('village').hidden) $('vBack').onclick(); // 村にいたら、もどるボタンと同じ片づけ(村の曲も止める)
-  dare ? dareGot(code) : craftOpen(code);
+  kind === 'm' ? oruGot(code) : kind === 'c' ? dareGot(code) : craftOpen(code);
 }
 window.addEventListener('hashchange', craftLink);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) craftWho(); });
+// ---- オルゴール ---- 曲の形は orugoru.js。端末の中の dg.orugoru に 人ごと(list=のこした曲(リンクの文字) draft=つくりかけ by=作った人の名前)。おこづかいは ない
+const Oru = typeof DungeonOrugoru !== 'undefined' ? DungeonOrugoru : null; // orugoru.js が読めなくても、ほかは動く
+let oruMem = null; // 保存できない端末では、開いている間だけ おぼえる
+function oruTake() { // ログインする前(guest)に 作った曲と つくりかけは、ログインした人が ひきつぐ。6曲を こえる分は guest に のこす
+  const all = { ...plain(oruMem || store.get('dg.orugoru', {})) }, who = whoami(); if (who === 'guest' || !all.guest) return all;
+  const songs = v => [...new Set(Array.isArray(v.list) ? v.list : [])].filter(c => Oru.decode(c)), g = { ...plain(all.guest) }, me = { ...plain(all[who]) }, mine = songs(me).slice(0, Oru.KEEP), rest = []; let moved = false;
+  for (const c of songs(g)) { if (mine.includes(c)) moved = true; else if (mine.length < Oru.KEEP) { mine.push(c); moved = true; } else rest.push(c); }
+  const has = d => { const s = Oru.clean(d); return !!s && Oru.count(s.cells) > 0; };
+  if (has(g.draft) && !has(me.draft)) { me.draft = g.draft; delete g.draft; moved = true; }
+  if (!me.by && g.by) { me.by = g.by; moved = true; }
+  if (!moved) return all;
+  all[who] = { ...me, list: mine }; all.guest = { ...g, list: rest };
+  try { localStorage.setItem('dg.orugoru', JSON.stringify(all)); oruMem = null; } catch (e) { oruMem = all; }
+  return all;
+}
+function oruBook() {
+  const o = plain(oruTake()[whoami()]), list = [...new Set(Array.isArray(o.list) ? o.list : [])].filter(c => Oru.decode(c)).slice(0, Oru.KEEP), draft = Oru.clean(o.draft);
+  return { list, draft, from: draft && list.includes(o.draft.from) ? o.draft.from : '', by: Oru.cleanBy(o.by) };
+}
+function oruSet(f) { // のこせたら true
+  const o = oruBook(); f(o); const all = { ...oruTake(), [whoami()]: { list: o.list, draft: o.draft && { ...o.draft, from: o.from }, by: o.by } };
+  try { localStorage.setItem('dg.orugoru', JSON.stringify(all)); oruMem = null; return true; } catch (e) { oruMem = all; return false; }
+}
+const ORU_NOSAVE = 'この端末では 保存できませんでした。とじるまでは のこります。';
+// 鳴らすのは 1つだけ。聞く・作る画面では、とまっている間は 無音(タイトルや村の曲と おなじ曲でも とめられるように)。画面を出ると、いまの画面の曲に もどす
+const oruBack = () => { if (!game) Snd.bgm($('village').hidden ? 'title' : 'village'); else if (game.s.over) Snd.bgm(null); else music(); };
+function oruStop() { const p = oruNow; if (!p) return; oruNow = null; clearInterval(p.timer); p.off(); if (oruQuiet) Snd.bgm(null); else oruBack(); }
+function oruLeave() { const q = oruQuiet; oruQuiet = false; if (oruNow) oruStop(); else if (q) oruBack(); }
+function oruStart(key, el, go, off, tick) { // el が 画面から なくなる・窓が とじる・人が かわる と とまる
+  oruStop(); Snd.unlock(); go(); const p = oruNow = { key, off, who: whoami() }, t0 = performance.now();
+  p.timer = setInterval(() => { if (!el.isConnected || $('over').hidden || document.hidden || p.who !== whoami()) oruStop(); else if (tick) tick(t0); }, 40);
+}
+const oruMute = () => Snd.bgmOn ? '' : 'いまは 音が出ない設定です（BGMが オフ）。「設定」で BGMを オンに すると 聞こえます。';
+function oruPlayer(key, song, say, lit) { // じぶんの曲の「きく / とめる」。lit(こま) = いま鳴っている こま(-1 = とまった)
+  const b = btn('▶ きく', () => {
+    if (oruNow && oruNow.key === key) return oruStop();
+    const s = song(); if (!Oru.count(s.cells)) { say.textContent = 'まだ 音が ありません。マスを おしてね。'; return; }
+    say.textContent = oruMute();
+    oruStart(key, b, () => Snd.tune(Oru.music(s)), () => { b.textContent = '▶ きく'; if (lit) lit(-1); }, lit && (t0 => { const at = Snd.at; lit(at >= 0 ? at : Math.floor((performance.now() - t0) / 1000 / Oru.music(song()).b) % Oru.COLS); }));
+    b.textContent = '■ とめる';
+  }, 'go');
+  return b;
+}
+const oruSay = () => h('p', { role: 'status', className: 'orusay' });
+const oruKind = s => `${Oru.WAVES[s.w].n}・${Oru.SPEEDS[s.s].n}`;
+function oruOpen(title, body, back, quiet) { const t = head('🎵', title); t.className = 'oru-h'; open([t, h('div', { className: 'oru' }, ...body)], back); oruOwner = whoami(); if (quiet) { oruQuiet = true; Snd.bgm(null); } guard(); }
+function oruWho() { if (Oru && !$('over').hidden && $('box').querySelector('.oru') && oruOwner !== whoami()) oruHome(); } // 人が かわった時だけ、前の人の画面を かえる(記録は なんども とどく)
+function oruHome() {
+  const n = oruBook().list.length;
+  oruOpen('オルゴール', [h('p', { className: 'oru-own' }, 'ゲームの曲を 聞いたり、じぶんの曲を 作ったり できます。'), h('div', { className: 'list' },
+    row('🎧', 'きく', 'ゲームの曲を えらんで 聞く', '', oruListen), row('🎹', 'つくる', 'マスを おして、じぶんの曲を 作る', '', oruMake), row('📒', 'のこした曲', '聞く・なおす・送る', `${n} / ${Oru.KEEP}`, oruSaved)), btns(btn('あそび小屋へ', () => { toyhouse(); guard(); }))], toyhouse);
+}
+function oruListen() {
+  const say = oruSay(); say.textContent = oruMute();
+  const list = Oru.tracks(Net.meta).map(t => {
+    if (!t.open) { const r = row('❔', t.n, t.d); r.classList.add('yet'); return r; }
+    const b = row('🎵', t.n, t.d, '▶ きく', () => {
+      if (oruNow && oruNow.key === t.k) return oruStop();
+      say.textContent = oruMute();
+      oruStart(t.k, b, () => Snd.bgm(t.k), () => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); b.querySelector('.r').textContent = '▶ きく'; });
+      b.classList.add('sel'); b.setAttribute('aria-pressed', 'true'); b.querySelector('.r').textContent = '■ とめる';
+    });
+    b.setAttribute('aria-pressed', 'false'); return b;
+  });
+  oruOpen('曲を きく', [h('p', { className: 'oru-own' }, 'おすと 鳴ります。もう一度 おすと とまります。'), say, h('div', { className: 'list' }, ...list), btns(btn('もどる', oruHome))], oruHome, true);
+}
+function oruMake() {
+  const who = whoami(), o = oruBook(), song = o.draft || Oru.blank(), HALF = Oru.COLS / 2, undo = [], say = oruSay(), info = h('p', { className: 'oru-from' });
+  let from = o.from, page = 0, cur = { c: 0, r: 0 }, now = -1, follow = true;
+  const stale = () => { if (who === whoami()) return false; oruHome(); return true; };
+  const keep = () => { if (!oruSet(x => { x.draft = { ...song, n: Oru.cleanName(song.n) }; x.from = from; })) say.textContent = ORU_NOSAVE; };
+  const playing = () => !!oruNow && oruNow.key === 'make', leaveFollow = () => { if (playing()) follow = false; }, // 鳴っている間に 手で うごかしたら、ページは 追いかけない
+     retune = () => { if (playing()) Snd.tune(Oru.music(song), true); };
+  const note = r => r === Oru.ROWS - 1 ? 'たかいド' : Oru.NOTES[r];
+  const nums = Array.from({ length: HALF }, () => h('b', {})), cells = [];
+  const grid = h('div', { className: 'oru-grid' }, h('i', {}), ...nums);
+  for (let r = Oru.ROWS - 1; r >= 0; r--) {
+    grid.append(h('i', {}, r === Oru.ROWS - 1 ? 'ド↑' : Oru.NOTES[r])); cells[r] = [];
+    for (let i = 0; i < HALF; i++) { const b = btn('', () => tap(page * HALF + i, r)); b.onfocus = () => { cur = { c: page * HALF + i, r }; roving(); }; cells[r][i] = b; grid.append(b); }
+  }
+  for (const n of nums) n.setAttribute('aria-hidden', 'true');
+  for (const e of grid.querySelectorAll('i')) e.setAttribute('aria-hidden', 'true');
+  grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', '音の マス。矢印キーで うごけます');
+  const pages = [0, 1].map(p => btn(`${p * HALF + 1}〜${(p + 1) * HALF}こま`, () => { leaveFollow(); page = p; cur = { c: p * HALF + cur.c % HALF, r: cur.r }; paint(); }));
+  const roving = () => cells.forEach((l, r) => l.forEach((b, i) => { b.tabIndex = r === cur.r && page * HALF + i === cur.c ? 0 : -1; }));
+  const paint = () => {
+    if (Math.floor(cur.c / HALF) !== page) cur = { c: page * HALF + cur.c % HALF, r: cur.r };
+    cells.forEach((l, r) => l.forEach((b, i) => { const c = page * HALF + i, on = song.cells[c] >> r & 1; b.className = `${on ? 'on' : ''}${c === now ? ' now' : ''}`; b.textContent = on ? '♪' : ''; b.setAttribute('aria-label', `${c + 1}こまめ、${note(r)}、${on ? 'あり' : 'なし'}`); }));
+    nums.forEach((n, i) => { const c = page * HALF + i; n.textContent = c + 1; n.className = c === now ? 'now' : ''; });
+    pages.forEach((b, p) => { b.setAttribute('aria-pressed', String(p === page)); b.classList.toggle('now', now >= 0 && Math.floor(now / HALF) === p); });
+    const saved = from && Oru.decode(from); info.textContent = saved ? `「${saved.n}」を なおしています。「のこす」で 上書きします。` : 'あたらしい曲です。';
+    wave.textContent = `音色：${Oru.WAVES[song.w].n}`; speed.textContent = `はやさ：${Oru.SPEEDS[song.s].n}`; back1.disabled = !undo.length; roving();
+  };
+  const lit = at => { if (at === now) return; now = at; if (at >= 0 && follow) page = Math.floor(at / HALF); if (at < 0) follow = true; paint(); };
+  const change = f => { const u = { cells: song.cells.slice(), by: song.by, from, n: song.n }; f(); if (u.n === song.n) delete u.n; /* 題名は、この操作で 消した時だけ もどす */ undo.push(u); if (undo.length > 100) undo.shift(); say.textContent = ''; keep(); retune(); paint(); };
+  const tap = (c, r) => { if (stale()) return; leaveFollow(); const next = Oru.toggle(song.cells, c, r);
+    if (!next) { say.textContent = '1こまに 音は 2つまでです。どれかを もう一度おして けしてね。'; return; }
+    change(() => { song.cells = next; });
+    if (next[c] >> r & 1) { say.textContent ||= oruMute(); if (!playing()) { Snd.unlock(); Snd.note(Oru.MIDI[r], Oru.WAVES[song.w].w); } } };
+  grid.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault();
+    leaveFollow(); cur = { c: Math.max(0, Math.min(Oru.COLS - 1, cur.c + d[0])), r: Math.max(0, Math.min(Oru.ROWS - 1, cur.r + d[1])) }; page = Math.floor(cur.c / HALF); paint(); cells[cur.r][cur.c % HALF].focus(); };
+  const play = oruPlayer('make', () => song, say, lit);
+  const back1 = btn('1つ もどす', () => { if (stale() || !undo.length) return; const u = undo.pop(); song.cells = u.cells; song.by = u.by; from = u.from; if ('n' in u) song.n = name.value = u.n; say.textContent = '1つ もどしました。'; keep(); retune(); paint(); });
+  const wave = btn('', () => { if (stale()) return; song.w = (song.w + 1) % Oru.WAVES.length; keep(); retune(); paint(); if (!playing()) { Snd.unlock(); Snd.note(Oru.MIDI[0], Oru.WAVES[song.w].w); } });
+  const speed = btn('', () => { if (stale()) return; song.s = (song.s + 1) % Oru.SPEEDS.length; keep(); if (playing()) Snd.tune(Oru.music(song)); paint(); });
+  const fresh = (next, text) => { if (stale()) return; const old = from && Oru.decode(from); change(() => { song.cells = next; song.by = ''; if (old) { from = ''; song.n = ''; name.value = ''; } }); say.textContent ||= old ? `${text}「${old.n}」は そのまま のこっています。` : text; };
+  const omakase = btn('おまかせ', () => fresh(Oru.auto(), 'おまかせで 作りました。「きく」で 聞いてね。'));
+  const wipe = btn('ぜんぶ けす', () => { if (!wipe.dataset.sure) { wipe.dataset.sure = 1; wipe.textContent = 'もう一度おすと ぜんぶ けす'; guard(); return; } delete wipe.dataset.sure; wipe.textContent = 'ぜんぶ けす'; fresh(Oru.empty(), 'ぜんぶ けしました。'); });
+  wipe.onblur = () => { delete wipe.dataset.sure; wipe.textContent = 'ぜんぶ けす'; };
+  const name = h('input', { type: 'text', value: song.n, maxLength: Oru.NAME * 2 /* 絵文字は 2文字と 数えるので。切りそろえは Oru.cleanName */, placeholder: Oru.DEFNAME, autocomplete: 'off' });
+  name.oninput = () => { if (who !== whoami()) return; song.n = name.value; keep(); };
+  const save = btn('のこす', () => { if (stale()) return;
+    const code = Oru.encode({ ...song, n: Oru.cleanName(song.n) || Oru.DEFNAME }); if (!code) { say.textContent = 'まだ 音が ありません。マスを おしてね。'; return; }
+    if (!Oru.decode(code)) { say.textContent = 'この題名では のこせませんでした。題名を かえてみてね。'; return; }
+    const l = oruBook().list, i = l.indexOf(from); if (i < 0 && !l.includes(code) && l.length >= Oru.KEEP) { say.textContent = `のこせるのは ${Oru.KEEP}曲までです。「のこした曲」で どれかを けしてね。`; return; }
+    if (i >= 0) l[i] = code; else if (!l.includes(code)) l.push(code);
+    song.n = name.value = Oru.decode(code).n; from = code; undo.length = 0;
+    const ok = oruSet(x => { x.list = [...new Set(l)]; x.draft = { ...song }; x.from = code; }); say.textContent = ok ? `「${song.n}」を のこしました！` : ORU_NOSAVE; paint(); }, 'go');
+  const send = btn('リンクで 送る', () => { if (stale()) return; if (!Oru.count(song.cells)) { say.textContent = 'まだ 音が ありません。マスを おしてね。'; return; } oruSend({ ...song, n: Oru.cleanName(song.n) || Oru.DEFNAME }, oruMake); });
+  oruOpen('曲を つくる', [h('div', { className: 'oru-own oru-make' }, h('div', { className: 'oru-pages' }, ...pages), grid,
+    h('div', { className: 'oru-right' }, say, h('div', { className: 'oru-two' }, play, back1, wave, speed, omakase, wipe), info, h('label', { className: 'oru-name' }, `題名（${Oru.NAME}文字まで）`, name), h('div', { className: 'oru-two' }, save, send), btns(btn('もどる', oruHome))))], oruHome, true);
+  say.textContent = oruMute(); paint();
+}
+function oruSaved() {
+  const who = whoami(), say = oruSay(), o = oruBook(), stale = () => { if (who === whoami()) return false; oruHome(); return true; };
+  const items = o.list.map(code => {
+    const s = Oru.decode(code), play = oruPlayer(code, () => s, say);
+    const edit = btn('なおす', () => { if (stale()) return; const b = oruBook(), lose = b.draft && Oru.count(b.draft.cells) && !b.from && !b.list.includes(Oru.encode({ ...b.draft, n: b.draft.n || Oru.DEFNAME }));
+      const changed = b.from && b.from !== code && Oru.encode({ ...b.draft, n: b.draft.n || Oru.DEFNAME }) !== b.from;
+      if ((lose || changed) && !edit.dataset.sure) { edit.dataset.sure = 1; edit.textContent = 'もう一度'; say.textContent = 'まだ のこしていない つくりかけが 消えます。よければ「もう一度」を おしてね。'; guard(); return; }
+      if (b.from !== code) oruSet(x => { x.draft = { ...s }; x.from = code; }); oruMake(); });
+    const del = twice('けす', () => { if (stale()) return; oruSet(x => { x.list = x.list.filter(c => c !== code); if (x.from === code) x.from = ''; }); oruSaved(); });
+    return h('section', { className: 'oru-item' }, h('b', {}, s.n || Oru.DEFNAME), h('small', {}, `${oruKind(s)}${s.by ? `・作った人 ${s.by}` : ''}`), h('div', { className: 'oru-acts' }, play, edit, btn('リンク', () => { if (!stale()) oruSend(s, oruSaved); }), del));
+  });
+  oruOpen('のこした曲', [h('p', { className: 'oru-own' }, items.length ? `${items.length} / ${Oru.KEEP}曲` : 'まだ ありません。「つくる」で 作って、のこしてね。'), say, ...items, btns(btn('もどる', oruHome))], oruHome, true);
+  say.textContent = oruMute();
+}
+function oruSend(song, back) {
+  const who = whoami(), name = h('input', { type: 'text', value: song.by || oruBook().by, maxLength: 20, autocomplete: 'off' }), box = h('textarea', { className: 'link', readOnly: true, rows: 4 }), say = oruSay(); box.setAttribute('aria-label', '曲のリンク');
+  const url = () => `${location.origin}${location.pathname}#m=${Oru.encode({ ...song, by: name.value })}`;
+  name.oninput = () => { box.value = url(); say.textContent = ''; }; box.value = url();
+  const remember = () => { if (who === whoami()) oruSet(x => { x.by = Oru.cleanBy(name.value); }); };
+  const copy = () => { remember(); const no = () => { box.focus(); box.select(); say.textContent = 'うえの文字を 長押しして コピーしてください。'; }; if (!navigator.clipboard) return no(); navigator.clipboard.writeText(box.value).then(() => { say.textContent = 'コピーしました。'; }, no); };
+  oruOpen('曲を 送る', [h('p', { className: 'oru-own' }, `「${song.n}」のリンクです。入っているのは 曲と 題名と、書いた時の 作った人の名前だけです。`), h('label', { className: 'oru-name' }, '作った人の名前（書かなくても いい）', name), box, say,
+    btns(btn('コピーする', copy, 'go'), navigator.share ? btn('共有する', () => { remember(); navigator.share({ title: '我が家ダンジョンの曲', url: box.value }).catch(() => {}); }) : null, btn('もどる', back))], back);
+}
+function oruGot(code) { // リンクで とどいた曲
+  const s = Oru.decode(code);
+  if (!s) return oruOpen('オルゴール', [h('p', { role: 'alert' }, code.length > Oru.LINK ? 'このリンクは 長すぎるので、ひらけませんでした。' : 'このリンクの曲は ひらけませんでした。とちゅうで 切れたり、書きかわったり しているかも しれません。もういちど 送ってもらってね。'), btns(btn('とじる', close))], close);
+  const say = oruSay(), keep = btn('じぶんの曲に のこす', () => {
+    const l = oruBook().list; if (l.includes(code)) { say.textContent = 'もう のこしてあります。'; return; }
+    if (l.length >= Oru.KEEP) { say.textContent = `のこせるのは ${Oru.KEEP}曲までです。あそび小屋の オルゴールで どれかを けしてから、リンクを もういちど ひらいてね。`; return; }
+    const ok = oruSet(x => { x.list = [...l, code]; }); say.textContent = ok ? 'のこしました！ あそび小屋の オルゴールで 聞けます。' : ORU_NOSAVE; });
+  oruOpen('曲が とどいたよ', [h('p', { className: 'oru-title' }, `「${s.n || Oru.DEFNAME}」`), h('p', {}, `${s.by ? `作った人：${s.by}　` : ''}${oruKind(s)}`), say, h('div', { className: 'oru-two' }, oruPlayer('got', () => s, say), keep), btns(btn('とじる', close))], close, true);
+  say.textContent = oruMute();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) oruStop(); });
+window.addEventListener('pagehide', oruStop);
 // ---- ゆうびんポスト ---- 記録は この端末の中だけ(dg.post)。毎日3通。その日におえた冒険の合計で かなう
 const LETTERS = Object.freeze(['kills', 'floor', 'event', 'chest', 'medals', 'magic', 'friends', 'boss', 'coin', 'lv']);
 function postNow() { const o = ownLog('dg.post'), ok = o.day === today(), n = {}; for (const k of LETTERS) n[k] = ok ? Math.max(0, Math.min(1e6, Math.floor(Number((o.n || {})[k]) || 0))) : 0; return { day: today(), n, got: [0, 1, 2].map(i => ok && Array.isArray(o.got) && o.got[i] ? 1 : 0), last: typeof o.last === 'string' ? o.last : '' }; }
@@ -1481,9 +1641,9 @@ $('bAvatar').onclick = avatars; $('bClass').onclick = classes; $('bBook').onclic
 
 window.addEventListener('resize', () => { if (game) { view.resize(); view.refresh(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });
-document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on) Snd.bgm('title'); }, { once: true });
+document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on && !oruQuiet) Snd.bgm('title'); }, { once: true });
 if (window.DungeonScene) DungeonScene.banner($('scene'));
-bigText(); Net.init(() => { craftWho(); title(); });
+bigText(); Net.init(() => { craftWho(); oruWho(); title(); });
 // 結果の画面を閉じずに終わった冒険があれば、記録だけつける
 for (const k of SLOTS) settleFallen(k);
 title();
