@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 71);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 73);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1397,4 +1397,24 @@ test('駒めぐり: 今日の1問は日付で決まり、かならず解ける�
   const got = meguri => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ meguri })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(Mg.ALL.slice(0, 9)), []); assert.deepEqual(got(Mg.ALL.slice(0, 10)), ['meguri10']); assert.deepEqual(got(Mg.ALL), ['meguri10', 'meguriall']);
   for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 駒めぐり */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(/,(?![^(]*\))/)) assert.ok(y.includes('.meguri') || /^\s*@media/.test(x), 'ほかのページに効く ' + y);
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'meguri.html'"));
+});
+
+/* ---- バッチ51: 駒をならべる ---- */
+const Nb = require('../../games/shogi/narabe.js');
+test('駒をならべる: 本物のはじめの形になる・作法の順番は「下の段 → 5筋に近い方 → 左」', () => {
+  const g = new Game(), want = []; for (let i = 54; i < 81; i++) if (g.board[i]) want.push(i); assert.equal(Nb.ORDER.length, 20); assert.deepEqual(Nb.ORDER.map(x => x[1]).sort((a, b) => a - b), want); for (const [t, sq] of Nb.ORDER) assert.equal(g.board[sq], t);
+  assert.deepEqual(Nb.ORDER.map(x => x[1]), want.slice().sort((a, b) => (b / 9 | 0) - (a / 9 | 0) || Math.abs(a % 9 - 4) - Math.abs(b % 9 - 4) || a % 9 - b % 9));
+  assert.deepEqual([...Nb.TRAY].sort(), [1, 2, 3, 4, 5, 6, 7, 8]); for (const t of Nb.TRAY) assert.ok(Nb.TIP[t].replace('（王）', '').startsWith(Nb.NAME[t] + 'は、'));
+});
+test('駒をならべる: 3つの練習・まちがいの数え方・理由の文', () => {
+  for (const mode of ['look', 'order']) { const s = new Nb.Setup(mode); for (const [t, sq] of Nb.ORDER) { assert.equal(s.kind(), t); assert.ok(s.put(sq).ok); } assert.ok(s.end && s.miss === 0 && s.kind() === 0); assert.ok(!s.put(40).ok); }
+  const o = new Nb.Setup('order'); assert.ok(!o.put(75).ok); assert.equal(o.miss, 1); o.put(76); assert.match(o.put(77).why, /金は、左が先/); assert.match(o.put(0).why, /次は金/); assert.equal(o.put(76).why, ''); assert.equal(o.miss, 3);
+  const l = new Nb.Setup('look'); assert.ok(!l.put(0).ok); assert.equal(l.miss, 0);
+  const f = new Nb.Setup('free'); assert.equal(f.pick, 8); assert.match(f.put(75).why, /玉の場所ではありません/); f.put(76); assert.equal(f.pick, 5); f.pick = 1; for (const q of Nb.spots(1).reverse()) assert.ok(f.put(q).ok); assert.equal(f.pick, 5); for (const t of [5, 4, 3, 2, 6, 7]) { f.pick = t; for (const q of Nb.spots(t)) assert.ok(f.put(q).ok); } assert.ok(f.end); assert.equal(f.miss, 1);
+});
+test('駒をならべる: こわれた保存・バッジ・入口・見た目がほかへ効かない', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"free":-1,"order":"x"}', '{"free":1.5,"order":1e9}']) assert.deepEqual(Nb.readNarabe(t), { free: 0, order: 0 }); assert.deepEqual(Nb.readNarabe('{"free":30}'), { free: 30, order: 0 });
+  const got = narabe => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ narabe })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(['look', 3]), []); assert.deepEqual(got(['free']), ['narabe1']); assert.deepEqual(got(['free', 'order']), ['narabe1', 'narabe2']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 駒をならべる */')[1].split('/*')[0].replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.narabe'), 'ほかのページに効く ' + y);
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'narabe.html'"));
 });

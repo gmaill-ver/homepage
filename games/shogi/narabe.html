@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>駒をならべる</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="narabe">
+<nav><a href="./">← 将棋</a><h1>駒をならべる</h1><span id="info"></span></nav>
+<div class="tabs row" id="modes" role="group" aria-label="練習の種類"></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top" style="display:none"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot" style="display:none"></div>
+<div id="tray" role="group" aria-label="置く駒"></div>
+<div class="row"><button class="go" id="again">もう一回</button><button id="hint">ヒント</button><button id="how">ならべ方</button><button id="look">設定</button></div>
+<div class="panel"><b>まちがい0のいちばん速い記録</b><div id="best" class="phases"></div><p class="note">対局のはじめの形に、自分の駒20枚をならべる練習です。「見ながら」で場所をおぼえたら、「自分で」と「作法の順番」をまちがい0でならべてみましょう。時間は、1枚目を置いてから数えます。この端末の中だけに残ります。</p></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="narabe.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { ORDER, NAME, TRAY, TIP, MODES, spots, Setup, readNarabe } = ShogiNarabe, KEY = 'shogi-narabe';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readNarabe(t); };
+const g = new Shogi.Game(), FULL = Int8Array.from(g.board); g.king = [-1, -1]; // 盤だけを見せるので、王手は調べない
+let s = new Setup('look'), note = '', tip = null, t0 = 0, sec = 0, since = 0, bad = [-1, 0]; // bad: いま まちがえたマスと時刻(同じマスの2回押しを、2回に数えないため)
+const call = t => t === 8 ? '玉（王）' : NAME[t];
+function begin(mode) { s = new Setup(mode); note = ''; tip = null; bad = [-1, 0]; t0 = sec = 0; $('flash').classList.remove('go'); render(); }
+function tap(sq) {
+  if (s.end || s.done.includes(sq) || bad[0] === sq && Date.now() - bad[1] < 500) return; const r = s.put(sq); tip = null; note = r.why; bad = r.ok ? [-1, 0] : [sq, Date.now()];
+  if (r.ok) { if (!t0) t0 = Date.now(); if (s.end) finish(); else ShogiUI.play('move'); } else if (r.why) ShogiUI.play('lose');
+  render();
+}
+function finish() {
+  sec = Math.max(1, Math.round((Date.now() - t0) / 1000)); since = Date.now(); ShogiUI.play('win'); ShogiUI.flash('完成');
+  let record = false; if (s.mode !== 'look' && !s.miss) { const b = stored(); if (!b[s.mode] || sec < b[s.mode]) { record = true; b[s.mode] = sec; try { localStorage.setItem(KEY, JSON.stringify(b)); } catch (e) {} } }
+  note = s.mode === 'look' ? 'ならびました。次は「自分で」をやってみましょう' : `ならびました（${sec}秒・まちがい${s.miss}回）${record ? '。新記録です' : ''}`;
+  ShogiBadge.note(s.mode !== 'look' && !s.miss ? { narabe: s.mode } : {});
+}
+function render() {
+  const t = s.kind(), want = s.mode === 'look' && !s.end ? s.next()[1] : tip, b = new Int8Array(81); if (s.mode !== 'order') for (let i = 0; i < 27; i++) b[i] = FULL[i]; // 相手の駒は手本になるので、「作法の順番」では出さない
+  for (const q of s.done) b[q] = ORDER.find(x => x[1] === q)[0]; g.board = b;
+  ShogiUI.draw({ g, view: 1, names: ['', ''], turn: 0, onSq: tap, onHand: () => {} });
+  if (want !== null) { const d = $('board').children[want]; d.classList.add('hint'); d.setAttribute('aria-label', d.getAttribute('aria-label') + `、ここに${NAME[t]}を置きます`); }
+  if (s.done.length) $('board').children[s.done[s.done.length - 1]].classList.add('last');
+  const n0 = s.done.length, did = n0 ? `${NAME[ORDER.find(x => x[1] === s.done[n0 - 1])[0]]}を置きました。` : ''; // 読み上げで、置けたことが分かるように
+  $('msg').textContent = note || (s.mode === 'free' ? `${did}${call(t)}を置く所は、どこ？` : s.mode === 'look' ? TIP[t] : n0 ? `${did}${n0 + 1}枚目を置く所は、どこ？` : '1枚目は玉（王）から。こまったら「ヒント」'); $('msg').className = s.end ? 'fin' : '';
+  $('info').textContent = `${s.done.length}/20`;
+  $('modes').replaceChildren(...MODES.map((m, i) => { const x = make('button', '', m.n); x.setAttribute('aria-pressed', s.mode === m.id); x.setAttribute('aria-label', `${m.n}：${m.d}`); x.onclick = () => { if (m.id === s.mode && !s.end) return; begin(m.id); $('modes').children[i].focus({ preventScroll: true }); }; return x; }));
+  const at = [...$('tray').children].indexOf(document.activeElement);
+  $('tray').replaceChildren(...TRAY.map(k => { const n = s.left(k), x = make('button'), on = s.mode === 'free' && !s.end && s.pick === k; x.append(ShogiUI.dress(make('div', 'pc', k === 8 ? '王' : NAME[k]), k), make('small', '', `${n}`)); x.disabled = s.mode !== 'free' || !n; if (s.mode === 'free') x.setAttribute('aria-pressed', on); x.setAttribute('aria-label', `${NAME[k]} のこり${n}枚`); x.onclick = () => { s.pick = k; note = ''; tip = null; render(); }; return x; }));
+  if (at >= 0 && !$('tray').children[at].disabled) $('tray').children[at].focus({ preventScroll: true });
+  $('tray').hidden = s.mode !== 'free'; $('hint').disabled = s.end || s.mode === 'look'; $('again').textContent = s.end ? 'もう一回' : '最初から'; $('again').className = s.end ? 'go' : ''; $('again').disabled = !s.done.length && !s.miss;
+  const r = stored(); $('best').replaceChildren(...MODES.slice(1).map(m => { const d = make('div'); d.append(make('span', '', m.n), make('b', '', r[m.id] ? `${r[m.id]}秒` : '—')); return d; }));
+}
+$('again').onclick = () => { if (!s.end || Date.now() - since > 500) { begin(s.mode); $('modes').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } }; // 置き終えてすぐの押しまちがいで、結果が消えないように
+$('hint').onclick = () => { const t = s.kind(), sq = s.mode === 'free' ? spots(t).find(x => !s.done.includes(x)) : s.next()[1]; if (tip === null) s.miss++; tip = sq; note = `ヒント：${TIP[t]}（まちがい1回に数えます）`; render(); };
+$('how').onclick = () => ShogiUI.sheet('ならべ方', make('b', 'sub', '駒の場所'), make('p', 'note', '「王」と「玉」は、同じ役目の駒です。このアプリでは、自分の駒が「王」、相手の駒が「玉」です。'), ...TRAY.map(t => make('p', 'note', `${TIP[t]}。`)), make('b', 'sub', '作法の順番'), ...[
+  '昔からある「大橋流」というならべ方です。玉 → 左の金 → 右の金 → 左の銀 → 右の銀 → 左の桂 → 右の桂 → 左の香 → 右の香 → 角 → 飛 の順に置きます。',
+  '歩は、まん中の1枚から始めて、左、右、左、右と、1つずつ外へ置きます。',
+  'まん中から左右へひろげる、と覚えると楽です。ふだんの対局では、どんな順番でならべてもかまいません。',
+  '「自分で」と「作法の順番」では、置く所をまちがえた時と、ヒントを見た時に、まちがいを1回数えます。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), render, { tap: false, voice: false });
+render();
+</script>
+</body>
+</html>
