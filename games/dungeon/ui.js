@@ -920,6 +920,7 @@ const HELP = [
     ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数、今日の最高点、とびらの印だけが、この端末に のこります。とちゅうで とじると、その回は おわりです。おわった後の「挑戦状を 送る」で、同じ地形の冒険を 家族に リンクで 送れます。「今日の ちょこっと冒険」は、その日は みんな 同じ職業・同じ地形です。「とびら帳」には、とおって やりとげた とびらが 職業ごとに のこります。'],
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・まちがいさがし・おみせやさん・ならび あて・にもつはこびが遊べます。まちがいさがしは、左と右の絵で ちがう所を 3つずつ さがします（6組・時間の制限なし）。4組目からは、さかさまの子も います。1回も まちがえず、てがかりも 見ないで できた組の数が 記録に なります。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。ならび あては、かくれた なかまの ならびを 手がかりで 当てます。◎は 場所も ぴったり、△は いるけれど 場所が ちがう数です（むずかしさ3つ・当てるまでの 回数が 記録）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
+    ['ぬりえ', 'あそび小屋から 入れます。会った敵と はじめの6ぴきの 絵に、12色で 色を ぬれます。おすと つながった場所が ぬれて、「1ドットずつ」にも 切りかえられます。キーボードは 矢印で うごいて Enter で ぬります。できた絵は 12まいまで のこせて、「しゃしんに のこす」で 画像に できます。作りかけは 1まい のこります。絵は この端末の中だけです。おこづかいは ありません。'],
     ['図鑑クイズ', 'タイトルの「記録・図鑑」から 図鑑を ひらいて、モンスターか 道具の ページの いちばん下に あります。説明を読んで、だれの ことか、なんの 道具か 4つの名前から えらびます（10問）。出るのは、見つけた敵と道具だけです（武器と たては 出ません）。図鑑が ふえるほど、いろいろな問題が 出ます。さいごまで 遊ぶと、あそび小屋と おなじ 1日1回の おこづかいが もらえます。'],
     ['オルゴール', 'あそび小屋から 入れます。「きく」では ゲームの曲を えらんで 聞けます（行ったことのない 場所の曲は、行くと 聞けます）。「つくる」では、16こま × 音8つの マスを おして じぶんの曲を 作ります（1こまに 音は 2つまで）。音色と はやさは 3つずつ。「おまかせ」で きれいな曲を 作ってもらうことも できます。題名を つけて 6曲まで のこせて、リンクで 家族に 送れます。のこした曲は この端末の中だけです。BGMが オフの時は 音が出ません。おこづかいは ありません。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
@@ -1132,7 +1133,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1586,6 +1587,108 @@ function oruGot(code) { // リンクで とどいた曲
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) oruStop(); });
 window.addEventListener('pagehide', oruStop);
+// ---- ぬりえ ---- 作る遊び(おこづかいは ない)。保存は この端末の中だけ(dg.nurie。人ごと)
+const Nurie = typeof DungeonNurie === 'undefined' || typeof DungeonSprites === 'undefined' ? null : DungeonNurie;
+let nurieMem = null, nurieColor = 1, nurieDot = false, nurieModel = true; // nurieMem: 保存できない端末では、開いている間だけ おぼえる
+const nurieBook = () => Nurie.clean(plain(nurieMem || store.get('dg.nurie', {}))[whoami()], MON);
+function nuriePut(book) { // いまの人の分を 書く。端末に のこせたら true
+  const all = { ...plain(nurieMem || store.get('dg.nurie', {})), [whoami()]: book };
+  try { localStorage.setItem('dg.nurie', JSON.stringify(all)); nurieMem = null; return true; } catch (e) { nurieMem = all; return false; }
+}
+const nurieSprite = id => { const k = Object.hasOwn(DungeonSprites.BY_EMOJI, MON[id].e) && DungeonSprites.BY_EMOJI[MON[id].e]; return k ? DungeonSprites.SPRITES[k] : null; };
+const nurieArt = id => { const s = nurieSprite(id); return s && Nurie.art(s.px, s.pal); };
+const nuriePool = () => Nurie.pool(Net.meta.met, MON).filter(nurieSprite);
+const nurieName = id => nuriePool().includes(id) ? MON[id].n : 'ともだち'; // 会っていない敵の 名前は 出さない
+function nuriePaintOn(cv, a, c, o) { const g = cv.getContext && cv.getContext('2d'); if (g) Nurie.draw(g, a, c, cv.width / Nurie.N, o); }
+function nurieCanvas(a, c, size, label) { const cv = h('canvas', { width: size, height: size }); if (label) { cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', label); } else cv.setAttribute('aria-hidden', 'true'); nuriePaintOn(cv, a, c); return cv; }
+function nurieOpen(parts, back) { open([h('div', { className: 'nurie' }, ...parts.filter(Boolean))], back); guard(); }
+// 作りかけを けして ほかの絵を ひらく前に たずねる(のこした絵と 同じままなら、たずねない)
+function nurieSwitch(next, go) {
+  const o = nurieBook(), w = o.wip, who = whoami(), start = () => { if (who !== whoami()) return nurieHome(); const b = nurieBook(); if (next) b.wip = next; else delete b.wip; nuriePut(b); go(); };
+  const same = w && w.u && o.list.some(x => x.u === w.u && x.c === w.c);
+  if (!w || same || !Nurie.painted(w.c) && !w.u) return start();
+  nurieOpen([head('🎨', 'ぬりえ'), h('p', {}, `作りかけの「${nurieName(w.i)}」が あります。けして、べつの絵を ひらきますか？`), btns(btn('作りかけを ぬる', () => nurieEdit(), 'go'), btn('けして ひらく', start), btn('やめる', nurieHome))], nurieHome);
+}
+function nurieHome() {
+  toyN++; const o = nurieBook(), w = o.wip;
+  const pic = (id, c, text, label, fn) => { const b = btn('', fn), a = nurieArt(id); b.append(nurieCanvas(a, Nurie.fit(a, c), 64), h('span', {}, text)); b.setAttribute('aria-label', label); return b; };
+  nurieOpen([head('🎨', 'ぬりえ'), h('p', {}, '会った なかまの 絵に、すきな色を ぬろう。できた絵は のこして かざれるよ。'),
+    w ? btn(`つづきから ぬる（${nurieName(w.i)}）`, () => nurieEdit(), 'go nurie-wide') : null,
+    o.list.length ? h('h3', {}, `のこした絵　${o.list.length} / ${Nurie.KEEP}`) : null,
+    o.list.length ? h('div', { className: 'nurie-list nurie-saved' }, ...o.list.map((x, n) => pic(x.i, x.c, nurieName(x.i), `のこした絵 ${n + 1}まいめ：${nurieName(x.i)}`, () => nurieView(x.u)))) : null,
+    h('h3', {}, 'あたらしく ぬる'), h('div', { className: 'nurie-list nurie-new' }, ...nuriePool().map(id => pic(id, Nurie.EMPTY, MON[id].n, `${MON[id].n}を ぬる`, () => nurieSwitch({ i: id, c: Nurie.EMPTY }, nurieEdit)))),
+    h('p', { className: 'nurie-note' }, '会った敵が ふえると、ぬれる絵も ふえます。絵は この端末の中だけに のこります。おこづかいは ありません。'),
+    btns(btn('あそび小屋へ', () => { toyhouse(); guard(); }))], toyhouse);
+}
+function nurieEdit() {
+  const w = nurieBook().wip; if (!w) return nurieHome();
+  const me = ++toyN, who = whoami(), id = w.i, u = w.u, a = nurieArt(id), name = nurieName(id), past = []; let c = Nurie.fit(a, w.c), cursor = -1, armed = false, finger = null, stroke = null; // finger: いま なぞっている指の pointerId
+  const cv = h('canvas', { width: 320, height: 320, tabIndex: 0, className: 'nurie-cv' }), count = h('p', { className: 'nurie-count' }), now = h('p', { className: 'nurie-now' }), say = h('p', { role: 'status', className: 'nurie-say' });
+  cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', `${name}の ぬりえ。矢印で 場所を うごかし、Enter か スペースで ぬる`);
+  const colorName = n => n ? Nurie.COLORS[n - 1].n : 'けしゴム';
+  const show = () => { nuriePaintOn(cv, a, c, { grid: nurieDot, cursor }); count.textContent = `ぬった場所 ${Nurie.done(a, c)} / ${a.n}`; now.textContent = `いまの色：${colorName(nurieColor)}`;
+    undo.disabled = !past.length; clear.textContent = armed ? 'もういちど おすと ぜんぶ けす' : 'ぜんぶ けす'; [...pal.children].forEach((b, i) => b.setAttribute('aria-pressed', String((i + 1) % pal.children.length === nurieColor)));
+    mode.textContent = nurieDot ? 'いま：1ドットずつ' : 'いま：ばしょで ぬる'; model.textContent = nurieModel ? 'おてほんを かくす' : 'おてほんを 見る'; tehon.hidden = !nurieModel; };
+  const live = () => { if (me !== toyN || !cv.isConnected) return false; if (who !== whoami()) { say.textContent = '遊んでいる人が かわったので、書きこみませんでした。'; return false; } return true; };
+  const keepWip = () => { const b = nurieBook(); if (Nurie.painted(c) || u) b.wip = { i: id, c, ...(u ? { u } : {}) }; else delete b.wip; if (!nuriePut(b)) say.textContent += '（この端末には 保存できません。とじるまでは おぼえています）'; };
+  const change = (next, text) => { armed = false; if (next === c) { show(); return false; } past.push(c); if (past.length > Nurie.UNDO) past.shift(); c = next; say.textContent = text; keepWip(); show(); return true; };
+  const put = i => { if (!live()) return; if (i < 0 || !a.lab[i]) { say.textContent = 'そこは せんだよ。'; return; } const next = Nurie.paint(a, c, i, nurieColor, nurieDot), text = nurieColor ? `${colorName(nurieColor)}で ぬった` : 'けした';
+    if (!stroke) { if (change(next, text)) Snd.play('tap'); return; } // なぞって ぬる時は、ひとなぞりで 1回ぶん
+    if (next === c) return; if (!stroke.saved) { past.push(c); if (past.length > Nurie.UNDO) past.shift(); stroke.saved = true; Snd.play('tap'); } armed = false; c = next; say.textContent = text; keepWip(); show(); };
+  const point = e => { const r = cv.getBoundingClientRect(), s = r.width || 320; return [(e.clientX - r.left) / s * Nurie.N, (e.clientY - r.top) / (r.height || s) * Nurie.N]; };
+  const at = e => Nurie.pick(a, ...point(e), nurieDot), cell = e => point(e).map(v => v === Nurie.N ? v - 1 : Math.floor(v));
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); if (performance.now() < lock || e.button > 0 || finger !== null && finger !== e.pointerId) return; finger = e.pointerId; cursor = -1; stroke = nurieDot ? { at: cell(e) } : null; const i = at(e); show(); put(i); if (cv.setPointerCapture && e.pointerId !== undefined) try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointermove', e => { if (e.pointerId !== finger || !stroke) return; // 速く なぞっても ぬけないように、前の場所との 間も ぬる
+    const [x0, y0] = stroke.at, [x1, y1] = stroke.at = cell(e), n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let k = 1; k <= n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n), i = y * Nurie.N + x; if (x >= 0 && y >= 0 && x < Nurie.N && y < Nurie.N && a.lab[i]) put(i); } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = null; stroke = null; });
+  cv.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation();
+    if (cursor < 0) { cursor = a.lab.findIndex(Boolean); if (d) { show(); tell(); return; } }
+    if (d) { const x = Math.max(0, Math.min(Nurie.N - 1, cursor % Nurie.N + d[0])), y = Math.max(0, Math.min(Nurie.N - 1, (cursor / Nurie.N | 0) + d[1])); cursor = y * Nurie.N + x; show(); tell(); }
+    else if (!e.repeat && performance.now() >= lock) put(cursor);
+  });
+  const tell = () => { say.textContent = !a.lab[cursor] ? 'せんの上' : c[cursor] === '0' ? 'まだ ぬっていない' : colorName(parseInt(c[cursor], 36)); };
+  const pal = h('div', { className: 'nurie-pal', role: 'group', ariaLabel: '色を えらぶ' }, ...[...Nurie.COLORS.map((x, i) => [i + 1, x.n, x.c]), [0, 'けしゴム', '']].map(([n, t, col]) => { const b = btn('', () => { nurieColor = n; armed = false; say.textContent = n ? `${t}を えらんだ` : 'けしゴムを えらんだ'; show(); }), sw = h('i', { className: col ? '' : 'nurie-rubber' }); if (col) sw.style.background = col; b.append(sw, h('span', {}, t)); return b; }));
+  const undo = btn('1つ もどす', () => { if (!live() || !past.length) return; armed = false; c = past.pop(); say.textContent = '1つ もどした'; keepWip(); show(); });
+  const clear = btn('', () => { if (!live()) return; if (!Nurie.painted(c)) { say.textContent = 'まだ ぬっていないよ。'; return; } if (!armed) { armed = true; say.textContent = 'ぜんぶ けすなら、もういちど おしてね。'; show(); return; } change(Nurie.EMPTY, 'ぜんぶ けした'); });
+  const mode = btn('', () => { nurieDot = !nurieDot; armed = false; say.textContent = nurieDot ? '1ドットずつ ぬるよ。なぞっても ぬれる。' : 'つながった ばしょを ぬるよ。'; show(); });
+  const model = btn('', () => { nurieModel = !nurieModel; armed = false; show(); });
+  const sample = face(MON[id].e); if (sample.setAttribute) sample.setAttribute('aria-label', `おてほん：${name}`);
+  const tehon = h('div', { className: 'nurie-model' }, h('span', {}, 'おてほん'), sample);
+  const save = btn('のこす', () => { if (!live()) return; armed = false; if (!Nurie.painted(c)) { say.textContent = 'まだ ぬっていないよ。'; show(); return; }
+    const b = nurieBook(); b.wip = { i: id, c, ...(u ? { u } : {}) }; const r = Nurie.keep(b, MON);
+    if (!r) { say.textContent = `のこせるのは ${Nurie.KEEP}まいまで。どれかを けしてから のこしてね（この絵は 作りかけに のこるよ）。`; show(); return; }
+    const ok = nuriePut(r.book); Snd.play('chest'); nurieView(r.u, ok ? 'のこしました！' : 'この端末には 保存できません。とじるまでは おぼえています。'); }, 'go');
+  nurieOpen([head('🎨', `${name}の ぬりえ`), h('div', { className: 'nurie-edit' }, h('div', {}, h('div', { className: 'nurie-pic' }, cv), h('div', { className: 'nurie-info' }, h('div', {}, count, now), tehon), say),
+    h('div', {}, pal, h('div', { className: 'nurie-tools' }, undo, clear, mode, model), h('div', { className: 'nurie-tools' }, save, btn('やめる', () => { nurieHome(); }))))], nurieHome);
+  show();
+}
+function nurieView(u, note) {
+  const item = nurieBook().list.find(x => x.u === u); if (!item) return nurieHome();
+  const me = ++toyN, who = whoami(), a = nurieArt(item.i), c = Nurie.fit(a, item.c), name = nurieName(item.i), say = h('p', { role: 'status', className: 'nurie-say' }, note || ''), out = h('div', { className: 'nurie-out' }); let armed = false;
+  const live = () => { if (me !== toyN) return false; if (who !== whoami()) { say.textContent = '遊んでいる人が かわったので、なにも かえませんでした。'; return false; } return true; };
+  const del = btn('けす', () => { if (!live()) return; if (!armed) { armed = true; del.textContent = 'もういちど おすと けす'; return; } const b = nurieBook(), old = b.list.find(x => x.u === u), w = b.wip; b.list = b.list.filter(x => x.u !== u); b.n = Math.max(b.n || 0, u); // けした番号は 二度と 使わない
+    if (w && w.u === u) { if (Nurie.painted(w.c) && old && w.c !== old.c) delete w.u; else delete b.wip; } // 塗り足した 作りかけは のこす
+    nuriePut(b); Snd.play('tap'); nurieHome(); });
+  const fix = () => { if (!live()) return; const w = nurieBook().wip; if (w && w.u === u) return nurieEdit(); nurieSwitch({ i: item.i, c: item.c, u }, nurieEdit); };
+  nurieOpen([head('🎨', `${name}の ぬりえ`), h('div', { className: 'nurie-frame' }, nurieCanvas(a, c, 320, `ぬった ${name}の 絵`)), say,
+    btn('しゃしんに のこす', () => nuriePhoto(a, c, say, out), 'go nurie-wide'), out, h('div', { className: 'nurie-tools' }, btn('なおす', fix), del), btns(btn('もどる', nurieHome))], nurieHome);
+}
+// 絵だけの PNG を 作る(名前などは 入れない)。共有できなければ 画面に 出して、長押しで 保存してもらう
+function nuriePhoto(a, c, say, out) {
+  const cv = h('canvas', { width: 640, height: 640 }); let url = '';
+  try { nuriePaintOn(cv, a, c); url = cv.toDataURL('image/png'); } catch (e) { console.error(e); }
+  if (!/^data:image\/png[;,]/.test(url || '')) { say.textContent = 'この端末では 画像を 作れません。画面の 写真（スクリーンショット）で のこしてね。'; return; }
+  const show = () => { out.replaceChildren(h('img', { src: url, alt: 'ぬりえの 絵' })); say.textContent = '下の絵を 長押しすると、保存できます。'; if (out.scrollIntoView) out.scrollIntoView({ block: 'nearest' }); };
+  try { // 共有は ボタンを おした すぐ後でないと 使えないので、待たずに ファイルを 作る
+    const file = new File([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), x => x.charCodeAt(0))], 'nurie.png', { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(e => { if (!e || e.name !== 'AbortError') show(); });
+  } catch (e) { console.error(e); }
+  show();
+}
 // ---- ゆうびんポスト ---- 記録は この端末の中だけ(dg.post)。毎日3通。その日におえた冒険の合計で かなう
 const LETTERS = Object.freeze(['kills', 'floor', 'event', 'chest', 'medals', 'magic', 'friends', 'boss', 'coin', 'lv']);
 function postNow() { const o = ownLog('dg.post'), ok = o.day === today(), n = {}; for (const k of LETTERS) n[k] = ok ? Math.max(0, Math.min(1e6, Math.floor(Number((o.n || {})[k]) || 0))) : 0; return { day: today(), n, got: [0, 1, 2].map(i => ok && Array.isArray(o.got) && o.got[i] ? 1 : 0), last: typeof o.last === 'string' ? o.last : '' }; }
