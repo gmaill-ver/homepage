@@ -379,7 +379,7 @@ const dueNow = () => ShogiUI.dueNotes(ShogiUI.loadNotes(), Date.now()).length, f
 ShogiUI.menuButton($('menu'), () => { const due = dueNow(); return [
   { name: '学ぶ', note: due, items: [
     { label: '今日の練習', text: '迷ったらここから。今日やるとよいこと3つ', run: ShogiBadge.planSheet },
-    { label: 'はじめての練習', text: '駒の動きから1局の流れまで', href: 'learn.html' },
+    { label: 'はじめての練習', text: '駒の動きから1局の流れ（下に「反則の見分け」も）', href: 'learn.html' },
     { label: '駒の動き', text: '動かし方の図', run: ShogiUI.guide },
     { label: '駒をならべる', text: '対局のはじめの形と、昔からの順番', href: 'narabe.html' },
     { label: '将棋のことば', text: '用語の説明と図・ことばクイズ', href: 'words.html' },

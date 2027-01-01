@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>反則の見分け</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory read hansoku">
+<nav><a href="./">← 将棋</a><h1>反則の見分け</h1><span id="info"></span></nav>
+<div class="tabs row" id="modes" role="group" aria-label="むずかしさ"></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div class="row" id="choices" role="group" aria-label="答え"></div>
+<p id="why" hidden></p>
+<div class="row" id="walk" hidden><button id="see"></button></div>
+<div class="row"><button class="go" id="go">次へ</button><button id="how">反則とは</button><button id="look">設定</button></div>
+<div class="panel"><b>10問でいちばん多く正解した数</b><div id="best" class="phases"></div><p class="note">あなたは▲（下の側）で、あなたの番です。オレンジ色の枠が、動かす駒（または打つ持ち駒）と、行き先です。その手が指せるか、反則で指せないかを答えます。いい手かどうかは、関係ありません。</p><p class="note">むずかしさをかえると、1問目からになります。時間の制限はありません。10問を終えると、この端末の中だけに記録が残ります。</p></div>
+<div class="row"><a class="btn" href="learn.html">はじめての練習</a><a class="btn" href="words.html">将棋のことば</a></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="tsumero.js"></script>
+<script src="hansoku.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { TEN, LEVELS, ANS, build, order, game, say, solve, after, readHansoku } = ShogiHansoku, KEY = 'shogi-hansoku';
+const KN = ['', '歩', '香', '桂', '銀', '金', '角', '飛'];
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readHansoku(t); };
+// state: play=考え中 wait=答えを見ている end=10問終わり。s は答えの説明、moved は指した形を見ているか
+let level = 0, list = order(0), n = 0, good = 0, q, s = null, state = 'play', moved = false, since = 0, note = '';
+const HOLD = 500, calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで先へ進まないように)
+const ask = () => { const w = say(q); return `${w.name}（${w.how}）は、指せますか？`; };
+function open(quiet) { q = build(level, ...list[n]); s = null; moved = false; state = 'play'; since = Date.now(); render(); if (!quiet) $('choices').children[0].focus({ preventScroll: true }); }
+function begin(k) { level = k; list = order(k); n = good = 0; $('flash').classList.remove('go'); open(); }
+function choose(a) {
+  if (state !== 'play' || !calm()) return;
+  s = solve(q); state = 'wait'; since = Date.now(); const ok = a === q.ans; if (ok) good++;
+  note = `${ok ? '正解です。' : 'ちがいました。'}${say(q).name}は、指せ${q.ans ? 'ます' : 'ません'}`; ShogiUI.play(ok ? 'check' : 'lose'); render(); $('go').focus({ preventScroll: true });
+}
+function finish() {
+  state = 'end'; since = Date.now(); const v = stored(); let record = good > v.best[level], lost = false; if (record) { v.best[level] = good; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { record = false; lost = true; } }
+  note = `10問中 ${good}問正解しました${record ? '。新記録です' : ''}${lost ? '。記録を残せませんでした' : ''}`; ShogiUI.play(good ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  ShogiBadge.note(good === TEN ? { hansoku: String(level) } : {}); render(); $('go').focus({ preventScroll: true });
+}
+function render() {
+  const show = state === 'wait', shown = show && moved, g = shown ? after(q) : game(q), f = q.m & 127, t = q.m >> 7 & 127;
+  ShogiUI.draw({ g, view: 1, last: shown ? q.m : null, names: ['あなたの持ち駒', '相手の持ち駒'], turn: 0, onSq: () => {}, onHand: () => {} });
+  ShogiUI.label($('board'), g, 1, ['あなたの', '相手の']);
+  document.querySelectorAll('.stand .h').forEach(h => { h.setAttribute('role', 'img'); h.removeAttribute('tabindex'); });
+  const mark = (e, cls, word) => { e.classList.add(cls); e.setAttribute('aria-label', e.getAttribute('aria-label') + '、' + word); };
+  if (!shown) {
+    if (f > 80) document.querySelectorAll('#st-bot .h').forEach(h => { if (h.getAttribute('aria-label').startsWith(`持ち駒 ${KN[f - 81]} `)) mark(h, 'mato', '打つ駒'); });
+    else mark($('board').children[f], 'mato', '動かす駒');
+    mark($('board').children[t], 'saki', '行き先');
+  }
+  if (show) s.marks.forEach(i => mark($('board').children[i], 'why', '説明の駒'));
+  $('msg').textContent = state === 'play' ? ask() : note; $('msg').className = state === 'end' ? 'fin' : 'ask';
+  $('info').textContent = `${n + 1}/${TEN}問目・正解${good}`;
+  $('modes').replaceChildren(...LEVELS.map((l, i) => { const b = make('button', '', l.n); b.setAttribute('aria-pressed', i === level); b.setAttribute('aria-label', `${l.n}：${l.d}`); b.onclick = () => { if (i === level && state !== 'end') return; begin(i); $('modes').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('choices').hidden = state !== 'play'; $('choices').replaceChildren(...ANS.map(([a, word]) => { const b = make('button', '', word); b.onclick = () => choose(a); return b; }));
+  $('why').hidden = $('walk').hidden = !show; $('why').textContent = show ? s.text : ''; $('see').textContent = moved ? '指す前の形にもどす' : '指した形を見る';
+  $('go').hidden = state === 'play'; $('go').textContent = state === 'end' ? 'もう一回' : n + 1 >= TEN ? '結果を見る' : '次へ';
+  const r = stored(); $('best').replaceChildren(...LEVELS.map((l, i) => { const d = make('div'); d.append(make('span', '', l.n), make('b', '', r.best[i] ? `${r.best[i]}問` : '—')); return d; }));
+}
+$('go').onclick = () => { if (!calm()) return; if (state === 'end') begin(level); else if (n + 1 >= TEN) finish(); else { n++; open(); } scrollTo({ top: 0 }); };
+$('see').onclick = () => { if (state !== 'wait') return; moved = !moved; if (moved) ShogiUI.play('move'); render(); };
+$('how').onclick = () => ShogiUI.sheet('反則とは', ...[
+  '反則は、指してはいけない手です。対局で反則をすると、その場で負けになります。',
+  '二歩：自分の歩がある同じたての列に、もう1枚歩を打つこと。と金は、数えません。',
+  '行き所のない駒：もう先へ動けない場所に、歩・香車・桂馬を打つことや、成らずに進むこと。',
+  '打ち歩詰め：持ち駒の歩を打って、相手の玉を詰ませること。盤の歩を進めて詰ませるのは、かまいません。',
+  'このほか、自分の玉が取られる手（王手を放っておく手もふくみます）と、成れない場所で成る手も反則です。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), () => render(), { tap: false, voice: false });
+open(true);
+</script>
+</body>
+</html>

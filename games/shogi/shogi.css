@@ -419,6 +419,8 @@ body.meguri{--c:min(calc(92vw/var(--n,5)),72px,calc(56dvh/var(--n,5)));--w:calc(
 /* 駒の取り合い */
 .trade #modes{margin:0}.trade #modes button{flex:1;min-width:0;padding-left:1px;padding-right:1px;white-space:nowrap}.trade #pts{width:min(100%,520px);margin:6px 0 0;text-align:center;font-size:14px;line-height:1.5;color:#2c332e}:root[data-text=large] .trade #pts{font-size:16px}.trade #choices button{flex:1;min-height:50px;font-size:17px}
 .trade #moves{grid-template-columns:repeat(auto-fill,minmax(12em,1fr))}.trade #why{box-sizing:border-box;padding:8px 10px;border:1px solid #8fbf98;border-radius:8px;width:min(100%,520px);margin:8px 0 0;font-size:15px;line-height:1.6}:root[data-text=large] .trade #why{font-size:17px}.trade #why[hidden]{display:none}
+/* 将棋のことば・はじめての練習の下の行 */
+.lastrow a.btn{flex:1 1 auto;min-width:0;padding-left:2px;padding-right:2px;white-space:nowrap}
 /* 王手の受け方 */
 .uke .row a.btn{flex:1 1 auto;min-width:0;padding-left:2px;padding-right:2px;white-space:nowrap}
 .uke #modes{margin:0}.uke #modes button{flex:1;min-width:0;padding-left:1px;padding-right:1px;white-space:nowrap}.uke .stand .h{cursor:default}.uke .stand .who{font-size:14px}
@@ -437,3 +439,8 @@ body.meguri{--c:min(calc(92vw/var(--n,5)),72px,calc(56dvh/var(--n,5)));--w:calc(
 .tsumero #board .sq.mato{box-shadow:inset 0 0 0 4px #e08a00}
 .tsumero #choices button{flex:1;min-width:0;min-height:56px;padding:6px 2px;font-size:16px;line-height:1.35}.tsumero #choices span{display:block;white-space:nowrap}:root[data-text=large] .tsumero #choices button{font-size:18px}
 .tsumero #moves{grid-template-columns:1fr}.tsumero #why{box-sizing:border-box;padding:8px 10px;border:1px solid #8fbf98;border-radius:8px;width:min(100%,520px);margin:8px 0 0;font-size:15px;line-height:1.6}:root[data-text=large] .tsumero #why{font-size:17px}.tsumero #why[hidden]{display:none}
+/* 反則 */
+.hansoku #modes{margin:0}.hansoku #modes button{flex:1;min-width:0;padding-left:1px;padding-right:1px;white-space:nowrap}.hansoku .stand .who{font-size:14px}.hansoku .stand .h{cursor:default}.hansoku #msg.ask{font-size:17px;min-height:52px;line-height:1.4;display:flex;align-items:center;justify-content:center}:root[data-text=large] .hansoku #msg.ask{font-size:19px}
+.hansoku #board .sq.mato,.hansoku .stand .h.mato{box-shadow:inset 0 0 0 4px #e08a00}.hansoku #board .sq.saki{box-shadow:inset 0 0 0 4px #e08a00;background:#fff0a8}.hansoku #board .sq.why{box-shadow:inset 0 0 0 4px #c0432b}
+.hansoku #choices button{flex:1;min-width:0;min-height:56px;font-size:17px}:root[data-text=large] .hansoku #choices button{font-size:19px}
+.hansoku #why{box-sizing:border-box;padding:8px 10px;border:1px solid #8fbf98;border-radius:8px;width:min(100%,520px);margin:8px 0 0;font-size:15px;line-height:1.6}:root[data-text=large] .hansoku #why{font-size:17px}.hansoku #why[hidden]{display:none}

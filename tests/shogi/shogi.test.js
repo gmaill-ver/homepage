@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], hansoku: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 82);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 84);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1854,4 +1854,95 @@ test('詰めろ: こわれた保存・バッジ・入口・見た目がほかに
   for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 詰めろ */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.tsumero'), 'ほかのページに効く ' + y);
   for (const f of ['tsume.html', 'uke.html']) assert.ok(readFileSync(dir + f, 'utf8').includes('href="tsumero.html"'));
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('詰めろの見分け'));
+});
+
+/* ---- バッチ63: 反則の見分け ---- */
+const Hn = require('../../games/shogi/hansoku.js');
+const hnEach = fn => { for (let l = 0; l < 3; l++) for (const [k, list] of Object.entries(Hn.DATA[l])) list.forEach((text, i) => { for (const flip of [false, true]) fn(Hn.build(l, k, i, flip), `${l} ${k} ${i} ${flip} ${text}`); }); };
+const hnSide = g => { const m = g.side; return x => { g.make(x); const y = g.inCheck(m); g.unmake(); return y; }; };
+test('反則: 全問の「指せる・指せない」が engine の指せる手と合い、反則の理由は1つだけ', () => {
+  hnEach((q, say) => {
+    const g = Hn.game(q);
+    assert.equal(g.legal().includes(q.m), q.ans, say);
+    assert.deepEqual(Hn.faults(g, q.m), q.ans ? [] : [q.kind], say);
+    const f = q.m & 127, t = q.m >> 7 & 127, type = f > 80 ? f - 81 : g.board[f];
+    assert.ok(type >= 1 && type <= 15, say);
+    // 駒の動かし方そのものは正しい(反則の理由だけを聞く)
+    if (f > 80) assert.ok(g.hand[0][type] > 0 && !g.board[t], say);
+    else assert.ok(g.pseudo(false, true).some(x => (x & 16383) === (q.m & 16383)) || q.kind === 'deadmove', say);
+  });
+});
+test('反則: 局面は本物にありうる形(二歩・行き所・枚数・相手は王手されていない)', () => {
+  const MANY = [0, 18, 4, 4, 4, 4, 2, 2];
+  hnEach((q, say) => {
+    const b = [...q.b]; assert.equal(b.filter(v => v === 8).length, 1, say); assert.equal(b.filter(v => v === -8).length, 1, say);
+    const n = q.hand[0].map((v, t) => v + q.hand[1][t]);
+    b.forEach((v, j) => { const t = Math.abs(v); if (!v || t === 8) return; n[t & 7]++; const r = v > 0 ? j / 9 | 0 : 8 - (j / 9 | 0); assert.ok(!((t < 3 && r === 0) || (t === 3 && r < 2)), say); if (t === 1) assert.equal(b.filter((x, k) => x === v && k % 9 === j % 9).length, 1, say); });
+    n.forEach((v, t) => assert.ok(v <= MANY[t], say));
+    const g = Hn.game(q); assert.ok(!g.inCheck(-1), say); assert.equal(g.inCheck(1), q.kind === 'ignore' || q.kind === 'fix', say);
+  });
+});
+test('反則: 指せる手の種類ごとの説明が本当(突き歩詰め・打ち歩の王手・打って詰み・と金の筋など)', () => {
+  hnEach((q, say) => {
+    const g = Hn.game(q), f = q.m & 127, t = q.m >> 7 & 127, drop = f > 80, type = drop ? f - 81 : g.board[f], col = v => q.b.some((x, i) => x === v && i % 9 === t % 9), target = g.board[t];
+    const s = Hn.solve(q); assert.ok(s.text.startsWith(q.ans ? '指せます。' : '指せません。'), say);
+    for (const i of s.marks) assert.ok(g.board[i], say);
+    if (['nifu', 'tokin', 'aite', 'uchifu'].includes(q.kind)) assert.ok(s.marks.length, say);
+    g.make(q.m); const check = g.inCheck(), mate = check && !g.hasLegal(); g.unmake();
+    if (q.kind === 'nifu') assert.ok(drop && type === 1 && col(1), say);
+    if (q.kind === 'tokin') assert.ok(drop && type === 1 && col(9) && !col(1), say);
+    if (q.kind === 'aite') assert.ok(drop && type === 1 && col(-1) && !col(1), say);
+    if (q.kind === 'uchifu') assert.ok(drop && type === 1 && mate, say);
+    if (q.kind === 'tsukifu') assert.ok(!drop && type === 1 && mate, say);
+    if (q.kind === 'kinuchi') assert.ok(drop && type > 1 && mate, say);
+    if (q.kind === 'fucheck') assert.ok(drop && type === 1 && check && !mate, say);
+    if (q.kind === 'king') { assert.equal(type, 8, say); assert.equal(s.text.includes('玉で取って'), target < 0, say); }
+    if (q.kind === 'funari') assert.ok(!drop && !(q.m >> 14) && Hn.say(q).name.endsWith('不成'), say);
+    if (q.kind === 'ignore' || q.kind === 'fix') assert.equal(checkers(g).length, 1, say + ' 王手の駒は1枚');
+    if (q.kind === 'back') assert.ok(!drop && (q.m >> 14) === 1 && (f / 9 | 0) < 3 && (t / 9 | 0) >= 3, say);
+    if (q.kind === 'narieru') assert.ok(!drop && (q.m >> 14) === 1 && !g.legal().includes(q.m & 16383), say);
+    if (q.kind === 'edge') assert.ok(drop && type <= 3 && (t / 9 | 0) === (type === 3 ? 2 : 1), say);
+    if (q.kind === 'along') { g.board[f] = 0; assert.ok(g.inCheck(1), say); g.board[f] = type; }
+    if (Hn.NG.includes(q.kind) && ['into', 'pin', 'ignore'].includes(q.kind)) { const a = Hn.after(q); assert.equal(a.side, 1); assert.ok(checkers(a).length, say); assert.ok(hnSide(Hn.game(q))(q.m), say); }
+    const w = Hn.say(q); assert.ok(w.name.startsWith('▲') && w.how, say); assert.equal(w.name.includes('打'), drop, say); assert.equal(w.name.includes('不成'), q.kind === 'deadmove' || q.kind === 'funari', say);
+  });
+});
+test('反則: 10問は、指せる手が4〜6問で、種類が偏らず、毎回かわる', () => {
+  for (let l = 0; l < 3; l++) {
+    assert.ok(Object.keys(Hn.DATA[l]).filter(k => !Hn.isOk(k)).length >= 3);
+    const all = Object.values(Hn.DATA[l]).flat(); assert.equal(new Set(all.map(t => t.split(' ')[1])).size, all.length);
+    const used = new Set(), seen = new Set();
+    for (let n = 0; n < 200; n++) {
+      const o = Hn.order(l), yes = o.filter(x => Hn.isOk(x[0])).length, count = {};
+      assert.equal(o.length, Hn.TEN); assert.equal(new Set(o.map(x => x[0] + x[1])).size, Hn.TEN); assert.ok(yes >= 4 && yes <= 6);
+      for (const [k, i] of o) { count[k] = (count[k] || 0) + 1; used.add(k + i); }
+      for (const ok of [true, false]) { const c = Object.keys(Hn.DATA[l]).filter(k => Hn.isOk(k) === ok).map(k => count[k] || 0); assert.ok(Math.max(...c) - Math.min(...c) <= 1, JSON.stringify(count)); }
+      seen.add(JSON.stringify(o));
+    }
+    assert.equal(used.size, all.length); assert.ok(seen.size > 190);
+  }
+  assert.ok(Buffer.byteLength(JSON.stringify(Hn.DATA)) < 30000);
+});
+test('反則: 玉の手・「成る」「不成」の言葉だけでは、答えが決まらない', () => {
+  for (let l = 0; l < 3; l++) {
+    const seen = { 玉を取る: new Set(), 玉を動かす: new Set(), 成る: new Set(), 不成: new Set() };
+    for (const [k, list] of Object.entries(Hn.DATA[l])) list.forEach((_, i) => {
+      const q = Hn.build(l, k, i), g = Hn.game(q), f = q.m & 127, t = q.m >> 7 & 127, w = Hn.say(q);
+      if (f <= 80 && g.board[f] === 8) seen[g.board[t] < 0 ? '玉を取る' : '玉を動かす'].add(q.ans);
+      if (w.how.includes('（成る）')) seen.成る.add(q.ans);
+      if (w.name.endsWith('不成')) seen.不成.add(q.ans);
+    });
+    assert.equal(seen.玉を取る.size, 2, `${l} 玉を取る`); assert.equal(seen.玉を動かす.size, 2, `${l} 玉を動かす`);
+    for (const word of ['成る', '不成']) assert.ok([0, 2].includes(seen[word].size), `${l} ${word}`);
+  }
+});
+test('反則: こわれた保存・バッジ・入口・見た目がほかにもれない', () => {
+  for (const t of [null, '', '{', '5', '[]', 'null', '{"best":5}', '{"best":[-1,99,"a"]}']) assert.deepEqual(Hn.readHansoku(t), { best: [0, 0, 0] }); assert.deepEqual(Hn.readHansoku('{"best":[3,10]}'), { best: [3, 10, 0] });
+  const got = hansoku => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ hansoku })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got(['3', 2]), []); assert.deepEqual(got(['0']), ['hansoku1']); assert.deepEqual(got(['2']), ['hansoku1', 'hansoku3']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 反則 */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.hansoku'), 'ほかのページに効く ' + y);
+  for (const f of ['learn.html', 'words.html']) assert.ok(readFileSync(dir + f, 'utf8').includes('href="hansoku.html"'));
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('下に「反則の見分け」も'));
+  assert.ok(readFileSync(dir + 'words.html', 'utf8').includes('href="learn.html">はじめて</a>'));
+  for (const f of ['hansoku.html', 'hansoku.js']) assert.ok(!readFileSync(dir + f, 'utf8').includes('橙'), f);
 });
