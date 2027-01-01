@@ -864,7 +864,7 @@ const HELP = [
     ['うらの冒険', '15階の大魔王をたおすと、16階から始まる「うらの冒険」で遊べます。21階から「ゆめの我が家」、31階から「おもいでの我が家」、41階から「これからの我が家」。'],
     ['ちょこっと冒険', 'タイトルの「とくべつな冒険」にあります。3つの階だけで、5分くらい。階段で 2つの とびらから えらびながら、3階の奥の 主を めざします。たおれても なにも なくならず、家族ランキングにも のこりません。職業ごとの 最高点と やりとげた回数、今日の最高点、とびらの印だけが、この端末に のこります。とちゅうで とじると、その回は おわりです。おわった後の「挑戦状を 送る」で、同じ地形の冒険を 家族に リンクで 送れます。「今日の ちょこっと冒険」は、その日は みんな 同じ職業・同じ地形です。「とびら帳」には、とおって やりとげた とびらが 職業ごとに のこります。'],
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
-    ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・にもつはこびが遊べます。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
+    ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・おみせやさん・にもつはこびが遊べます。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['ちえの道場', 'あそび小屋から 入れます。決まった手数で とく問題です。くじ運は なし。はじめて とけると「おれい券」が 1まい もらえます。'],
     ['道場の問題を つくる', 'ちえの道場の 窓から つくれます。かべ・主人公・階段・敵・道具を 置いて、「ためす」で じぶんで とけたら、20問まで のこせて、リンクで 家族に 送れます。リンクに 入るのは 問題と 名前だけです。'],
     ['ゆうびんポスト', '毎日 3通の おねがいが とどきます。その日に おえた冒険の 合計で かなうと、「おれい券」が もらえます。'],
@@ -1035,7 +1035,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo)), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, shopHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo)), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1084,6 +1084,32 @@ function kage() {
     if (at < Kage.LEN) foot.replaceChildren(h('div', { className: 'btns two' }, btn('つぎの かげ', () => { show(); guard(); }, 'go'), btn('やめる', toyhouse)));
     else { pic.className = 'kage end'; info.after(toyDone('kage', hit, (a, b) => a > b, `おしまい！ ${hit}問 せいかい。${hit === Kage.LEN ? 'かげ名人だ！' : ''}`)); foot.replaceChildren(h('div', { className: 'btns two' }, btn('もう一度', kage, 'go'), btn('あそび小屋へ', toyhouse))); } foot.querySelector('button').focus({ preventScroll: true }); if (foot.scrollIntoView) foot.scrollIntoView({ block: 'nearest' }); guard(); };
   open([head('❔', 'かげあて'), info, pic, list, foot], null); show(); guard();
+}
+// ---- おみせやさん ---- 1回で できた数だけ のこす(dg.toy の shop1〜3)。「ぴったり はらう」は 自分が お客さん、おつりの2つは 自分が お店の人
+const Shop = typeof DungeonShop === 'undefined' ? null : DungeonShop;
+function shopHome() {
+  toyN++; open([head('🍙', 'おみせやさん'), h('p', {}, `お買い物は ${Shop.LEN}回。お金を 押して、ちょうどの分を 出そう。まちがえても、もう1回 できるよ。1回で できた数が 記録になります。`),
+    h('div', { className: 'list' }, ...Shop.LEVEL.map((l, i) => row(toyBest(l.id) >= Shop.LEN ? '🌟' : ['🍬', '🍞', '🍰'][i], l.n, l.d, toyBest(l.id) ? `${Math.min(toyBest(l.id), Shop.LEN)} / ${Shop.LEN}` : '', () => shopPlay(i)))), btns(btn('あそび小屋へ', toyhouse))], toyhouse);
+}
+function shopPlay(level) { // 冒険中の店(shop)とは べつ
+  const me = ++toyN, me2 = whoami(), L = Shop.LEVEL[level], l = Shop.ask(level), give = L.pay ? 'わたす' : 'はらう'; let at = 0, hit = 0, star = 0, tries = 0, wrong = 0, put = [], done = false, note = '';
+  const info = h('p', { role: 'status', tabIndex: -1 }), wares = h('div', { className: 'wares' }), total = h('b', { role: 'status' }), kinds = h('span', {}), coins = h('div', { className: 'btns coins' }), foot = h('div', { className: 'sfoot' }), sum = () => put.reduce((a, c) => a + c, 0);
+  const lay = () => { total.textContent = `${L.pay ? 'おつり' : 'はらう お金'}　${sum()}円`; kinds.textContent = note || L.coin.filter(c => put.includes(c)).map(c => `${c}円×${put.filter(x => x === c).length}`).join(' ') || 'お金を 押してね'; kinds.className = note ? 'ng' : ''; for (const b of foot.querySelectorAll('.need')) b.disabled = !put.length; for (const b of coins.children) b.disabled = done || put.length >= Shop.MOST; };
+  const quit = () => btn('やめる', () => { shopHome(); guard(); });
+  const ask = () => { const q = l[at], names = q.buy.map(w => w[1]).join('と '); put = []; tries = 0; done = false; note = ''; info.textContent = `${at + 1} / ${Shop.LEN}　${MON[q.who].n}「${L.pay ? `${names}を ください」　${L.pay}円 もらったよ。おつりは いくら？` : `いらっしゃい！」　${names}を 買うよ。ぜんぶで いくら？`}`;
+    wares.replaceChildren(h('div', {}, face(MON[q.who].e), L.pay ? 'お客さん' : 'お店の人', L.pay ? h('b', {}, `${L.pay}円`) : null), ...q.buy.map(w => h('div', {}, h('i', {}, face(w[0])), w[1], h('b', {}, `${w[2]}円`))));
+    coins.replaceChildren(...L.coin.map(c => btn(`${c}円`, () => { if (done || me !== toyN || put.length >= Shop.MOST) return; put.push(c); note = put.length >= Shop.MOST ? `お金は ${Shop.MOST}枚まで` : ''; Snd.play('coin'); lay(); if (note) info.textContent = `${note}だよ。「1つ もどす」か「${give}」を 押してね。`; if (put.length >= Shop.MOST) foot.querySelector('.need').focus({ preventScroll: true }); })));
+    foot.replaceChildren(h('div', { className: 'btns three' }, quit(), btn('1つ もどす', () => { if (done) return; put.pop(); note = ''; lay(); if (!put.length) coins.querySelector('button').focus({ preventScroll: true }); }, 'need'), btn(give, hand, 'go need'))); lay(); $('box').scrollTop = 0; if (at) info.focus({ preventScroll: true }); };
+  const hand = () => { if (done || me !== toyN || !put.length) return; const q = l[at], n = sum(), how = q.pay ? `${q.pay} − ${q.sum} ＝ ${q.want}円` : `${q.buy.map(w => w[2]).join(' ＋ ')} ＝ ${q.want}円`;
+    if (tries && n === wrong) { info.textContent = note = 'さっきと おなじだよ。お金を かえてみよう'; Snd.play('trap'); lay(); return; }
+    if (n !== q.want && !tries) { tries = 1; wrong = n; note = `${n < q.want ? 'たりないよ。' : 'おおいよ。'}もう1回！`; Snd.play('trap'); info.textContent = `${n < q.want ? 'たりないよ。' : 'おおいよ。'}もう1回 考えてみよう。${q.pay ? `（品物は ぜんぶで ${q.sum}円）` : ''}`; lay(); guard(); return; }
+    done = true; note = ''; const yes = n === q.want, best = yes && put.length === Shop.few(q.want, L.coin); if (yes && !tries) hit++; if (best) star++; Snd.play(yes ? 'friend' : 'trap'); at++; lay();
+    info.textContent = `${yes ? 'せいかい！' : 'ざんねん。'} ${how}。${best ? '★ いちばん少ない 枚数！' : ''}　1回で できた ${hit} / ${at}`;
+    if (at < Shop.LEN) foot.replaceChildren(h('div', { className: 'btns two' }, btn(L.pay ? 'つぎの お客さん' : 'つぎの お店', () => { ask(); guard(); }, 'go'), quit()));
+    else { const text = `おしまい！　${hit ? `1回で できたのは ${hit} / ${Shop.LEN}。` : 'ゆっくり 計算して、また やってみよう。'}${star ? `★は ${star}こ。` : ''}${hit === Shop.LEN ? 'お買い物の 名人だ！' : ''}`;
+      foot.replaceChildren(me2 === whoami() ? toyDone(L.id, hit, (a, b) => a > b, text) : h('p', { className: 'goal', role: 'status' }, text, '　遊んでいる人が かわったので、記録は しませんでした。'), h('div', { className: 'btns two' }, btn('もう一度', () => shopPlay(level), 'go'), btn('ほかの むずかしさ', () => { shopHome(); guard(); }))); }
+    foot.querySelector('button').focus({ preventScroll: true }); if (foot.scrollIntoView) foot.scrollIntoView({ block: 'nearest' }); guard(); };
+  open([head('🍙', L.n), info, h('div', { className: 'shopbox' }, wares, h('div', { className: 'tray' }, total, kinds), coins, foot)], null); ask(); guard();
 }
 // ---- にもつはこび ---- とけた問題の、おした回数の いちばん少ない数だけ のこす(dg.push)。とちゅうの盤は のこさない
 const Push = typeof DungeonPush === 'undefined' ? null : DungeonPush, pushBest = q => whole(ownLog('dg.push')[q.id]);
