@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 67);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 69);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1303,4 +1303,70 @@ test('将棋のことば: ことばの形・図のとおりに利いている・
   for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 将棋のことば */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) assert.ok(x.includes('.words') || /^\s*@media/.test(x), 'ほかのページに効く ' + x);
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("words.html"));
   for (const [a, no] of [['両取り', ['田楽刺し', '十字飛車', '割り打ちの銀', '桂のふんどし']], ['王手', ['両王手', '開き王手']], ['詰み', ['頭金', '都詰め', '打ち歩詰め']], ['突き捨て', ['捨て駒']], ['詰めろ', ['必至']]]) for (let k = 0; k < 300; k++) for (const q of Wd.quiz(r)) { const names = q.list.map(o => o.w); if (names.includes(a) && (q.x.w === a || no.includes(q.x.w))) assert.ok(!no.some(w => names.includes(w) && (q.x.w === a || q.x.w === w)), a + ' ' + names); }
+});
+
+/* ---- バッチ47: とび将棋 ---- */
+const Tb = require('../../games/shogi/tobi.js');
+const tb = (o, side = 1) => { const g = new Tb.Tobi(); g.board = Int8Array.from([...hrows(o).join('')].map(c => c === 'P' ? 1 : c === 't' ? -1 : 0)); g.side = side; g.keys = [g.key()]; g.way = []; return g; };
+const tbTo = (g, from) => g.legal().filter(m => (m & 127) === from).map(m => m >> 7).sort((a, b) => a - b);
+test('とび将棋: はじめの形・1マス・飛びこえ・続けて飛ぶ・通り道', () => {
+  const g = new Tb.Tobi(); assert.deepEqual([g.got(1), g.got(-1), g.legal().length, g.result()], [0, 0, 9, null]);
+  assert.deepEqual(tbTo(tb({ 4: '....P....' }), 40), [31, 39, 41, 49]); // 前後左右だけ
+  assert.deepEqual(tbTo(tb({ 3: '....t....', 4: '...PP....' }), 40), [22, 38, 41, 49]); // 相手も自分も飛べる
+  assert.deepEqual(tbTo(tb({ 2: '....t....', 3: '....t....', 4: '....P....' }), 40), [39, 41, 49]); // 2枚ならんでいたら飛べない
+  assert.deepEqual(tbTo(tb({ 0: 't........', 1: 'P........' }), 9), [10, 18]); // 盤の外へは飛べない
+  const q = tb({ 1: '....t....', 3: '....P....', 4: '....P....' }), m = 4 << 7 | 40; // たてに2回
+  assert.deepEqual(tbTo(q, 40), [4, 22, 39, 41, 49]); assert.deepEqual(Tb.path(q.board, m), [40, 22, 4]);
+  const turn = tb({ 4: '.....t...', 5: '....P....', 6: '....P....' }); assert.deepEqual(tbTo(turn, 58), [40, 42, 57, 59, 67]); assert.deepEqual(Tb.path(turn.board, 42 << 7 | 58), [58, 40, 42]); // 曲がる
+  q.play(m); assert.deepEqual([q.way, q.board.filter(Boolean).length, q.side], [[40, 22, 4], 3, -1]); // 駒は取らない
+  assert.ok(!tbTo(tb({ 3: '...tt....', 4: '..t.Pt...', 5: '...tt....' }), 40).includes(40)); // もとの場所へもどる手はない
+});
+test('とび将棋: ランダムな局面で、べつに書いた素朴なやり方と合う', () => {
+  let s = 19; const rnd = n => (s = s * 48271 % 2147483647) % n; let chain = 0;
+  for (let i = 0; i < 400; i++) {
+    const fill = 1 + rnd(7), side = i % 2 ? -1 : 1, g = tb({}, side); g.board = Int8Array.from({ length: 81 }, () => rnd(10) < fill ? rnd(2) ? 1 : -1 : 0);
+    const at = (b, x, y) => x < 0 || y < 0 || x > 8 || y > 8 ? null : b[y * 9 + x], want = [];
+    for (let f = 0; f < 81; f++) {
+      if (g.board[f] !== side) continue; const b = Array.from(g.board); b[f] = 0; const seen = new Set([f]), to = new Set();
+      const fly = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(b, x + dx, y + dy) && at(b, x + 2 * dx, y + 2 * dy) === 0) { const t = (y + 2 * dy) * 9 + x + 2 * dx; if (!seen.has(t)) { seen.add(t); to.add(t); fly(x + 2 * dx, y + 2 * dy); } } };
+      fly(f % 9, f / 9 | 0); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(b, f % 9 + dx, (f / 9 | 0) + dy) === 0) to.add(f + dx + 9 * dy);
+      for (const t of to) want.push(t << 7 | f);
+    }
+    const got = g.legal(); assert.deepEqual(got.slice().sort((a, b) => a - b), want.sort((a, b) => a - b), `局面${i}`);
+    for (const m of got) { const p = Tb.path(g.board, m); assert.ok(p[0] === (m & 127) && p.at(-1) === m >> 7); if (p.length > 2) chain++; for (let k = 1; k < p.length; k++) { const d = Math.abs(p[k] - p[k - 1]); if (p.length === 2 && (d === 1 || d === 9)) continue; assert.ok((d === 2 || d === 18) && g.board[(p[k] + p[k - 1]) / 2]); } }
+  }
+  assert.ok(chain > 100, String(chain));
+});
+test('とび将棋: 勝ち・動けない・同じ局面4回・200手', () => {
+  const g = tb({ 0: 'PPPPP....', 1: 'PPP......', 2: '...P.....', 5: 'ttttttttt' }); assert.equal(g.result(), null); g.play(12 << 7 | 21); assert.deepEqual(g.result(), { winner: 1, reason: '9枚とも奥に入った' });
+  assert.deepEqual(tb({ 2: 'PPPPPPPPP', 7: 'ttttt....', 8: 'tttt.....' }).result(), { winner: -1, reason: '9枚とも奥に入った' });
+  assert.deepEqual(tb({ 0: 'Ptt......', 1: 't........', 2: 't........' }).result(), { winner: -1, reason: '動かせる手がない' });
+  const r = new Tb.Tobi(), loop = [63 << 7 | 72, 9 << 7, 72 << 7 | 63, 9]; for (let i = 0; i < 11; i++) { r.play(loop[i % 4]); assert.equal(r.result(), null, String(i)); } r.play(loop[3]); assert.deepEqual(r.result(), { winner: 0, reason: '同じ局面が4回' });
+  const end = o => { const q = tb(o); q.log = Array(Tb.MAXN).fill(0); return q.result(); };
+  assert.equal(end({ 0: 'PP.......', 8: 't........' }).winner, 1); assert.equal(end({ 0: 'P........', 7: 'tt.......' }).winner, -1); assert.equal(end({ 0: 'P........', 8: 't........' }).winner, 0);
+});
+test('とび将棋: こわれた保存でも開く・とちゅうから続く・バッジ・入口', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"cfg":7,"moves":"x","rec":5}', '{"moves":[null,"a",1e9,-1],"rec":[[-1,1.5,"x"]]}']) { const r = Tb.readTobi(t); assert.ok(!r.moves.length && r.rec.length === 5 && r.rec.flat().every(x => x === 0) && r.cfg.level === 0 && r.cfg.me === 1, String(t)); }
+  const g = new Tb.Tobi(); for (let i = 0; i < 6; i++) g.play(g.legal()[i]);
+  const r = Tb.readTobi(JSON.stringify({ cfg: { mode: 'c', level: 3, me: -1 }, moves: g.log, rec: [[1, 2, 3]] })); assert.deepEqual([r.moves, r.cfg, r.rec[0]], [g.log, { mode: 'c', level: 3, me: -1 }, [1, 2, 3]]);
+  assert.deepEqual(Badge.readLog('{"tobi":["4","9",3,"x"]}').tobi, ['4']); assert.deepEqual(Badge.readLog('{"hasami":["1"]}').tobi, []); // 古い記録には項目がない
+  const got = tobi => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ tobi })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got([]), []); assert.deepEqual(got(['2']), ['tobi1']); assert.deepEqual(got(['3']), ['tobi1', 'tobi4']);
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'tobi.html'"));
+});
+test('とび将棋: 思考は反則をしない・勝てる手をのがさない・強いほうが勝つ・にらみ合いで終わらない', () => {
+  let s = 7; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+  for (const lv of [0, 1, 2, 3, 4]) { const g = tb({ 0: 'PPPPP....', 1: 'PPP......', 3: '....P....', 2: '....t....', 5: 'tttttttt.' }); g.play(Tb.think(g, lv, rnd).move); assert.equal(g.result() && g.result().winner, 1, String(lv)); }
+  const two = tb({ 0: 'PPPPPPPP.', 4: '....P....', 7: 'tttttttt.', 6: '........t' }); assert.ok(Tb.think(two, 3, rnd).score < -90000); // 相手の次の勝ちが見える
+  let long = 0, all = 0;
+  for (const [hi, lo, n, over] of [[1, 0, 6], [2, 1, 6], [3, 2, 6], [4, 2, 2, { d: 4 }]]) { // 時間ではなく読む深さで決める
+    let win = 0, lose = 0; s = 7;
+    for (let i = 0; i < n; i++) {
+      const g = new Tb.Tobi(), me = i % 2 ? -1 : 1; let r;
+      while (!(r = g.result())) { const before = g.key(), t = Tb.think(g, g.side === me ? hi : lo, rnd, { ms: 60000, ...(g.side === me ? over : {}) }); assert.equal(g.key(), before); assert.ok(g.legal().includes(t.move)); g.play(t.move); }
+      all++; if (g.log.length >= 160) long++; if (r.winner) r.winner === me ? win++ : lose++;
+    }
+    assert.ok(win > lose && win * 2 >= n, `${hi}対${lo}: ${win}勝${lose}敗`);
+  }
+  assert.ok(long * 10 <= all, `長い対局 ${long}/${all}`);
 });
