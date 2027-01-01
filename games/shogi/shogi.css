@@ -388,3 +388,5 @@ body.mawari{--c:min(10.4vw,56px,6.4dvh);--w:calc(var(--c)*9 + 4px)}
 .read #moves{width:min(100%,520px);margin:8px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(8.6em,1fr));gap:4px;font-size:14px}.read #moves[hidden]{display:none}
 .read #moves li{min-width:0;padding:4px 2px;text-align:center;white-space:nowrap;background:#fffaf0;color:#2c332e;border:1px solid #e6dcc4;border-radius:6px}.read #moves li.done{background:#e9f1ea}.read #moves li.now{background:#2f8a52;color:#fff;font-weight:700}
 :root[data-text=large] .read #moves{font-size:16px}.read #choices button{flex:1 1 20%;white-space:nowrap}.read #choices .no{opacity:1;border-color:#c0432b;color:#a3301a;box-shadow:inset 0 0 0 2px #c0432b}.read #step{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* 盤を見る練習の「詰み」 */
+.eye #kinds button{flex:1 1 40%}.eye .stand[hidden]{display:none}@media(max-height:700px){.eye #kinds button{flex:1 1 20%;padding:6px 2px}.eye #kinds small{display:none}}.eye #yesno button{flex:1;min-height:52px;font-size:17px}

@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const isNode = typeof module !== 'undefined';
-const { Game } = isNode ? require('./engine.js') : root.Shogi;
+const { Game } = isNode ? require('./engine.js') : root.Shogi, Tsume = isNode ? require('./tsume.js') : root.Tsume;
 // 局面のもと: コンピュータどうしの対局。1手を36進数の3文字で書いたもの
 const GAMES = [
   '4oo3a056l36f6ry1dy4zf2a65vo2s34vv1ac4ac16q3sf0el6ks2ds7kd4695kw1av4s93oc6h64d462u1dx3w02ru4362ek37c36g36x4t340n3zk3zl6vr56lgjp4rs4o71nb1oodg04kl5kg33j4l03pu4vi4kl4l42dj33l3306ob57c72v2zj4syjlgexs2a51oo7ye3wz3a6err23023r7v4cyd0as2hd49k3a14pg5oi39z0ns0k2fwmizz2511am15h0ebdxx1ac2521e51cm',
@@ -50,7 +50,8 @@ const EYE_MS = 60000, FINE = 3000; // 時間と、まちがえた時にへる時
 const KINDS = [
   { id: 'fugo', name: '符号', text: '７六はどこ？', goal: 20 },
   { id: 'oute', name: '王手', text: '王手を全部さがす', goal: 6 },
-  { id: 'tada', name: 'ただの駒', text: '安全に取れる駒', goal: 8 }
+  { id: 'tada', name: 'ただの駒', text: '安全に取れる駒', goal: 8 },
+  { id: 'tsumi', name: '詰み', text: 'もう逃げられない？', goal: 12, fine: 8000 }
 ];
 const to = m => m >> 7 & 127, pair = m => m & 16383; // pair: 成る・成らないを分けない「もとの場所と行き先」
 // 王手になる手(成る・成らないは1つに数える)
@@ -67,8 +68,37 @@ function position(i, n) {
   for (let k = 0; k < n; k++) { last = parseInt(s.slice(k * 3, k * 3 + 3), 36); g.play(last); }
   return { g, last };
 }
+// 詰みかどうか: 詰将棋の最後の形(詰み)か、そこから駒を1つだけ変えた形(王手だけれど、受けが少しだけある)。ans は受けの手(行き先ごとに1つ。詰みなら空)
+// 同じ行き先なら、盤の駒を動かす手が先、打つ手はいちばん安い駒
+const ways = g => [...new Map(g.legal().sort((a, b) => (b & 127) - (a & 127)).map(m => [to(m), pair(m)])).values()].sort((a, b) => a - b);
+// 打っても、王手の駒にすぐ取られて詰むだけの合駒か
+const vain = (g, m, c) => { if ((m & 127) < 81) return false; g.make(m); const bad = g.legal().some(x => { if ((x & 127) !== c || to(x) !== to(m)) return false; g.make(x); const end = g.inCheck() && !g.hasLegal(); g.unmake(); return end; }); g.unmake(); return bad; };
+const only = (g, s) => { if (!g.inCheck()) return false; const v = g.board[s]; g.board[s] = 0; const more = g.inCheck(); g.board[s] = v; return !more; }; // 王手をしているのが s の駒だけか
+function finish(used, rnd) {
+  const pick = a => a[rnd() * a.length | 0], P = Tsume.PROBLEMS.filter(p => p[0] < 6), mate = rnd() < .5, far = !mate && rnd() < .3; // 5手詰めまで(長いものは、手順を出すのに時間がかかる)
+  for (let k = 0; ; k++) {
+    const i = rnd() * P.length | 0, id = 't' + i; if (k < 300 && used.has(id)) continue;
+    const p = rnd() < .5 ? P[i] : Tsume.mirror(P[i]), g = Tsume.load(p); let last = 0; for (const m of Tsume.solution(p)) { g.play(m); last = m; }
+    if (g.hand[0].some(Boolean) || !only(g, to(last))) continue; // 攻めの駒が余る形と両王手は出さない
+    if (!mate) {
+      const all = []; g.board.forEach((v, s) => { if (v && Math.abs(v) !== 8 && s !== to(last)) all.push(s); }); const drop = (last & 127) > 80;
+      if (far) { // 打った飛・角・香を玉から遠ざけて、間に駒を入れられる形にする
+        const t = to(last), kg = g.king[1], dr = Math.sign((t / 9 | 0) - (kg / 9 | 0)), dc = Math.sign(t % 9 - kg % 9), v = g.board[t], room = []; if (!drop || ![2, 6, 7].includes(v)) continue;
+        for (let r = (t / 9 | 0) + dr, c = t % 9 + dc; r >= 0 && r < 9 && c >= 0 && c < 9 && !g.board[r * 9 + c]; r += dr, c += dc) room.push(r * 9 + c); if (!room.length) continue;
+        const s = pick(room.slice(0, 3)); g.board[t] = 0; g.board[s] = v; last = 81 + v | s << 7;
+      } else { // 駒を1つ、取りのぞくか、ちがう駒に変える
+        const s = pick(drop ? [...all, to(last)] : all), v = g.board[s], t = Math.abs(v) & 7, side = Math.sign(v), swap = s === to(last) || rnd() < .6; g.hand[1][t]++; g.board[s] = 0;
+        if (swap) { const n = pick([1, 2, 3, 4, 5, 6, 7].filter(x => x !== t && (side > 0 || x < 6) && g.hand[1][x] > 0)), r = side > 0 ? s / 9 | 0 : 8 - (s / 9 | 0); if (!n || n < 3 && r === 0 || n === 3 && r < 2) continue; if (n === 1 && (s === to(last) || g.board.some((x, q) => x === side && q % 9 === s % 9))) continue; g.hand[1][n]--; g.board[s] = n * side; if (s === to(last)) last = 81 + n | s << 7; }
+      }
+      const l = only(g, to(last)) ? ways(g) : []; if (!l.length || l.length > 3 || l.every(m => vain(g, m, to(last)))) continue;
+      if (g.board.filter(Boolean).length < 4) continue; used.add(id); return { g, last, ans: l, view: 1 };
+    }
+    if (g.board.filter(Boolean).length < 4) continue; used.add(id); return { g, last, ans: [], view: 1 };
+  }
+}
 // 問題を1つ作る。used は同じ局面を2回出さないための覚え
 function build(kind, used = new Set(), rnd = Math.random) {
+  if (kind === 'tsumi') return finish(used, rnd);
   for (let k = 0; ; k++) {
     const i = rnd() * GAMES.length | 0, len = GAMES[i].length / 3, n = 16 + (rnd() * (len - 16) | 0), id = i + ':' + n;
     if (k < 600 && used.has(id)) continue;
