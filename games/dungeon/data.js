@@ -394,10 +394,11 @@ const EXT8_FROM = '2027-01-07'; // この日の「今日のダンジョン」か
 const EXT9_FROM = '2027-01-08'; // この日の「今日のダンジョン」から、ふしぎなたまご・ひみつのすごろく・新しい敵と道具が入る。週と月は EXT6 と同じ切りかえ日(まだ始まっていないうちに切りかえた)
 const EXT10_FROM = '2027-01-09'; // この日の「今日のダンジョン」から、えんにちの しゃてき・タイムカプセル・新しい敵と道具が入る。週と月は EXT6 と同じ切りかえ日(まだ始まっていないうちに切りかえた)
 const EXT11_FROM = '2027-01-10', EXT11_WEEK = '2027-01-11', EXT11_MONTH = '2027-02-01'; // この日の「今日のダンジョン」から、いしおし・しりとり・新しい敵と道具が入る。週と月は、もう始まった分を変えないように べつの日
-// 冒険の新しさ(0〜11)。日付つきの冒険は、その日までに公開していた分だけで つくる
-const EXT_DAY = [EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT6_FROM, EXT7_FROM, EXT8_FROM, EXT9_FROM, EXT10_FROM, EXT11_FROM];
+const EXT12_FROM = '2027-01-11', EXT12_WEEK = '2027-01-18', EXT12_MONTH = '2027-03-01'; // ここから ひかるタイル・もじならべが入る
+// 冒険の新しさ(0〜12)。日付つきの冒険は、その日までに公開していた分だけで つくる
+const EXT_DAY = [EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT6_FROM, EXT7_FROM, EXT8_FROM, EXT9_FROM, EXT10_FROM, EXT11_FROM, EXT12_FROM];
 // つぎに ext を増やすときも、week と month は「その週・その月の始まりの日」で切りかえること
-const extOf = (mode, date) => !date || (mode !== 'daily' && mode !== 'week' && mode !== 'month') ? 11 : mode === 'daily' ? EXT_DAY.filter(d => date >= d).length : mode === 'month' ? date >= EXT11_MONTH ? 11 : date >= EXT5_MONTH ? 10 : 4 : date >= EXT11_WEEK ? 11 : date >= EXT5_FROM ? 10 : 4;
+const extOf = (mode, date) => !date || (mode !== 'daily' && mode !== 'week' && mode !== 'month') ? 12 : mode === 'daily' ? EXT_DAY.filter(d => date >= d).length : mode === 'month' ? date >= EXT12_MONTH ? 12 : date >= EXT11_MONTH ? 11 : date >= EXT5_MONTH ? 10 : 4 : date >= EXT12_WEEK ? 12 : date >= EXT11_WEEK ? 11 : date >= EXT5_FROM ? 10 : 4;
 const EVENT = {
   seer: { n:'うらない師', e:'うらない師', a:'いらっしゃい…。水晶玉に 何をたずねるかね？' },
   well: { n:'ねがいの井戸', e:'井戸', a:'お金を投げると、いいことが あるかもしれない。' },
@@ -420,7 +421,18 @@ const EVENT = {
   capsule:{ n:'タイムカプセル', e:'カプセル', ext:10, a:'やわらかい土に、小さな 穴が ほってある。「1つ うめてごらん。4つ 階を おりたころに、いいものに なって とどくよ」' },
   ishi: { n:'いしおしの 部屋', e:'おおいし', ext:11, a:'まるい 大きな石と、床に 光る もよう。「石を おして、もようの上に のせてごらん」' },
   shiri: { n:'しりとり ようせい', e:'しりとり', ext:11, a:'小さな ようせいが ぴょこんと 出てきた。「しりとり しよう！ 3つ つづいたら いいもの あげる」' },
+  tile: { n:'ひかる タイル', e:'ひかるタイル', ext:12, a:'床に 9まいの タイル。ふむと、そこと となりの 明かりが 入れかわる。「ぜんぶ 光らせた者に 宝を」' },
+  moji: { n:'もじならべの 石板', e:'もじ石板', ext:12, a:'「ばらばらの 文字を ならべて、言葉に もどせ。まちがえられるのは 2回まで」' },
 };
+// ひかるタイル(3×3): i を ふむと、そこと 上下左右が 入れかわる。どの形も 解き方は 1通り(おす順番は じゆう)
+const tilePress = (b, i) => b.map((v, k) => k === i || (Math.abs(k - i) === 3) || (Math.abs(k - i) === 1 && (k / 3 | 0) === (i / 3 | 0)) ? 1 - v : v);
+const tileSolve = b => { let r = null; for (let m = 0; m < 512; m++) { const l = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => m >> i & 1); if ((!r || l.length < r.length) && l.reduce(tilePress, b).every(Boolean)) r = l; } return r; }; // ぜんぶ 光らせるのに ふむ所
+// もじならべ: [言葉, ヒント]。まちがえられる回数は MOJIN - 1
+const MOJIN = 3, MOJI = [
+  ['めがね', '目に かけると よく見える'], ['たまご', 'ニワトリが うむ'], ['いちご', '赤くて あまい くだもの'], ['うさぎ', '耳が 長い どうぶつ'], ['つくえ', '勉強を するところ'], ['からす', '黒い 鳥'], ['こたつ', '冬に 足を 入れると あたたかい'], ['はさみ', '紙を きる 道具'], ['とんぼ', '目の 大きい 虫。秋に とぶ'], ['かえる', 'ケロケロ 鳴く'],
+  ['ひまわり', '夏に さく 黄色い花'], ['にわとり', '朝に コケコッコー'], ['たけのこ', '春に 竹やぶから 出てくる'], ['ふうせん', 'ふくらませて あそぶ'], ['えんぴつ', '字を 書く 道具'], ['てぶくろ', '寒い日に 手に はめる'], ['かみなり', '空で ゴロゴロ 鳴る'], ['おにぎり', 'ごはんを にぎった 食べもの'], ['ながぐつ', '雨の日に はく'], ['のこぎり', '木を きる 道具'],
+  ['かたつむり', 'からを せおって ゆっくり歩く'], ['ゆきだるま', '雪の玉を 2つ 重ねる'], ['れいぞうこ', '食べものを ひやす 箱'], ['せんたくき', '服を あらう 機械'], ['すべりだい', '公園に ある。すべって あそぶ'], ['かぶとむし', '大きな つのの 虫'], ['さつまいも', '秋に ほる。やくと あまい']
+];
 const BABY = ['mouse', 'cat', 'frog', 'chick', 'mush', 'crab', 'owl', 'snail', 'monkey', 'soap']; // まいごの子の正体(その階に合うものだけ)
 // ふしぎなたまご。色で なにが かえるかが決まる。階を EGGN 回おりると かえる
 const EGG = { r:{ id:'hdrag', n:'赤い たまご', d:'ほんのり あつい。たたかうのが 好きな子が いそう' }, b:{ id:'hdrop', n:'青い たまご', d:'ひんやり やさしい。けがを なおしてくれる子が いそう' }, y:{ id:'hstar', n:'黄色い たまご', d:'ときどき 光る。おとしものを さがす子が いそう' } }, EGGN = 3;
@@ -1053,6 +1065,8 @@ const STAMP = [
   { id:'tsumi5', e:'つみきタワー', n:'つみき くずし', d:'つみきタワーを 合計5匹 たおす', v:5, f:m => Math.max(0, ((m.met || {}).tsumi || 0) - 1) },
   { id:'kasa',   e:'かけら', n:'黄色い かさ', d:'「黄色い かさ」を 5話ぜんぶ読む', v:5, f:m => ['m46','m47','m48','m49','m50'].filter(k => (m.memo || {})[k]).length },
   { id:'got125', e:'けんだま', n:'どうぐはかせ 伝説', d:'道具125種類を手に入れる', v:125, f:m => Object.keys(m.got || {}).length },
+  { id:'tile3',  e:'ひかるタイル', n:'明かりの 名人', d:'ひかる タイルを、合計3回 ぜんぶ 光らせる', v:3, f:m => (m.more || {}).tile },
+  { id:'moji3',  e:'もじ石板', n:'ことばの 名人', d:'もじならべの 石板を、合計3回 とく', v:3, f:m => (m.more || {}).moji },
   { id:'memo45', e:'ふうりん', n:'おもいでの 本だな', d:'おもいでのかけらを 45話 読む', v:45, f:m => Object.keys(m.memo || {}).length },
   { id:'boss10', e:'あした雲', n:'また あした', d:'しらない明日をたおす', v:1, f:m => downs(m, 'b10') },
 ];
@@ -1140,6 +1154,6 @@ const DOJO = [
     map:['#######', '#@..a.#', '#...b.#', '#.....#', '#######'] },
 ];
 const TALLY = ['quest', 'event', 'chest', 'brew', 'goal', 'perk', 'pet', 'week', 'month', 'quiz', 'coin']; // 冒険ごとに数えて、積み重ねに足すもの
-root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT5_MONTH, EXT6_FROM, EXT7_FROM, EXT8_FROM, EXT9_FROM, EXT10_FROM, EXT11_FROM, EXT11_WEEK, EXT11_MONTH, extOf, SHIRI, SHIRIN, QUIZ10, SHOT, SHOTN, CAPN, JANKEN, QUIZ9, EGG, EGGN, SUGO, SUGOD, SUGON, SHELF, QUIZ8, QUIZ7, QUEST7, QUIZ, QUIZ4, QUIZ5, QUIZ6, QUEST5, QUEST6, CARD, DOJO, bossAt, PAINT, PAINT2, SEAFAV, shinyN, POST, PAY, postOf, FURN, ROOMW, ROOMF, BABY, WARA, CROP, cropAge, JOB, jobLv, JOBGET, JOBITEM, SEAITEM, seaKeys, COMBO, COMBO_K, combosOf, WEEK, MONTH, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, PERK, HEART, heartOf, PALSAY, scoreParts, SEASON, seasonOf, RECIPE, brewOf, LAND, landAt, MEAL, TALLY, teamLv, PAL, palOf, GIFT, GOAL, GOAL2, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
+root.DungeonData = { MON, ITEM, ABN, CLS, TRAP, COLOR, WORD, WOOD, STORY, TWIST, SPELL, QUEST, EVENT, EXT_FROM, EXT2_FROM, EXT3_FROM, EXT4_FROM, EXT5_FROM, EXT5_MONTH, EXT6_FROM, EXT7_FROM, EXT8_FROM, EXT9_FROM, EXT10_FROM, EXT11_FROM, EXT11_WEEK, EXT11_MONTH, EXT12_FROM, EXT12_WEEK, EXT12_MONTH, tilePress, tileSolve, MOJI, MOJIN, extOf, SHIRI, SHIRIN, QUIZ10, SHOT, SHOTN, CAPN, JANKEN, QUIZ9, EGG, EGGN, SUGO, SUGOD, SUGON, SHELF, QUIZ8, QUIZ7, QUEST7, QUIZ, QUIZ4, QUIZ5, QUIZ6, QUEST5, QUEST6, CARD, DOJO, bossAt, PAINT, PAINT2, SEAFAV, shinyN, POST, PAY, postOf, FURN, ROOMW, ROOMF, BABY, WARA, CROP, cropAge, JOB, jobLv, JOBGET, JOBITEM, SEAITEM, seaKeys, COMBO, COMBO_K, combosOf, WEEK, MONTH, RULES, isFair, startOf, ruleOf, MEMO, SMITH, smithOf, ENGRAVE, LUCK, FISH, PERK, HEART, heartOf, PALSAY, scoreParts, SEASON, seasonOf, RECIPE, brewOf, LAND, landAt, MEAL, TALLY, teamLv, PAL, palOf, GIFT, GOAL, GOAL2, goalOf, CHEER, cheerKind, whereOf, STAMP, stampsOf, TEAM };
 if (typeof module !== 'undefined') module.exports = root.DungeonData;
 })(typeof window !== 'undefined' ? window : globalThis);
