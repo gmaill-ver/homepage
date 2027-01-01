@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], hansoku: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], hansoku: [], annan: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 84);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 86);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1945,4 +1945,142 @@ test('反則: こわれた保存・バッジ・入口・見た目がほかにも
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('下に「反則の見分け」も'));
   assert.ok(readFileSync(dir + 'words.html', 'utf8').includes('href="learn.html">はじめて</a>'));
   for (const f of ['hansoku.html', 'hansoku.js']) assert.ok(!readFileSync(dir + f, 'utf8').includes('橙'), f);
+});
+
+/* ---- バッチ65: 安南将棋 ---- */
+const An = require(dir + 'annan.js');
+// 局面をつくる: pieces = [[マス, 駒], ...]
+const annan = (pieces, side = 1, hands = [{}, {}]) => { const board = new Array(81).fill(0); for (const [sq, p] of pieces) board[sq] = p; return new An.Annan([], { board, side, hand: hands.map(h => Array.from({ length: 8 }, (_, t) => h[t] || 0)) }); };
+const goes = (g, f) => g.legal().filter(m => (m & 127) === f && !(m >> 14)).map(m => m >> 7 & 127).sort((a, b) => a - b), list = (...a) => a.sort((x, y) => x - y);
+const KK = [[at(5, 9), 8], [at(5, 1), -8]];
+// 照合用の素朴な作り: 盤は [段][筋] の表で、動きは (前, よこ) の組。玉が取られるかは、相手の全部の行き先を並べて調べる
+const plain = (() => {
+  const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], gold = [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, 0]];
+  const one = { 1: [[1, 0]], 3: [[2, -1], [2, 1]], 4: [[1, -1], [1, 0], [1, 1], [-1, -1], [-1, 1]], 5: gold, 8: around, 9: gold, 10: gold, 11: gold, 12: gold, 14: around.slice(0, 4), 15: around.slice(4) };
+  const far = { 2: [[1, 0]], 6: around.slice(4), 7: around.slice(0, 4), 14: around.slice(4), 15: around.slice(0, 4) };
+  const on = (r, c) => r >= 0 && r < 9 && c >= 0 && c < 9;
+  const reach = (b, r, c) => { // (r, c) の駒が行けるマス
+    const p = b[r][c], s = Math.sign(p), behind = on(r + s, c) ? b[r + s][c] : 0, t = Math.abs(behind * s > 0 ? behind : p), out = [];
+    for (const [f, x] of one[t] || []) { const y = r - f * s, z = c + x; if (on(y, z) && b[y][z] * s <= 0) out.push([y, z]); }
+    for (const [f, x] of far[t] || []) for (let y = r - f * s, z = c + x; on(y, z) && b[y][z] * s <= 0; y -= f * s, z += x) { out.push([y, z]); if (b[y][z]) break; }
+    return out;
+  };
+  const checked = (b, s) => b.some((row, r) => row.some((p, c) => p * s < 0 && reach(b, r, c).some(([y, z]) => b[y][z] === 8 * s)));
+  function moves(b, hand, s, drops = true) { // 反則でない手を、engine と同じ整数で
+    const out = [], zone = r => s > 0 ? r < 3 : r > 5;
+    const tryIt = (m, fr, to, piece) => {
+      const n = b.map(row => [...row]); if (fr) n[fr[0]][fr[1]] = 0; n[to[0]][to[1]] = piece;
+      if (checked(n, s)) return;
+      if (drops && !fr && Math.abs(piece) === 1 && checked(n, -s) && !moves(n, hand.map((h, i) => i === (s > 0 ? 0 : 1) ? h.map((v, t) => t === 1 ? v - 1 : v) : [...h]), -s).length) return; // 打ち歩詰め
+      out.push(m);
+    };
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+      const p = b[r][c]; if (p * s <= 0) continue;
+      for (const [y, z] of reach(b, r, c)) {
+        const m = r * 9 + c | (y * 9 + z) << 7, t = Math.abs(p);
+        tryIt(m, [r, c], [y, z], p); if (t <= 7 && t !== 5 && (zone(r) || zone(y))) tryIt(m | 1 << 14, [r, c], [y, z], p + 8 * s);
+      }
+    }
+    for (let t = 1; t <= 7; t++) if (hand[s > 0 ? 0 : 1][t]) for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (!b[r][c] && !(t === 1 && b.some(row => row[c] === s))) tryIt(81 + t | (r * 9 + c) << 7, null, [r, c], t * s);
+    return out;
+  }
+  return { checked, moves: g => moves(Array.from({ length: 9 }, (_, r) => [...g.board.slice(r * 9, r * 9 + 9)]), g.hand.map(h => [...h]), g.side), inCheck: g => checked(Array.from({ length: 9 }, (_, r) => [...g.board.slice(r * 9, r * 9 + 9)]), g.side) };
+})();
+
+test('安南: はじめの並びと、うしろの味方の駒の動きになること', () => {
+  const g = new An.Annan();
+  for (const [f, r, p] of [[8, 6, 1], [2, 6, 1], [8, 4, -1], [2, 4, -1], [7, 7, 1], [8, 8, 6], [2, 8, 7]]) assert.equal(g.board[at(f, r)], p, `${f}${r}`);
+  for (const [f, r] of [[8, 7], [2, 7], [8, 3], [2, 3]]) assert.equal(g.board[at(f, r)], 0);
+  assert.equal(g.board.filter(Boolean).length, 40);
+  assert.equal(g.moveType(at(2, 6)), 1); assert.equal(g.moveType(at(8, 8)), 3); assert.equal(g.moveType(at(2, 8)), 3); // 角と飛は、うしろの桂の動き
+  // 歩のうしろに飛: 飛の動き。そのまた後ろや、相手の駒は借りない
+  let x = annan([...KK, [at(2, 5), 1], [at(2, 6), 7], [at(2, 7), 6]]);
+  assert.equal(x.moveType(at(2, 5)), 7); assert.equal(x.moveType(at(2, 6)), 6); assert.ok(goes(x, at(2, 5)).includes(at(2, 1)) && goes(x, at(2, 5)).includes(at(9, 5)));
+  x = annan([...KK, [at(2, 5), 1], [at(2, 6), -7]]); assert.equal(x.moveType(at(2, 5)), 1); assert.deepEqual(goes(x, at(2, 5)), [at(2, 4)]);
+  // 後手は向きが反対: うしろは上の段
+  x = annan([...KK, [at(3, 5), -1], [at(3, 4), -5]], -1); assert.deepEqual(goes(x, at(3, 5)), list(at(4, 6), at(3, 6), at(2, 6), at(4, 5), at(2, 5))); // 下がる先には金がいる
+  // 玉も借りる。成った駒の動きも借りる
+  x = annan([[at(5, 5), 8], [at(5, 6), 3], [at(1, 1), -8]]); assert.deepEqual(goes(x, at(5, 5)), list(at(6, 3), at(4, 3)));
+  x = annan([...KK, [at(9, 5), 1], [at(9, 6), 15]]); assert.equal(x.moveType(at(9, 5)), 15);
+  // 取ると、本当の駒が持ち駒になる
+  x = annan([...KK, [at(2, 5), -1], [at(2, 4), -7], [at(2, 7), 7]]); x.play(mv(at(2, 7), at(2, 5))); assert.equal(x.hand[0][1], 1); assert.equal(x.hand[0][7], 0);
+});
+
+test('安南: 王手・詰み・反則(二歩は打つ時だけ・打ち歩詰め)・行き所・成り', () => {
+  // 歩のうしろの飛で、遠くから王手。うしろの飛を取れば防げる
+  let g = annan([...KK, [at(5, 5), 1], [at(5, 6), 7], [at(9, 6), -7]], -1);
+  assert.ok(g.inCheck()); assert.ok(g.legal().includes(mv(at(9, 6), at(5, 6))));
+  // 二歩は打てないが、歩が横に動いて2枚になるのはよい
+  g = annan([...KK, [at(3, 5), 1], [at(3, 6), 5], [at(4, 7), 1]], 1, [{ 1: 1 }, {}]);
+  assert.ok(g.legal().includes(mv(at(3, 5), at(4, 5)))); assert.ok(!g.legal().includes(drop(1, at(3, 3))) && g.legal().includes(drop(1, at(2, 3))));
+  // 打ち歩詰め: 歩を打って詰ますのは反則。同じ形でも金なら打てる
+  const mate = [[at(1, 1), -8], [at(2, 1), -2], [at(9, 9), 8], [at(1, 3), 5]];
+  g = annan(mate, 1, [{ 1: 1, 5: 1 }, {}]);
+  assert.ok(g.pseudo().includes(drop(1, at(1, 2))) && !g.legal().includes(drop(1, at(1, 2)))); assert.ok(g.legal().includes(drop(5, at(1, 2))));
+  g.play(drop(5, at(1, 2))); assert.deepEqual(g.result(), { winner: 1, reason: '詰み' });
+  // 王手でなくても、指せる手がなければ負け
+  g = annan([[at(1, 1), -8], [at(2, 3), 7], [at(9, 9), 8], [at(3, 2), 7]], -1); assert.deepEqual([g.inCheck(), g.result()], [false, { winner: 1, reason: '指せる手がない' }]);
+  // いちばん奥でも、成らなくてよく、打てる
+  g = annan([...KK, [at(9, 2), 1], [at(8, 3), 3]], 1, [{ 1: 1, 2: 1, 3: 1 }, {}]);
+  const l = g.legal(); assert.ok(l.includes(mv(at(9, 2), at(9, 1))) && l.includes(mv(at(9, 2), at(9, 1), true)));
+  for (const t of [1, 2, 3]) assert.ok(l.includes(drop(t, at(1, 1))), String(t));
+  // 金と玉は成れない。借りた動きでも、成れるかは本当の駒
+  g = annan([...KK, [at(9, 4), 5], [at(9, 5), 7]]); assert.ok(g.legal().every(m => (m & 127) !== at(9, 4) || !(m >> 14)));
+  g = annan([...KK, [at(9, 4), 1], [at(9, 5), 5]]); assert.ok(g.legal().includes(mv(at(9, 4), at(8, 3), true)));
+});
+
+test('安南: 千日手は引き分け・王手をかけ続けた側は負け・手数の上限', () => {
+  const again = (g, l) => { for (let i = 0; i < 12 && !g.result(); i++) g.play(l[i % l.length]); return g.result(); };
+  assert.deepEqual(again(new An.Annan(), [mv(at(5, 9), at(5, 8)), mv(at(5, 1), at(5, 2)), mv(at(5, 8), at(5, 9)), mv(at(5, 2), at(5, 1))]), { winner: 0, reason: '千日手' });
+  const g = annan([[at(1, 1), -8], [at(2, 5), 7], [at(9, 9), 8]], -1);
+  g.play(mv(at(1, 1), at(1, 2)));
+  assert.deepEqual(again(g, [mv(at(2, 5), at(1, 5)), mv(at(1, 2), at(2, 1)), mv(at(1, 5), at(2, 5)), mv(at(2, 1), at(1, 2))]), { winner: -1, reason: '連続王手の千日手' });
+  const h = new An.Annan(); h.log.length = An.MAXN; assert.deepEqual(h.result(), { winner: 0, reason: '手数が長いため' });
+});
+
+test('安南: 指せる手が、別の素朴な作り方と同じ(でたらめな対局の全部の局面)', () => {
+  let n = 0, checks = 0, drops = 0;
+  for (let game = 0; game < 40; game++) {
+    const g = new An.Annan();
+    for (let i = 0; i < 120; i++) {
+      const got = g.legal().sort((a, b) => a - b);
+      assert.deepEqual(got, plain.moves(g).sort((a, b) => a - b), `対局${game} ${i}手目 ${g.log}`); assert.equal(g.inCheck(), plain.inCheck(g));
+      n++; if (g.inCheck()) checks++; if (got.some(m => (m & 127) > 80)) drops++;
+      if (g.result()) break;
+      const caps = got.filter(m => (m & 127) < 81 && g.board[m >> 7 & 127]);
+      g.play(caps.length && rnd(2) ? caps[rnd(caps.length)] : got[rnd(got.length)]);
+    }
+  }
+  assert.ok(n > 2000 && checks > 50 && drops > 500, `${n} ${checks} ${drops}`);
+  // 手を戻すと、元の形と同じになる
+  const g = new An.Annan(); for (let i = 0; i < 40 && !g.result(); i++) { const l = g.legal(); g.play(l[rnd(l.length)]); }
+  const before = [snap(g), g.key()]; for (const m of g.legal()) { g.make(m); g.unmake(); assert.deepEqual([snap(g), g.key()], before); }
+});
+
+test('安南: 思考は反則をしない・1手の詰みを指す・強いほうが勝つ', () => {
+  let r = 7; const rand = () => (r = r * 48271 % 2147483647) / 2147483647, fast = { ms: Infinity };
+  const g = annan([[at(1, 1), -8], [at(2, 1), -2], [at(9, 9), 8], [at(1, 3), 5]], 1, [{ 5: 1 }, {}]);
+  for (const level of [1, 2]) { const m = An.think(g, level, rand, { ...fast, d: 2 }).move; g.make(m); assert.ok(g.inCheck() && !g.hasLegal(), `強さ${level}`); g.unmake(); }
+  assert.equal(An.think(annan([[at(1, 1), -8], [at(2, 3), 7], [at(9, 9), 8], [at(3, 2), 7]], -1), 1, rand).move, 0);
+  let wins = 0;
+  for (let i = 0; i < 6; i++) {
+    const x = new An.Annan(), strong = i % 2 ? -1 : 1;
+    while (!x.result()) { const m = An.think(x, x.side === strong ? 1 : 0, rand, { ...fast, d: x.side === strong ? 2 : 1 }).move; assert.ok(x.legal().includes(m)); x.play(m); }
+    if (x.result().winner === strong) wins++;
+  }
+  assert.ok(wins >= 5, `${wins}/6`);
+});
+
+test('安南: こわれた保存でも開く・とちゅうから続く・バッジ・入口・説明', () => {
+  for (const t of [null, '', '{', '5', '[]', '{"cfg":{"level":9},"moves":[1,2],"rec":5}']) { const s = An.readAnnan(t); assert.deepEqual([s.cfg, s.moves, s.rec], [{ mode: 'c', level: 0, me: 1 }, [], [[0, 0, 0], [0, 0, 0], [0, 0, 0]]]); }
+  const g = new An.Annan(); for (let i = 0; i < 6; i++) g.play(g.legal()[0]);
+  const s = An.readAnnan(JSON.stringify({ cfg: { mode: '2', level: 2, me: -1 }, moves: [...g.log, 12345], counted: true, rec: [[1, 2, 3]] }));
+  assert.deepEqual([s.cfg, s.moves, s.counted, s.rec[0]], [{ mode: '2', level: 2, me: -1 }, g.log, false, [1, 2, 3]]);
+  assert.deepEqual(Badge.readLog('{"annan":["2","9",1]}').annan, ['2']);
+  const got = annan => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ annan })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got([]), []); assert.deepEqual(got(['0']), ['annan1']); assert.deepEqual(got(['2']), ['annan1', 'annan3']);
+  assert.ok(readFileSync(dir + 'oute.html', 'utf8').includes('href="annan.html"')); assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('下に「安南将棋」も'));
+  const h = readFileSync(dir + 'annan.html', 'utf8');
+  for (const w of ['すぐうしろ', '2筋と8筋の歩を1つ前', '王手', '詰み', '指せる手がなくなったら負け', '二歩は打つ時だけ', '打ち歩詰め', '成らなくてかまいません', '王手をかけた側の負け', '「千日手」で引き分け', '連続王手の千日手', "ShogiUI.settingButton($('look')", "new Worker('annan.js')"]) assert.ok(h.includes(w), w);
+  assert.ok(readFileSync(dir + 'shogi.css', 'utf8').includes('.annan .sq .as'));
 });

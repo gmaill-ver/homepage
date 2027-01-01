@@ -444,3 +444,8 @@ body.meguri{--c:min(calc(92vw/var(--n,5)),72px,calc(56dvh/var(--n,5)));--w:calc(
 .hansoku #board .sq.mato,.hansoku .stand .h.mato{box-shadow:inset 0 0 0 4px #e08a00}.hansoku #board .sq.saki{box-shadow:inset 0 0 0 4px #e08a00;background:#fff0a8}.hansoku #board .sq.why{box-shadow:inset 0 0 0 4px #c0432b}
 .hansoku #choices button{flex:1;min-width:0;min-height:56px;font-size:17px}:root[data-text=large] .hansoku #choices button{font-size:19px}
 .hansoku #why{box-sizing:border-box;padding:8px 10px;border:1px solid #8fbf98;border-radius:8px;width:min(100%,520px);margin:8px 0 0;font-size:15px;line-height:1.6}:root[data-text=large] .hansoku #why{font-size:17px}.hansoku #why[hidden]{display:none}
+/* 安南将棋: 借りた動きの字。自分の駒は右下、相手の駒は左上(うしろ側) */
+.annan .sq .as{position:absolute;right:0;bottom:0;z-index:2;font-style:normal;font-weight:700;font-size:calc(var(--c)*.34);line-height:1.1;padding:0 1px;border-radius:3px;background:#2f5d86;color:#fff;pointer-events:none}
+.annan .sq .as.op{right:auto;bottom:auto;left:0;top:0;background:#7a4a2a}
+.annan .box label[hidden]{display:none}
+.annan p.note{width:min(100%,520px);margin:4px 0}
