@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], hansoku: [], annan: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], hansoku: [], katachi: [], annan: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 86);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 88);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -2083,4 +2083,63 @@ test('安南: こわれた保存でも開く・とちゅうから続く・バッ
   const h = readFileSync(dir + 'annan.html', 'utf8');
   for (const w of ['すぐうしろ', '2筋と8筋の歩を1つ前', '王手', '詰み', '指せる手がなくなったら負け', '二歩は打つ時だけ', '打ち歩詰め', '成らなくてかまいません', '王手をかけた側の負け', '「千日手」で引き分け', '連続王手の千日手', "ShogiUI.settingButton($('look')", "new Worker('annan.js')"]) assert.ok(h.includes(w), w);
   assert.ok(readFileSync(dir + 'shogi.css', 'utf8').includes('.annan .sq .as'));
+});
+
+/* ---- バッチ67: 詰みの形ずかん ---- */
+const Kt = require('../../games/shogi/katachi.js');
+const ktEach = fn => { for (const id of Kt.IDS) Kt.DATA[id].forEach((text, i) => { for (const flip of [false, true]) fn(Kt.build(id, i, flip), `${id} ${i} ${flip} ${text}`); }); };
+// engine.js の指せる手を全部ためして、指すと詰みになる手
+const ktMates = g => g.legal().filter(m => { g.make(m); const y = g.inCheck() && g.legal().length === 0; g.unmake(); return y; });
+test('詰みの形: 全問で詰む手は正解の1つだけで、その手はその形だけに当てはまる', () => {
+  assert.deepEqual(Object.keys(Kt.DATA), Kt.IDS);
+  for (const id of Kt.IDS) assert.equal(Kt.DATA[id].length, 3, id);
+  ktEach((q, say) => {
+    const g = Kt.game(q);
+    assert.deepEqual(ktMates(g), [q.m], say);
+    assert.deepEqual(Kt.shapesOf(g, q.m), [q.id], say);
+    assert.equal(Kt.after(q).result().reason, '詰み', say);
+  });
+});
+test('詰みの形: 名前のとおりの場所と駒(shapesOf を使わず、盤を別に調べる)', () => {
+  ktEach((q, say) => {
+    const g = Kt.game(q), f = q.m & 127, t = q.m >> 7 & 127, k = g.king[1], dr = (t / 9 | 0) - (k / 9 | 0), dc = Math.abs(t % 9 - k % 9), a = Kt.after(q), chk = checkers(a);
+    const GOLD = { atama: [1, 0], hara: [0, 1], shiri: [-1, 0], kata: [1, 1] }[q.id];
+    if (GOLD) { assert.equal(f, 81 + 5, say); assert.deepEqual([dr, dc], GOLD, say); assert.deepEqual(chk, [t], say); }
+    if (q.id === 'ikken') { assert.deepEqual(chk, [t], say); assert.equal(a.board[t], 15, say); assert.deepEqual([Math.abs(dr), dc].sort(), [0, 2], say); assert.equal(a.board[(t + k) / 2], 0, say); assert.equal(q.hand[1].some(Boolean), false, say); }
+    if (q.id === 'ryou') assert.equal(chk.length, 2, say);
+    if (q.id === 'tsuki') assert.ok(f < 81 && g.board[f] === 1 && t === f - 9 && !(q.m >> 14), say);
+    if (q.id === 'setchin') assert.ok([0, 8].includes(k / 9 | 0) && [0, 8].includes(k % 9), say);
+    if (q.id === 'miyako') assert.equal(k, at(5, 5), say);
+  });
+});
+test('詰みの形: どう指したかを知らなくても、図がほかの形に見えない(最後に指した金の場所)', () => {
+  ktEach((q, say) => {
+    const a = Kt.after(q), t = q.m >> 7 & 127, k = a.king[1], dr = (t / 9 | 0) - (k / 9 | 0), dc = Math.abs(t % 9 - k % 9);
+    if (a.board[t] === 5 && Math.abs(dr) <= 1 && dc <= 1) assert.equal(q.id, { '1,0': 'atama', '0,1': 'hara', '-1,0': 'shiri', '1,1': 'kata' }[[dr, dc]], say);
+  });
+});
+test('詰みの形: 局面はありうる形で、いらない駒がない', () => {
+  const MANY = [0, 18, 4, 4, 4, 4, 2, 2];
+  ktEach((q, say) => {
+    const b = [...q.b]; assert.equal(b.filter(v => v === -8).length, 1, say); assert.ok(!b.includes(8), say); assert.ok(!Kt.game(q).inCheck(-1), say);
+    const n = q.hand[0].slice();
+    b.forEach((v, j) => { const t = Math.abs(v); if (!v || t === 8) return; n[t & 7]++; const r = v > 0 ? j / 9 | 0 : 8 - (j / 9 | 0); assert.ok(!((t < 3 && r === 0) || (t === 3 && r < 2)), say); if (t === 1) assert.equal(b.filter((x, k) => x === v && k % 9 === j % 9).length, 1, say); });
+    n.forEach((v, t) => assert.ok(v <= MANY[t], say));
+    // どの駒を1枚取りのぞいても、同じ形の問題ではなくなる
+    const same = p => { const g = Kt.game(p), m = ktMates(g); return m.length === 1 && Kt.shapesOf(g, m[0]).join() === q.id; };
+    b.forEach((v, j) => { if (v && v !== -8) { const c = Int8Array.from(q.b); c[j] = 0; assert.ok(!same({ ...q, b: c }), say + ' ' + j); } });
+  });
+});
+test('詰みの形: クイズは10問で全部の形が出て、答えは選ぶ中に1つだけ。保存・バッジ・入口', () => {
+  for (let i = 0; i < 200; i++) {
+    const o = Kt.order(); assert.equal(o.length, Kt.TEN); assert.equal(new Set(o.map(x => x.id)).size, Kt.IDS.length); assert.equal(new Set(o.map(x => x.id + x.i)).size, Kt.TEN);
+    for (const x of o) { assert.equal(new Set(x.choices).size, Kt.CHOICES); assert.equal(x.choices.filter(c => c === x.id).length, 1); const q = Kt.build(x.id, x.i, x.flip); assert.deepEqual(x.choices.filter(c => Kt.shapesOf(Kt.game(q), q.m).includes(c)), [x.id]); }
+  }
+  for (const t of [null, '', '{', '5', '[]', 'null', '{"got":5,"best":99}', '{"got":["x"],"best":-1}']) assert.deepEqual(Kt.readKatachi(t), { got: [], best: 0 });
+  assert.deepEqual(Kt.readKatachi('{"got":["miyako","atama","atama"],"best":7}'), { got: ['atama', 'miyako'], best: 7 });
+  const got = katachi => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ katachi })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got(Kt.IDS.slice(1).concat('x')), []); assert.deepEqual(got(Kt.IDS), ['katachi9']); assert.deepEqual(got(['q']), ['katachiq']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 詰みの形ずかん */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.katachi'), 'ほかのページに効く ' + y);
+  assert.ok(readFileSync(dir + 'tsume.html', 'utf8').includes('href="katachi.html"'));
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('詰みの形ずかん'));
 });

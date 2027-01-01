@@ -449,3 +449,8 @@ body.meguri{--c:min(calc(92vw/var(--n,5)),72px,calc(56dvh/var(--n,5)));--w:calc(
 .annan .sq .as.op{right:auto;bottom:auto;left:0;top:0;background:#7a4a2a}
 .annan .box label[hidden]{display:none}
 .annan p.note{width:min(100%,520px);margin:4px 0}
+/* 詰みの形ずかん */
+.katachi #cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(100%,520px);margin:8px 0}.katachi #cards[hidden],.katachi #zukan[hidden],.katachi #play[hidden],.katachi #choices[hidden],.katachi .row[hidden]{display:none}.katachi #zukan,.katachi #play{display:flex;flex-direction:column;align-items:center;width:100%}
+.katachi #cards button{min-width:0;min-height:64px;padding:6px 2px;font-size:16px;line-height:1.35}.katachi #cards small{display:block;font-size:11px}.katachi #cards button.got{background:#e4f2e6;border-color:#4d9a5c}
+.katachi .stand .who{font-size:14px}.katachi #msg{min-height:52px;line-height:1.4;display:flex;align-items:center;justify-content:center}.katachi #choices button{flex:1;min-width:0;min-height:52px;padding-left:1px;padding-right:1px;font-size:16px;white-space:nowrap}
+.katachi #about{box-sizing:border-box;padding:8px 10px;border:1px solid #8fbf98;border-radius:8px;width:min(100%,520px);margin:8px 0 0;font-size:15px;line-height:1.6}:root[data-text=large] .katachi #about{font-size:17px}.katachi #about[hidden]{display:none}
