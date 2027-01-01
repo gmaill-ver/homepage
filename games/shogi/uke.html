@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>王手の受け方</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory uke">
+<nav><a href="./">← 将棋</a><h1>王手の受け方</h1><span id="info"></span></nav>
+<div class="tabs row" id="modes" role="group" aria-label="むずかしさ"></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top" style="display:none"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div class="row" id="choices" role="group" aria-label="できる受け方"></div>
+<div id="result" hidden></div>
+<div class="row"><button class="go" id="go"></button></div>
+<div class="row"><button id="how">受け方の決まり</button><button id="look">設定</button></div>
+<div class="panel"><b>10問でいちばん多く正解した数</b><div id="best" class="phases"></div><p class="note">あなたは▲（下の側）です。あなたの玉に王手がかかっています。「玉が逃げる」「間に駒を入れる」「王手の駒を取る」のうち、できるものを全部えらんで「答える」を押します。どれもできない時は、何もえらばずに押します。</p><p class="note">答えのあと、下の受け方の行を押すと、動く先のマスが盤に出ます。むずかしさをかえると、1問目からになります。時間の制限はありません。10問を終えると、この端末の中だけに記録が残ります。</p></div>
+<div class="row"><a class="btn" href="next.html">次の一手</a><a class="btn" href="eye.html">盤を見る練習</a></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="uke.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { TEN, LEVELS, WAYS, game, solve, reason, build, order, names, readUke } = ShogiUke, KEY = 'shogi-uke';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readUke(t); };
+// state: play=考え中 wait=答えを見ている end=10問終わり。picked はえらんだ受け方の足し算、shown は盤に出している受け方
+let level = 0, list = order(), n = 0, good = 0, q, g, s, state = 'play', picked = 0, shown = -1, since = 0, note = '';
+const HOLD = 500, calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで先へ進まないように)
+const word = w => w[1] + w[2], SHORT = { 1: '逃げる', 2: '間に入れる', 4: '取る' };
+function open(quiet) { q = build(level, list[n]); g = game(q); s = solve(g); picked = 0; shown = -1; state = 'play'; since = Date.now(); render(); if (!quiet) $('choices').children[0].focus({ preventScroll: true }); }
+function begin(k) { level = k; list = order(); n = good = 0; $('flash').classList.remove('go'); open(); }
+function toggle(i) { if (state !== 'play' || !calm()) return; picked ^= WAYS[i][0]; render(); $('choices').children[i].focus({ preventScroll: true }); }
+function answer() {
+  state = 'wait'; since = Date.now(); const ok = picked === q.ans; if (ok) good++;
+  note = (ok ? '正解です。' : 'ちがいました。') + (q.ans ? `できるのは、${WAYS.filter(w => q.ans & w[0]).map(w => SHORT[w[0]]).join('・')}` : 'どれもできないので、詰みです'); ShogiUI.play(ok ? 'check' : 'lose'); render(); $('go').focus({ preventScroll: true });
+}
+function finish() {
+  state = 'end'; since = Date.now(); const v = stored(), record = good > v.best[level]; if (record) { v.best[level] = good; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  note = `10問中 ${good}問正解しました${record ? '。新記録です' : ''}`; ShogiUI.play(good ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  ShogiBadge.note(good === TEN ? { uke: String(level) } : {}); render(); $('go').focus({ preventScroll: true });
+}
+// 答えのあとの、受け方1つ分の行。できる時は押すと、動く先が盤に出る
+function line(w, i) {
+  const moves = s.moves[i], yes = moves.length > 0, ok = !(picked & w[0]) === !(q.ans & w[0]), d = make(yes ? 'button' : 'div', 'way ' + (yes ? 'yes' : 'not') + (ok ? '' : ' miss'));
+  const all = names(g, moves), text = yes ? `例：${all.slice(0, 3).join('、')}${all.length > 3 ? ' など' : ''}` : reason(g, s, i);
+  d.append(make('b', '', `${word(w)}：${yes ? `できる（${moves.length}手）` : 'できない'}`), make('span', '', text));
+  if (!ok) d.append(make('em', '', yes ? 'ここは、えらぶのが正解でした' : 'ここは、えらばないのが正解でした'));
+  if (yes) { d.setAttribute('aria-pressed', i === shown); d.onclick = () => { if (!calm()) return; shown = shown === i ? -1 : i; render(); $('result').children[i].focus({ preventScroll: true }); }; }
+  return d;
+}
+function render() {
+  const done = state !== 'play';
+  ShogiUI.draw({ g, view: 1, list: shown < 0 ? [] : s.moves[shown], names: ['持ち駒', ''], turn: 0, onSq: () => {}, onHand: () => {} });
+  if (!done) [...$('board').children].forEach(d => d.classList.remove('atk'));
+  ShogiUI.label($('board'), g, 1, ['あなたの', '相手の']);
+  if (done) for (const f of s.from) { const e = $('board').children[f]; e.setAttribute('aria-label', e.getAttribute('aria-label') + '、王手している駒'); }
+  if (!q.hand.some(v => v)) $('st-bot').firstChild.textContent = '持ち駒　なし';
+  $('st-bot').querySelectorAll('.h').forEach(h => { h.setAttribute('role', 'img'); h.removeAttribute('tabindex'); });
+  $('msg').textContent = done ? note : '王手です。できる受け方を、全部えらんでください'; $('msg').className = state === 'end' ? 'fin' : 'ask';
+  $('info').textContent = `${n + 1}/${TEN}問目・正解${good}`;
+  $('modes').replaceChildren(...LEVELS.map((l, i) => { const b = make('button', '', l.n); b.setAttribute('aria-pressed', i === level); b.setAttribute('aria-label', `${l.n}：${l.d}`); b.onclick = () => { if (i === level && state !== 'end') return; begin(i); $('modes').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('choices').hidden = done; $('choices').replaceChildren(...WAYS.map((w, i) => { const b = make('button'); b.append(make('span', '', w[1]), make('span', '', w[2])); b.setAttribute('aria-pressed', !!(picked & w[0])); b.onclick = () => toggle(i); return b; }));
+  $('result').hidden = state !== 'wait'; $('result').replaceChildren(...(state === 'wait' ? WAYS.map(line) : []));
+  $('go').textContent = state === 'end' ? 'もう一回' : state === 'wait' ? n + 1 >= TEN ? '結果を見る' : '次へ' : picked ? '答える' : 'どれもできない（詰み）';
+  const r = stored(); $('best').replaceChildren(...LEVELS.map((l, i) => { const d = make('div'); d.append(make('span', '', l.n), make('b', '', r.best[i] ? `${r.best[i]}問` : '—')); return d; }));
+}
+$('go').onclick = () => { if (!calm()) return; if (state === 'play') return answer(); if (state === 'end') begin(level); else if (n + 1 >= TEN) finish(); else { n++; open(); } scrollTo({ top: 0 }); };
+$('how').onclick = () => ShogiUI.sheet('受け方の決まり', ...[
+  '王手の受け方は、「玉が逃げる」「間に駒を入れる」「王手の駒を取る」の3つです。どれもできなければ詰みです。',
+  '王手の駒を玉で取るのは、「王手の駒を取る」に入れます。',
+  '「玉が逃げる」は、玉が動く手のうち、王手の駒を取らないものです。ほかの駒を取りながら逃げるのも、「逃げる」です。',
+  '「間に駒を入れる」は、盤の駒を動かすのも、持ち駒を打つのも、どちらも数えます。桂の王手は、間に入れられません。',
+  '王手の駒が2枚ある時は、1枚を取ったり、間に入れたりしても防げません。玉が動くしかありません。玉が片方の駒を取る手は、「王手の駒を取る」に入れます。',
+  '反則の手は、数えません。二歩、行き所のない駒、動かすと別の駒で王手になる駒を動かす手などです。',
+  '手の数は、成る手と成らない手を1つに数えます。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), () => render(), { tap: false, voice: false });
+open(true);
+</script>
+</body>
+</html>
