@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 69);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 71);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1369,4 +1369,32 @@ test('とび将棋: 思考は反則をしない・勝てる手をのがさない
     assert.ok(win > lose && win * 2 >= n, `${hi}対${lo}: ${win}勝${lose}敗`);
   }
   assert.ok(long * 10 <= all, `長い対局 ${long}/${all}`);
+});
+
+/* ---- バッチ49: 駒めぐり ---- */
+const Mg = require('../../games/shogi/meguri.js');
+// べつに書いた素朴な取り方: 動き方の図(GUIDE と同じ決まり)から、たどれる歩をさがす
+const mgWay = { k: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]], g: [[-1,-1],[-1,0],[-1,1],[1,-1],[1,1]], d: [[-1,-1],[-1,1],[1,-1],[1,1]], h: [[-1,0],[1,0],[0,-1],[0,1]], r: [], b: [] };
+const mgTakes = (id, n, at, left) => { const r = at / n | 0, c = at % n; return left.filter(t => { const a = (t / n | 0) - r, b = t % n - c; if (mgWay[id].some(([x, y]) => x === a && y === b)) return true; const line = a === 0 || b === 0, slant = Math.abs(a) === Math.abs(b); if (!('rd'.includes(id) && line || 'bh'.includes(id) && slant)) return false; const d = Math.max(Math.abs(a), Math.abs(b)); for (let i = 1; i < d; i++) if (left.includes((r + a / d * i) * n + c + b / d * i)) return false; return true; }).sort((x, y) => x - y); };
+test('駒めぐり: 36問とも解ける・重なりなし・番号が大きいほどむずかしい', () => {
+  assert.equal(Mg.ALL.length, 36); assert.equal(new Set(Object.values(Mg.BOOK).flat()).size, 36);
+  for (const K of Mg.KINDS) { let before = 1; for (let i = 1; i <= 6; i++) {
+    const q = Mg.puzzle(K.id + i), way = Mg.solve(q.kind, q.n, q.at, q.pawns), v = Mg.luck(q.kind, q.n, q.at, q.pawns); assert.ok(v > 0 && v < before, K.id + i); before = v;
+    assert.ok(new Set([q.at, ...q.pawns]).size === q.pawns.length + 1 && [q.at, ...q.pawns].every(x => x >= 0 && x < q.n * q.n)); assert.equal(Mg.write(q), Mg.BOOK[K.id][i - 1]);
+    let at = q.at, left = [...q.pawns]; for (const t of way) { assert.ok(mgTakes(K.id, q.n, at, left).includes(t)); left = left.filter(x => x !== t); at = t; } assert.equal(left.length, 0);
+  } }
+});
+test('駒めぐり: 取れる歩と、取りきれるかどうかが、素朴なやり方と合う', () => {
+  const r = ouRnd(4949); let yes = 0, no = 0;
+  for (let i = 0; i < 1500; i++) { const k = i % 6, id = Mg.KINDS[k].id, n = 5 + i % 3, all = Array.from({ length: n * n }, (_, x) => x).sort(() => r() - .5), at = all[0], pawns = all.slice(1, 3 + (r() * 5 | 0));
+    assert.deepEqual(Mg.takes(k, n, at, new Set(pawns)).sort((a, b) => a - b), mgTakes(id, n, at, pawns)); const go = (p, l) => !l.length || mgTakes(id, n, p, l).some(t => go(t, l.filter(x => x !== t))), want = go(at, pawns); want ? yes++ : no++; assert.equal(!!Mg.solve(k, n, at, pawns), want); assert.equal(Mg.luck(k, n, at, pawns) > 0, want); }
+  assert.ok(yes > 30 && no > 30, yes + ' ' + no);
+});
+test('駒めぐり: 今日の1問は日付で決まり、かならず解ける・こわれた保存・バッジ・入口・見た目がほかへ効かない', () => {
+  const kinds = new Set(); for (let i = 0; i < 400; i++) { const day = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), q = Mg.daily(day); kinds.add(q.kind); assert.equal(q.pawns.length, 8); assert.ok(Mg.solve(q.kind, q.n, q.at, q.pawns)); if (i < 20) assert.deepEqual(Mg.daily(day), q); } assert.equal(kinds.size, 6);
+  for (const t of [null, '', '{', '5', '[]', '{"day":5,"last":"z9"}']) assert.deepEqual(Mg.readMeguri(t), { day: '', last: '' }); assert.deepEqual(Mg.readMeguri('{"day":"2027-01-01","last":"k3"}'), { day: '2027-01-01', last: 'k3' });
+  assert.deepEqual(Badge.readLog('{"meguri":["k1","k1","k7","x",3]}').meguri, ['k1']); assert.deepEqual(Badge.readLog('{"tobi":["1"]}').meguri, []);
+  const got = meguri => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ meguri })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(Mg.ALL.slice(0, 9)), []); assert.deepEqual(got(Mg.ALL.slice(0, 10)), ['meguri10']); assert.deepEqual(got(Mg.ALL), ['meguri10', 'meguriall']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 駒めぐり */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(/,(?![^(]*\))/)) assert.ok(y.includes('.meguri') || /^\s*@media/.test(x), 'ほかのページに効く ' + y);
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'meguri.html'"));
 });

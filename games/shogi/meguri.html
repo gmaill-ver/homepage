@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>駒めぐり</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="meguri">
+<nav><a href="./">← 将棋</a><h1>駒めぐり</h1><span id="info"></span></nav>
+<div id="msg" role="status"></div>
+<div class="bwrap"><div id="board" role="group" aria-label="盤。矢印キーでも動けます"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="row"><button id="undo">1つもどす</button><button id="again">はじめから</button><button id="hint">ヒント</button></div>
+<div class="row"><button class="go" id="next" hidden>次の問題</button></div>
+<div class="panel"><b>問題をえらぶ</b><div id="kinds" role="group" aria-label="駒の種類"></div><div id="nums" role="group" aria-label="問題の番号"></div><button id="day"></button><p class="note" id="move"></p></div>
+<div class="row"><button id="how">あそび方</button><button id="look">設定</button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="meguri.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { KINDS, ALL, puzzle, takes, solve, daily, readMeguri } = ShogiMeguri, KEY = 'shogi-meguri';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readMeguri(t); };
+const put = o => { try { localStorage.setItem(KEY, JSON.stringify({ ...stored(), ...o })); } catch (e) {} };
+const today = () => Tsume.today(), done = () => ShogiBadge.load().meguri; // 解いた問題は、バッジの記録にまとめて残す
+let q, way, pend = null, tip = null, note = '', date = ''; // way: 取った歩の順番 / date: 今日の1問を開いた日
+const left = () => new Set(q.pawns.filter(x => !way.includes(x))), at = () => way.length ? way[way.length - 1] : q.at;
+const place = i => `上から${(i / q.n | 0) + 1}段目、左から${i % q.n + 1}番目`;
+function open(id) { date = id === 'day' ? today() : ''; q = id === 'day' ? daily(date) : puzzle(id); if (id !== 'day') put({ last: id }); reset(); }
+function reset() { way = []; pend = tip = null; note = ''; $('flash').classList.remove('go'); render(); }
+function tap(i) {
+  const rest = left(); if (!rest.size) return; const can = takes(q.kind, q.n, at(), rest); note = '';
+  if (!can.includes(i)) { pend = null; if (rest.has(i) && can.length) note = '今の場所からは、その歩は取れません'; render(); return; }
+  if (ShogiUI.twice() && pend !== i) { pend = i; render(); return; }
+  way.push(i); pend = tip = null; if (!left().size) clear(); else ShogiUI.play('take'); render();
+}
+function clear() {
+  ShogiUI.play('win'); ShogiUI.flash('クリア');
+  if (q.id === 'day') { if (date > stored().day) put({ day: date }); ShogiBadge.note(); } else ShogiBadge.note({ meguri: q.id });
+}
+const following = () => { const d = done(), i = ALL.indexOf(q.id), l = [...ALL.slice(i + 1), ...ALL.slice(0, i + 1)]; return l.find(x => !d.includes(x)) || l[0]; }; // 次の、まだ解いていない問題
+function render() {
+  const K = KINDS[q.kind], rest = left(), here = at(), can = takes(q.kind, q.n, here, rest), end = !rest.size, stuck = !end && !can.length, d = done(), s = stored(), focus = [...$('board').children].indexOf(document.activeElement);
+  document.body.style.setProperty('--n', q.n);
+  $('board').replaceChildren(...Array.from({ length: q.n * q.n }, (_, i) => {
+    const me = i === here, pawn = rest.has(i), no = i === q.at ? 0 : way.indexOf(i) + 1, went = way.length && i === q.at || no > 0;
+    const b = make('button', 'sq' + (me ? ' sel' : '') + (pend === i ? ' pend' : '') + (tip === i ? ' hint' : '') + (can.includes(i) ? ' can cap' : '') + (went && !me ? ' went' : ''));
+    if (me) b.append(ShogiUI.dress(make('div', 'pc' + (K.t > 8 ? ' pro' : ''), K.n), K.t)); else if (pawn) b.append(make('div', 'pc gote', '歩')); else if (went) b.append(make('em', '', no ? String(no) : '始'));
+    b.setAttribute('aria-label', place(i) + (me ? `、自分の${K.n}` : pawn ? '、歩' + (can.includes(i) ? '（取れます）' : '') + (tip === i ? '、ヒント' : '') + (pend === i ? '、もう一度押すと取ります' : '') : went ? no ? `、${no}番目に取った所` : '、始めた所' : '')); b.onclick = () => tap(i); if (!me) b.tabIndex = -1; return b;
+  }));
+  if (focus >= 0 && $('board').children[focus]) $('board').children[focus].focus({ preventScroll: true });
+  $('msg').textContent = end ? (q.id === 'day' ? `${date === today() ? '今日の1問' : '前の日の1問'}、クリアです` : d.length === ALL.length ? '36問、全部クリアです' : '全部取りました。クリアです') : note || (stuck ? `もう取れません（のこり${rest.size}枚）。「1つもどす」で考え直そう` : pend !== null ? '同じマスをもう一度押すと取ります' : way.length ? `のこり${rest.size}枚` : `${K.n}で、歩${q.pawns.length}枚を続けて全部取ろう`);
+  $('msg').className = end ? 'fin' : stuck && !note ? 'warn' : '';
+  $('info').textContent = q.id === 'day' ? date === today() ? '今日の1問' : '前の日の1問' : `${K.n}の${q.id[1]}`; $('undo').disabled = $('again').disabled = !way.length; $('hint').disabled = end;
+  $('next').hidden = !end;
+  $('kinds').replaceChildren(...KINDS.map((x, i) => { const n = d.filter(y => y[0] === x.id).length, b = make('button', q.kind === i ? 'on' : '', x.n); b.append(make('small', '', `${n}/6`)); b.setAttribute('aria-pressed', q.kind === i); b.setAttribute('aria-label', `${x.n}の問題。6問のうち${n}問クリア`); b.onclick = () => { open([1, 2, 3, 4, 5, 6].map(k => x.id + k).find(y => !done().includes(y)) || x.id + 1); $('kinds').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('nums').replaceChildren(...[1, 2, 3, 4, 5, 6].map(k => { const id = K.id + k, ok = d.includes(id), b = make('button', (ok ? 'ok' : '') + (q.id === id ? ' now' : ''), ok ? `${k} ○` : String(k)); b.setAttribute('aria-label', `${K.n}の${k}問目${ok ? '、クリア' : ''}`); if (q.id === id) b.setAttribute('aria-current', 'true'); b.onclick = () => { open(id); $('nums').children[k - 1].focus({ preventScroll: true }); }; return b; }));
+  $('day').textContent = `今日の1問${s.day === today() ? '　○' : ''}`; $('day').className = q.id === 'day' ? 'now' : ''; $('move').textContent = `${K.n}の動き（盤の上が前）：${K.text}。`;
+}
+const home = () => $('board').querySelector('.sel').focus({ preventScroll: true }); // 押したボタンが使えなくなる時は、自分の駒へ移る
+$('undo').onclick = () => { way.pop(); pend = tip = null; note = ''; $('flash').classList.remove('go'); render(); if (!way.length) home(); };
+$('again').onclick = () => { reset(); home(); };
+$('board').onkeydown = e => { // 盤の中は矢印キーで動く(Tabは盤に1回だけ止まる)
+  const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key], l = [...$('board').children], i = l.indexOf(document.activeElement); if (!d || i < 0) return;
+  const r = (i / q.n | 0) + d[0], c = i % q.n + d[1]; e.preventDefault(); if (r >= 0 && c >= 0 && r < q.n && c < q.n) l[r * q.n + c].focus({ preventScroll: true });
+};
+$('hint').onclick = () => {
+  const l = solve(q.kind, q.n, at(), [...left()]); pend = null; tip = l ? l[0] : null; if (!l && !takes(q.kind, q.n, at(), left()).length) { note = ''; render(); return; } // もう取れない時の知らせは render が出す
+  note = l ? `ヒント：${place(tip)}の歩（オレンジのわく）` : 'このままでは取りきれません。「1つもどす」を押そう'; render();
+};
+$('next').onclick = () => { open(following()); home(); scrollTo({ top: 0 }); };
+$('day').onclick = () => { open('day'); scrollTo({ top: 0 }); };
+$('how').onclick = () => ShogiUI.sheet('あそび方', ...[
+  '自分の駒1枚で、盤の上の歩を全部取ればクリアです。',
+  '駒は、1回動くごとに、かならず歩を1枚取ります。歩のない空いたマスへは動けません。歩は動きません。',
+  '盤の上が前です。取れる歩には、緑のわくが出ます。その歩を押すと、駒がそこへ進みます。取った所には、取った順番の数字が残ります。',
+  '駒の動き方は、将棋と同じです。とちゅうで成ったり、ちがう駒に変わったりはしません。',
+  '取れる歩がなくなったら、「1つもどす」か「はじめから」で考え直します。何回やり直しても、時間がかかっても、だいじょうぶです。',
+  'コツ：はなれた所に1枚だけある歩や、行き止まりになりそうな歩を、先にさがしておきましょう。「ヒント」を押すと、次に取るとよい歩にオレンジのわくが出ます。',
+  '問題は、駒ごとに6問ずつ、全部で36問です。番号が大きいほどむずかしくなります。「今日の1問」は毎日かわり、同じ日なら家族みんな同じ問題です。解いた問題は、この端末の中だけに残ります。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), () => { pend = null; render(); }, { voice: false });
+{ const d = done(), l = stored().last; open(l && !d.includes(l) ? l : ALL.find(x => !d.includes(x)) || ALL[0]); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); }); // 日付が変わった時に「今日の1問」の印を合わせる
+</script>
+</body>
+</html>
