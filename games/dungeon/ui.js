@@ -921,6 +921,7 @@ const HELP = [
     ['村の畑', 'たねをまくと、日がたつと みのります。水をやった日は 1日はやく育ちます。とれた作物は、冒険に1つ持っていけます。'],
     ['あそび小屋', '絵あわせ・ほこりたたき・おとまね・かげあて・まちがいさがし・おみせやさん・ならび あて・にもつはこびが遊べます。まちがいさがしは、左と右の絵で ちがう所を 3つずつ さがします（6組・時間の制限なし）。4組目からは、さかさまの子も います。1回も まちがえず、てがかりも 見ないで できた組の数が 記録に なります。おみせやさんは、お買い物の お金を ぴったり 出したり、おつりを わたしたりする 計算の遊びです（むずかしさ3つ・時間の制限なし）。ならび あては、かくれた なかまの ならびを 手がかりで 当てます。◎は 場所も ぴったり、△は いるけれど 場所が ちがう数です（むずかしさ3つ・当てるまでの 回数が 記録）。にもつはこびは、たるを おして 目じるしへ はこぶ パズルです（24問・時間の制限なし）。かげあては、まっ黒な かげを見て 4つの名前から えらびます（10問）。6問目からは 上はんぶんだけの かげです。1日1回、つぎの冒険の おこづかいが もらえます。'],
     ['めいろ工房', 'あそび小屋から 入れます。マスを おして かべを おき、じぶんの めいろを 作ります（大きさは 3つ。なぞっても おけます）。スタートと ゴールも うごかせます。「おまかせ」で 自動で 作ることも できます。遊ぶ時は ボタン・キーボード・盤を なぞって 歩きます。道が つながっている めいろは 6つまで のこせて、リンクで 家族に 送れます。のこした めいろは この端末の中だけです。おこづかいは ありません。'],
+    ['なかまナンプレ', 'あそび小屋から 入れます。たて・よこ・太い わくの中に、同じ子が 1人ずつ 入るように うめる 数独（ナンプレ）です。大きさは 4×4・6×6・9×9の 3つで、問題は 毎回 新しく 作ります（答えは 1つ）。マスを えらんで 下の子を おします。数字に 切りかえることも できます。「メモ」「1つ もどす」「ヒント」が 使えて、「まちがい知らせ」は オフに できます。とちゅうは 大きさごとに のこります。解いた数と いちばん早い時間は この端末の中だけです（ヒントを 使った回の 時間は 記録に なりません）。おこづかいは ありません。'],
     ['ぬりえ', 'あそび小屋から 入れます。会った敵と はじめの6ぴきの 絵に、12色で 色を ぬれます。おすと つながった場所が ぬれて、「1ドットずつ」にも 切りかえられます。キーボードは 矢印で うごいて Enter で ぬります。できた絵は 12まいまで のこせて、「しゃしんに のこす」で 画像に できます。作りかけは 1まい のこります。絵は この端末の中だけです。おこづかいは ありません。'],
     ['図鑑クイズ', 'タイトルの「記録・図鑑」から 図鑑を ひらいて、モンスターか 道具の ページの いちばん下に あります。説明を読んで、だれの ことか、なんの 道具か 4つの名前から えらびます（10問）。出るのは、見つけた敵と道具だけです（武器と たては 出ません）。図鑑が ふえるほど、いろいろな問題が 出ます。さいごまで 遊ぶと、あそび小屋と おなじ 1日1回の おこづかいが もらえます。'],
     ['オルゴール', 'あそび小屋から 入れます。「きく」では ゲームの曲を えらんで 聞けます（行ったことのない 場所の曲は、行くと 聞けます）。「つくる」では、16こま × 音8つの マスを おして じぶんの曲を 作ります（1こまに 音は 2つまで）。音色と はやさは 3つずつ。「おまかせ」で きれいな曲を 作ってもらうことも できます。題名を つけて 6曲まで のこせて、リンクで 家族に 送れます。のこした曲は この端末の中だけです。BGMが オフの時は 音が出ません。おこづかいは ありません。'],
@@ -1134,7 +1135,7 @@ let toyN = 0; const toyBest = k => whole(ownLog('dg.toy')[k]);
 function toyhouse() {
   toyN++; const got = pref.toyDay === today(), a = toyBest('pair'), b = toyBest('tap'), c = toyBest('song');
   open([head('ふうせん', 'あそび小屋'), h('p', {}, 'ちいさな ゲームで ひと休み。1日1回、さいごまで遊ぶと、つぎの冒険の おこづかい150円が もらえます。'), h('p', { className: 'goal' }, got ? `きょうの おこづかいは もらったよ。${pref.prize ? '（つぎの冒険に 持っていく）' : ''}` : 'きょうの おこづかいが まだ もらえます！'),
-    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null, Meiro ? row('🧱', 'めいろ工房', 'かべを おいて じぶんの めいろを 作り、歩いて 遊ぶ（おこづかいは ないよ）', '', () => meiroHome()) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
+    h('div', { className: 'list' }, row('カード', '絵あわせ', 'おなじ絵を 2枚ずつ見つける。めくる回数が 少ないほど すごい', a ? `${a}回` : '', pairs), row('🫧', 'ほこりたたき', '20びょうの間に、出てきた ほこりを たたく。ばくだんは たたかない', b ? `${b}点` : '', tapping), row('🐸', 'おとまね', 'なかまたちが 歌った順番を おぼえて、まねする。1回ごとに 1つずつ 長くなる', c ? `${c}回` : '', song), Kage ? row('👻', 'かげあて', `まっ黒な かげは だれ？ ぜんぶで ${Kage.LEN}問。会った敵が ふえると、出る敵も ふえる`, toyBest('kage') ? `${Math.min(toyBest('kage'), Kage.LEN)} / ${Kage.LEN}` : '', kage) : null, Spot ? row('🔍', 'まちがいさがし', '左と右の絵で、ちがう所を 3つ さがす。時間の制限は なし', toyBest('spot') ? `${Math.min(toyBest('spot'), Spot.LEN)} / ${Spot.LEN}` : '', spot) : null, Shop ? row('🍙', 'おみせやさん', 'お金を ぴったり 出したり、おつりを わたしたり。むずかしさは 3つ', `${Shop.LEVEL.filter(l => toyBest(l.id) >= Shop.LEN).length} / ${Shop.LEVEL.length}`, () => { shopHome(); guard(); }) : null, Narabi ? row('🐭', 'ならび あて', 'かくれた なかまの ならびを、手がかりで 当てる。むずかしさは 3つ', `${Narabi.LEVEL.filter(l => toyBest(l.id)).length} / ${Narabi.LEVEL.length}`, lineHome) : null, Push ? row('📦', 'にもつはこび', 'たるを おして、ぜんぶ 目じるしへ。ゆっくり 考える パズル', `${Push.PUSH.filter(q => pushBest(q)).length} / ${Push.PUSH.length}`, () => pushHome()) : null, row('ハンコ', 'ちえの道場', '決まった手数で とく問題。はじめて とけると、おれい券が 1まい', `${DOJO.filter(q => dojoDone(q.id)).length} / ${DOJO.length}`, dojo), Oru ? row('🎵', 'オルゴール', 'ゲームの曲を きく・じぶんの曲を つくる（おこづかいは ないよ）', '', () => oruHome()) : null, Nurie ? row('🎨', 'ぬりえ', '会った なかまの 絵に 色を ぬる（おこづかいは ないよ）', '', () => { nurieHome(); guard(); }) : null, Meiro ? row('🧱', 'めいろ工房', 'かべを おいて じぶんの めいろを 作り、歩いて 遊ぶ（おこづかいは ないよ）', '', () => meiroHome()) : null, Nanpure ? row('🔢', 'なかまナンプレ', 'なかまの 絵で あそぶ 数独。4×4から 9×9まで（おこづかいは ないよ）', '', () => nanpureHome()) : null), h('p', { className: 'dim' }, 'おこづかいは、今日・今週・今月のダンジョンには 持っていけません。'), btns(btn('とじる', close))]);
 }
 function toyDone(key, v, better, text) { // 記録と1日1回のおこづかい
   const old = toyBest(key), best = !old || better(v, old), gift = pref.toyDay !== today(); if (best && v) ownLog('dg.toy', o => { o[key] = v; }); if (gift) { pref.toyDay = today(); pref.prize = 1; store.set('dg.pref', pref); }
@@ -1847,6 +1848,104 @@ function meiroGot(code) { // リンクで とどいた めいろ
     const ok = meiroSet(x => { x.list = [...l, code]; }); say.textContent = ok ? 'のこしました！ あそび小屋の めいろ工房で 遊べます。' : MEIRO_NOSAVE; });
   meiroOpen('めいろが とどいたよ', [h('p', { className: 'meiro-title' }, `「${m.n || Meiro.DEFNAME}」`), h('p', {}, `${m.by ? `作った人：${m.by}　` : ''}${meiroKind(m)}`), say, h('div', { className: 'meiro-two' }, btn('歩いて 遊ぶ', () => meiroPlay(m, again), 'go'), keep), btns(btn('とじる', close))], close, again);
 }
+// ---- なかまナンプレ ---- 作り方は nanpure.js。端末の中の dg.nanpure に 人ごと(g=大きさごとの とちゅう r=解いた数と 最短の秒 num=数字で見る quiet=まちがい知らせ オフ)。おこづかいは ない
+const Nanpure = typeof DungeonNanpure !== 'undefined' ? DungeonNanpure : null; // nanpure.js が読めなくても、ほかは動く
+let nanpureMem = null, nanpureOwner = null; // nanpureMem: 保存できない端末では、開いている間だけ おぼえる
+const nanpureUndo = new Map(); // 「1つ もどす」(開いている間だけ)
+let nanpureSeen = null; // いまの 盤の、画面が かくれた・もどった時の 処理
+document.addEventListener('visibilitychange', () => { if (nanpureSeen) nanpureSeen(); });
+function nanpureBook() {
+  const o = plain(plain(nanpureMem || store.get('dg.nanpure', {}))[whoami()]), g = {}, r = {};
+  for (const { size } of Nanpure.SIZES) { g[size] = plain(o.g)[size]; const x = plain(plain(o.r)[size]); r[size] = { n: whole(x.n), b: whole(x.b) }; }
+  return { g, r, num: o.num === true, quiet: o.quiet === true };
+}
+function nanpureSet(f) { // のこせたら true
+  const o = nanpureBook(); f(o); const all = { ...plain(nanpureMem || store.get('dg.nanpure', {})), [whoami()]: o };
+  try { localStorage.setItem('dg.nanpure', JSON.stringify(all)); nanpureMem = null; return true; } catch (e) { nanpureMem = all; return false; }
+}
+const nanpureTime = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+function nanpureOpen(title, body, back) { toyN++; open([head('🔢', title), h('div', { className: 'nanpure' }, ...body)], back); nanpureOwner = whoami(); guard(); }
+function nanpureWho() { if (Nanpure && !$('over').hidden && $('box').querySelector('.nanpure') && nanpureOwner !== whoami()) nanpureHome(); }
+function nanpureHome() {
+  const o = nanpureBook();
+  nanpureOpen('なかまナンプレ', [h('p', {}, 'たて・よこ・太い わくの中に、同じ子が 1人ずつ 入るように マスを うめよう。数字にも 切りかえられます。'),
+    h('div', { className: 'list' }, ...Nanpure.SIZES.map(L => { const r = o.r[L.size];
+      return row('🔢', `${L.n}　${L.d}`, `解いた数 ${r.n}${r.b ? `・いちばん早い ${nanpureTime(r.b)}` : ''}`, Nanpure.clean(o.g[L.size], L.size) ? 'つづき' : '', () => nanpurePlay(L.size)); })),
+    h('p', { className: 'nanpure-note' }, 'ヒントを 使った回は、解いた数には 入りますが、いちばん早い時間には なりません。記録は この端末の中だけです。おこづかいは ありません。'),
+    btns(btn('あそび小屋へ', () => { toyhouse(); guard(); }))], toyhouse);
+}
+function nanpurePlay(size, renew) {
+  const who = whoami(), L = Nanpure.level(size), book = nanpureBook();
+  let g = !renew && Nanpure.clean(book.g[size], size) || Nanpure.fresh(Nanpure.make(size)), num = book.num, quiet = book.quiet, memoing = false, sel = g.v.indexOf('0'), over = false, unsaved = false;
+  const answer = Nanpure.solve(size, g.q), key = `${who} ${g.q}`, undo = nanpureUndo.get(key) || []; nanpureUndo.set(key, undo);
+  const name = d => num ? String(d) : MON[Nanpure.WHO[d - 1]].n;
+  const mark = d => { if (num) return h('b', {}, String(d)); const e = face(MON[Nanpure.WHO[d - 1]].e); if (e.setAttribute) { e.setAttribute('aria-hidden', 'true'); return e; } return h('b', {}, String(d)); };
+  const say = h('p', { role: 'status', className: 'nanpure-say' }), clock = h('p', { className: 'nanpure-time' }), foot = h('div', {});
+  const grid = h('div', { className: 'nanpure-grid' }), cells = [...g.v].map(() => h('button', {})), pal = h('div', { className: 'nanpure-pal', role: 'group', ariaLabel: '入れる子を えらぶ' });
+  grid.style.gridTemplateColumns = `repeat(${size},minmax(0,1fr))`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'ナンプレの マス。矢印で うごき、数字キーで 入れる'); grid.append(...cells);
+  const keep = () => { unsaved = !nanpureSet(x => { x.g[size] = g; x.num = num; x.quiet = quiet; }); if (unsaved) say.textContent += '（この端末には 保存できません。とじるまでは おぼえています）'; };
+  const stale = () => { if (who === whoami()) return false; nanpureHome(); return true; };
+  const paint = () => {
+    const bad = quiet ? [] : Nanpure.wrong(g, answer), chosen = g.v[sel];
+    cells.forEach((b, i) => {
+      const d = Number(g.v[i]), given = g.q[i] !== '0', notes = [...Array(size).keys()].map(k => k + 1).filter(k => g.m[i] >> k & 1), x = i % size, y = Math.floor(i / size);
+      const cls = [given ? 'given' : '', i === sel ? 'sel' : chosen !== '0' && g.v[i] === chosen ? 'same' : '', bad.includes(i) ? 'bad' : '', x % L.bw === L.bw - 1 && x < size - 1 ? 'br' : '', y % L.bh === L.bh - 1 && y < size - 1 ? 'bb' : ''].filter(Boolean).join(' ');
+      if (b.className !== cls) b.className = cls;
+      const look = `${num} ${d} ${notes}`; if (b.dataset.look !== look) { b.dataset.look = look; b.replaceChildren(...d ? [mark(d)] : notes.length ? [h('span', { className: size === 4 ? 'nanpure-memo two' : 'nanpure-memo' }, ...notes.map(k => h('small', {}, String(k))))] : []); }
+      b.setAttribute('aria-label', `上から${y + 1}・左から${x + 1}：${d ? `${name(d)}${given ? '（はじめから）' : ''}${bad.includes(i) ? '（まちがい）' : ''}` : notes.length ? `メモ ${notes.map(name).join('・')}` : '空き'}`);
+      b.setAttribute('aria-pressed', String(i === sel)); b.tabIndex = i === Math.max(0, sel) ? 0 : -1;
+    });
+    back1.disabled = over || !undo.length; memoKey.textContent = memoing ? 'メモ：オン' : 'メモ：オフ'; memoKey.setAttribute('aria-pressed', String(memoing));
+    warn.textContent = quiet ? 'まちがい知らせ：オフ' : 'まちがい知らせ：オン'; look.textContent = num ? '絵で 見る' : '数字で 見る';
+  };
+  const keys = () => pal.replaceChildren(...[...Array(size).keys()].map(k => { const d = k + 1, b = btn('', () => enter(d)); b.append(mark(d), num ? '' : h('small', {}, String(d))); b.setAttribute('aria-label', name(d)); return b; }), btn('けす', () => enter(0)));
+  const change = (next, text) => { if (next === g) return false; undo.push({ v: g.v, m: g.m }); if (undo.length > 200) undo.shift(); g = next; say.textContent = text; return true; };
+  const finish = () => {
+    tick(); over = true; clearInterval(timer); nanpureUndo.delete(key); const sec = Math.max(1, Math.round(g.t / 1000)); let best = false, count = 0;
+    const ok = nanpureSet(x => { const r = x.r[size]; r.n++; if (!g.h && (!r.b || sec < r.b)) { r.b = sec; best = true; } count = r.n; delete x.g[size]; x.num = num; x.quiet = quiet; });
+    say.textContent = `とけた！ ${nanpureTime(sec)}。${L.n}を 解いた数は ${count}。${best && ok ? 'いちばん早い 記録です！' : ''}${ok ? '' : '（この端末には 保存できません）'}`; Snd.play('win'); buzz([20, 40, 30]);
+    pal.hidden = tools.hidden = true; foot.replaceChildren(h('div', { className: 'btns two' }, btn('もう一問', () => { if (!stale()) nanpurePlay(size, true); }, 'go'), btn('ほかの 大きさ', nanpureHome))); foot.querySelector('button').focus({ preventScroll: true }); guard();
+  };
+  const settle = () => { keep(); if (g.v === answer) finish(); else if (!g.v.includes('0') && quiet) say.textContent = 'ぜんぶ うまったけれど、どこかが ちがうみたい。'; paint(); };
+  function enter(d) {
+    if (over || stale()) return;
+    if (sel < 0) { say.textContent = 'さきに マスを おしてね。'; return; }
+    if (g.q[sel] !== '0') { say.textContent = 'そこは はじめから 入っています。'; return; }
+    if (memoing && d) { if (!change(Nanpure.memo(g, sel, d), `メモ：${name(d)}`)) { say.textContent = 'メモは 空いている マスに 書けます。'; return; } }
+    else { if (g.v[sel] === String(d) && (d || !g.m[sel])) return; const next = Nanpure.put(size, g, sel, d); change(next, !d ? 'けしました。' : !quiet && String(d) !== answer[sel] ? `${name(d)}は そこでは ないみたい。` : `${name(d)}を 入れました。`); }
+    Snd.play('tap'); settle();
+  }
+  const pick = i => { sel = i; say.textContent = ''; paint(); };
+  cells.forEach((b, i) => { b.onclick = () => { if (!stale()) pick(i); }; b.onfocus = () => { if (sel !== i) pick(i); }; });
+  const onKey = e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], n = /^[1-9]$/.test(e.key) && Number(e.key) <= size ? Number(e.key) : ['0', 'Backspace', 'Delete'].includes(e.key) ? 0 : null;
+    if (d) { e.preventDefault(); e.stopPropagation(); const at = Math.max(0, sel), x = Math.max(0, Math.min(size - 1, at % size + d[0])), y = Math.max(0, Math.min(size - 1, Math.floor(at / size) + d[1])); pick(y * size + x); cells[sel].focus(); }
+    else if (n !== null) { e.preventDefault(); enter(n); }
+    else if (e.key === 'm') { e.preventDefault(); memoing = !memoing; paint(); }
+  };
+  const back1 = btn('1つ もどす', () => { if (over || stale() || !undo.length) return; g = { ...g, ...undo.pop() }; say.textContent = '1つ もどしました。'; settle(); if (back1.disabled && !over) { sel = Math.max(0, sel); paint(); cells[sel].focus({ preventScroll: true }); } });
+  const memoKey = btn('', () => { memoing = !memoing; say.textContent = memoing ? 'メモを 書きます。もういちど おすと もどります。' : ''; paint(); });
+  const help1 = btn('ヒント', () => { if (over || stale()) return; const t = Nanpure.hint(size, g, answer, sel); if (!t) return; sel = t.i; change({ ...Nanpure.put(size, g, t.i, t.d), h: g.h + 1 }, `ヒント：上から${Math.floor(t.i / size) + 1}・左から${t.i % size + 1}は ${name(t.d)}。`); settle(); });
+  const warn = btn('', () => { if (over || stale()) return; quiet = !quiet; say.textContent = quiet ? 'まちがいは 知らせません。' : 'まちがった マスに ×が つきます。'; keep(); paint(); });
+  const look = btn('', () => { if (stale()) return; num = !num; keys(); if (!over) keep(); else nanpureSet(x => { x.num = num; }); paint(); });
+  const again = twice('新しい問題', () => { if (!stale()) { nanpureUndo.delete(key); nanpurePlay(size, true); } });
+  // 2度押しの 1回目は、ほかの 操作をするか、少し たつと 取り消す
+  let sure = 0; const calm = () => { clearTimeout(sure); delete again.dataset.sure; again.textContent = '新しい問題'; };
+  again.addEventListener('click', () => { clearTimeout(sure); sure = setTimeout(calm, 4000); });
+  const tools = h('div', { className: 'nanpure-tools' }, back1, memoKey, help1, warn);
+  keys();
+  nanpureOpen(`${L.n} ナンプレ`, [h('div', { className: 'nanpure-play' }, h('div', {}, grid, clock), h('div', {}, say, pal, tools, foot, h('div', { className: 'nanpure-tools' }, look, again), btns(btn('もどる', () => { save(); nanpureHome(); }))))], () => { save(); nanpureHome(); });
+  const area = $('box').querySelector('.nanpure-play'), other = e => { if (e.target !== again) calm(); };
+  area.addEventListener('keydown', onKey); area.addEventListener('keydown', other); area.addEventListener('click', other, true);
+  // 時間は この画面が 見えている間だけ 数える
+  let last = Date.now(), saved = g.t;
+  const tick = (seen = !document.hidden) => { const now = Date.now(); if (!over && seen) g.t += Math.max(0, Math.min(2000, now - last)); last = now; clock.textContent = `時間 ${nanpureTime(Math.floor(g.t / 1000))}`; };
+  const save = () => { if (over || who !== whoami()) return; tick(); const now = nanpureBook().g[size]; if (now && now.q === g.q) { saved = g.t; nanpureSet(x => { x.g[size] = g; }); } };
+  const timer = setInterval(() => { if (!grid.isConnected || $('over').hidden) { clearInterval(timer); if (who === whoami() && !over) { const now = nanpureBook().g[size]; if (now && now.q === g.q) nanpureSet(x => { x.g[size] = g; }); } return; } tick(); if (g.t - saved >= 5000) save(); }, 500);
+  nanpureSeen = () => { if (!grid.isConnected || $('over').hidden) return; if (document.hidden) { tick(true); save(); } else last = Date.now(); };
+  keep(); tick(); paint();
+}
 // ---- ゆうびんポスト ---- 記録は この端末の中だけ(dg.post)。毎日3通。その日におえた冒険の合計で かなう
 const LETTERS = Object.freeze(['kills', 'floor', 'event', 'chest', 'medals', 'magic', 'friends', 'boss', 'coin', 'lv']);
 function postNow() { const o = ownLog('dg.post'), ok = o.day === today(), n = {}; for (const k of LETTERS) n[k] = ok ? Math.max(0, Math.min(1e6, Math.floor(Number((o.n || {})[k]) || 0))) : 0; return { day: today(), n, got: [0, 1, 2].map(i => ok && Array.isArray(o.got) && o.got[i] ? 1 : 0), last: typeof o.last === 'string' ? o.last : '' }; }
@@ -1904,7 +2003,7 @@ window.addEventListener('resize', () => { if (game) { view.resize(); view.refres
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopAuto(); release(); save(); } else if (!game) title(); });
 document.addEventListener('pointerdown', () => { Snd.unlock(); if (!game && Snd.on && !oruQuiet) Snd.bgm('title'); }, { once: true });
 if (window.DungeonScene) DungeonScene.banner($('scene'));
-bigText(); Net.init(() => { craftWho(); oruWho(); meiroWho(); title(); });
+bigText(); Net.init(() => { craftWho(); oruWho(); meiroWho(); nanpureWho(); title(); });
 // 結果の画面を閉じずに終わった冒険があれば、記録だけつける
 for (const k of SLOTS) settleFallen(k);
 title();
