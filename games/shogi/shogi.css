@@ -426,3 +426,8 @@ body.meguri{--c:min(calc(92vw/var(--n,5)),72px,calc(56dvh/var(--n,5)));--w:calc(
 /* 両取り */
 .fork #modes{margin:0}.fork #modes button{flex:1;min-width:0;padding-left:1px;padding-right:1px;white-space:nowrap}.fork .stand .who{font-size:14px}:root[data-text=large] .fork #msg{font-size:19px}.fork #msg{font-size:17px;min-height:52px;line-height:1.4;display:flex;align-items:center;justify-content:center}.fork #msg.warn{color:#a3301a}
 .fork #moves{grid-template-columns:1fr}.fork #why{box-sizing:border-box;padding:8px 10px;border:1px solid #8fbf98;border-radius:8px;width:min(100%,520px);margin:8px 0 0;font-size:15px;line-height:1.6}:root[data-text=large] .fork #why{font-size:17px}.fork #why[hidden]{display:none}
+/* 局面をつくって指す */
+.free nav h1{font-size:15px;letter-spacing:0;white-space:nowrap}.free .part{width:100%;display:flex;flex-direction:column;align-items:center}.free .part[hidden]{display:none}
+.free #tools button{flex:1 1 auto;min-width:0;padding-left:1px;padding-right:1px;white-space:nowrap}.free #tools button[aria-pressed=true]{background:#fff0a8;border-color:#d5a548;font-weight:700}
+.free #msg{min-height:44px;display:flex;align-items:center;justify-content:center;line-height:1.4}.free .about{width:min(100%,520px);margin-top:8px}.free #gname,.free .cards button{overflow-wrap:anywhere}
+.free label.opt select,.free label.opt input{flex:1;min-width:0;min-height:44px;font-size:16px}.free label.opt input{padding:6px 10px;border:1px solid #c3baa4;border-radius:8px;background:#fff;color:#2c332e}.free .panel>b:not(:first-child){margin-top:8px}.free .plus{min-height:44px}

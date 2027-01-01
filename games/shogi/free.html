@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>局面をつくって指す</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="free">
+<nav><a href="finish.html">← もどる</a><h1>局面をつくって指す</h1><span id="info"></span></nav>
+<div class="panel" id="got" hidden><b>送られた局面</b><p class="note" id="gname"></p><div class="row"><button class="go" id="gstart">この局面から指す</button></div></div>
+<div class="row" id="resumerow" hidden><button class="go" id="resume">とちゅうの対局を続きから指す</button></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+
+<div class="part" id="tool">
+<div id="pal" role="group" aria-label="置く駒をえらぶ"></div>
+<div class="row" id="tools"><button id="move">動かす</button><button id="erase">消す</button><button id="turn">向き</button><button id="pro">成り</button><button id="back">1つもどす</button></div>
+<p class="note about">同じ駒をもう一度押すと、成る→消える。持ち駒は「＋」でふえて、押すとへります。向き・成りは「動かす」で駒をえらんでから。</p>
+</div>
+<div id="msg" role="status"></div>
+
+<div class="part" id="edit">
+<div class="panel">
+  <label class="opt"><span>始める番</span><select id="side"><option value="1">あなた</option><option value="-1">相手</option></select></label>
+  <label class="opt"><span>指し方</span><select id="mode"><option value="cpu">コンピュータと指す</option><option value="two">2人で指す</option></select></label>
+  <label class="opt" id="lvrow"><span>強さ</span><select id="level"></select></label>
+  <div class="row"><button class="go" id="start">指す</button></div>
+  <div class="row"><button id="hirate">はじめの形</button><button id="kings">玉だけ</button></div>
+</div>
+<div class="panel"><b>のこす・送る</b>
+  <label class="opt"><span>題名</span><input id="name" maxlength="12" placeholder="なくてもOK" autocomplete="off"></label>
+  <div class="row"><button id="keep">のこす</button><button id="link">リンクをコピー</button></div>
+  <p class="note">リンクに入るのは、局面と番と題名だけです。受け取った人は、この局面から指せます。</p>
+  <b id="mtitle"></b><div id="mine" class="cards"></div><p class="note" id="mnote"></p>
+</div>
+<p class="note about">好きな形をつくって指せます。ここでの勝ち負けは、対局の戦績や級・段には入りません。</p>
+</div>
+
+<div class="part" id="play" hidden>
+<div class="row"><button id="undo">待った</button><button id="hint">ヒント</button><button id="resign">投了</button></div>
+<div class="row"><button id="reset">はじめから</button><button id="fix">局面をなおす</button></div>
+<p class="note about" id="about"></p>
+</div>
+<div class="row"><button id="look">設定</button></div>
+<div class="over" id="promo" hidden><div class="box">成りますか？<div class="pick"><button class="go" id="yes"></button><button id="no"></button></div><button id="pcancel">やめる（選び直す）</button></div></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="free.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, F = ShogiFree;
+const KEPT = 'のこしました', KEY = 'shogi-free', stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return F.readFree(t); };
+let { draft, mode, level, list, game: saved } = stored();
+// つくる: pos は盤の局面 / pick: 置く駒(相手は負)か 'move'・'erase' / from: 動かすためにえらんだマス / got: 送られた局面の題名
+let pos = F.fromCode(draft) || F.hirate(), pick = 1, from = null, past = [], note = '', got = null, asked = '';
+// 指す: play は保存する中身 { code, mode, level, moves, resigned }。null ならつくる画面
+let play = null, g = null, sel = null, pend = null, tip = null, say = '', busy = '', job = 0, worker = null, face;
+// 書くたびに読み直して、このタブで変えた所(own と一覧)だけを直す(別のタブのとちゅうの対局・つくりかけ・のこした分を消さないため)
+function save(own = {}, edit = x => x) {
+  try { const now = stored(), next = { ...now, ...own, list: edit(now.list) }; localStorage.setItem(KEY, JSON.stringify(next)); list = next.list; saved = next.game; return true; } catch (e) { return false; }
+}
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) { const now = stored(); draft = now.draft; list = now.list; saved = now.game; if (!play) render(); } });
+const code = () => F.toCode(pos);
+const piece = (p, t = Math.abs(p)) => ShogiUI.dress(make('div', 'pc' + (t > 8 ? ' pro' : '') + (p < 0 ? ' gote' : ''), ShogiUI.FACE[t]), t);
+
+/* ---- つくる ---- */
+// 盤が変わった時は、1つもどせるようにして、つくりかけを保存する
+function change(fn) {
+  const before = code(); note = ''; asked = ''; fn();
+  if (code() !== before) { past.push({ c: before }); if (past.length > 100) past.shift(); got = null; draft = code(); save({ draft }); }
+  render();
+}
+function tap(sq) {
+  if (pick === 'move') {
+    if (from === null || (pos.board[sq] && sq !== from)) { from = pos.board[sq] ? sq : null; note = ''; render(); return; }
+    change(() => { if (sq !== from) { pos.board[sq] = pos.board[from]; pos.board[from] = 0; } from = null; });
+    return;
+  }
+  change(() => {
+    const b = pos.board, p = b[sq];
+    if (pick === 'erase') { b[sq] = 0; return; }
+    const t = Math.abs(pick), s = Math.sign(pick), base = Math.abs(p) > 8 ? Math.abs(p) - 8 : Math.abs(p);
+    if (p && base === t && Math.sign(p) === s) { b[sq] = Math.abs(p) > 8 || t === 5 || t === 8 ? 0 : (t + 8) * s; return; } // 同じ駒をもう一度押すと、成る → 消える
+    if (t === 8) { const k = b.indexOf(pick); if (k >= 0) b[k] = 0; b[sq] = pick; return; } // 玉は1枚ずつなので、動かす
+    const rest = F.left(pos); if (base === t) rest[t]++;
+    if (rest[t] < 1) { note = `${F.KJ[t]}は、もう全部使っています`; return; }
+    b[sq] = pick;
+  });
+}
+// s: 0=あなたの持ち駒 1=相手の持ち駒。「動かす」で駒をえらんでいれば、その駒を持ち駒にする
+function addHand(s) {
+  if (pick === 'move' && from !== null) {
+    const t = Math.abs(pos.board[from]) > 8 ? Math.abs(pos.board[from]) - 8 : Math.abs(pos.board[from]);
+    if (t === 8) { note = '玉は持ち駒にできません'; render(); return; }
+    change(() => { pos.board[from] = 0; pos.hand[s][t]++; from = null; }); return;
+  }
+  const t = typeof pick === 'number' ? Math.abs(pick) : 0;
+  if (!t || t === 8) { note = '下の駒（歩〜飛）を1つえらんでから、＋を押してください'; render(); return; }
+  if (F.left(pos)[t] < 1) { note = `${F.KJ[t]}は、もう全部使っています`; render(); return; }
+  change(() => { pos.hand[s][t]++; });
+}
+function renderEdit() {
+  $('board').replaceChildren(...Array.from({ length: 81 }, (_, sq) => {
+    const d = make('div', 'sq' + (from === sq ? ' sel' : ''));
+    if (pos.board[sq]) d.append(piece(pos.board[sq])); d.onclick = () => tap(sq); return d;
+  }));
+  for (const [id, s] of [['st-top', 1], ['st-bot', 0]]) {
+    const st = $(id); st.classList.remove('turn'); st.replaceChildren(make('span', 'who', s ? '相手' : 'あなた'));
+    for (let t = 7; t >= 1; t--) if (pos.hand[s][t]) {
+      const x = make('div', 'h'); x.append(piece(t)); if (pos.hand[s][t] > 1) x.append(make('b', '', pos.hand[s][t]));
+      x.dataset.k = 't' + t; x.dataset.say = `${s ? '相手' : 'あなた'}の持ち駒 ${F.KJ[t]} ${pos.hand[s][t]}枚。押すと1枚へります`; x.onclick = () => change(() => { pos.hand[s][t]--; }); st.append(x);
+    }
+    const add = make('button', 'plus', '＋'); add.setAttribute('aria-label', `${s ? '相手' : 'あなた'}の持ち駒をふやす`); add.dataset.k = 'plus'; add.onclick = () => addHand(s); st.append(add);
+  }
+  const rest = F.left(pos);
+  $('pal').replaceChildren(...[1, -1].flatMap(s => [make('span', '', s > 0 ? 'あなた' : '相手'), ...[1, 2, 3, 4, 5, 6, 7, 8].map(t => {
+    const p = t * s, x = make('button'); x.append(piece(p)); if (t < 8) x.append(make('small', '', rest[t]));
+    x.setAttribute('aria-pressed', pick === p); x.setAttribute('aria-label', `${s > 0 ? 'あなた' : '相手'}の${F.KJ[t]}${t < 8 ? `、残り${rest[t]}枚` : ''}`);
+    x.onclick = () => { pick = p; from = null; note = ''; render(); }; return x;
+  })]));
+  $('move').setAttribute('aria-pressed', pick === 'move'); $('erase').setAttribute('aria-pressed', pick === 'erase');
+  const t = from === null ? 0 : Math.abs(pos.board[from]);
+  $('turn').disabled = !t; $('pro').disabled = !t || t === 5 || t === 8; $('back').disabled = !past.length;
+  ShogiUI.coords(false); ShogiUI.label($('board'), pos, 1, ['あなたの', '相手の']);
+  for (const h of document.querySelectorAll('.stand .h')) h.setAttribute('aria-label', h.dataset.say);
+  const bad = F.fault(pos);
+  $('msg').textContent = note || bad || (pick === 'move' ? from === null ? '動かす駒を押してください' : '行き先を押してください' : '指せる局面です');
+  $('msg').className = note && note !== KEPT || bad ? 'warn' : '';
+  $('info').textContent = `のこした数 ${list.length}/${F.KEEP}`;
+  $('got').hidden = got === null; $('gname').textContent = got === null ? '' : `${got || '題名なし'}（${pos.side > 0 ? 'あなた' : '相手'}の番から）`;
+  $('side').value = pos.side; $('mode').value = mode; $('level').value = level; $('lvrow').hidden = mode !== 'cpu';
+  const sure = asked === 'start';
+  $('start').textContent = sure ? 'もう一度押すと、前の対局は消えます' : '指す';
+  $('gstart').textContent = sure ? 'もう一度押すと、前の対局は消えます' : 'この局面から指す';
+  $('resumerow').hidden = !going();
+  $('keep').textContent = list.some(x => x.code === code()) ? '題名を直してのこす' : 'のこす';
+  $('mtitle').textContent = 'のこした局面';
+  $('mnote').textContent = list.length ? '押すと使い方をえらべます。この端末の中だけに保存しています。' : 'まだありません。';
+  $('mine').replaceChildren(...list.slice().reverse().map(x => {
+    const c = make('button', x.code === code() ? 'now' : '', x.name || '題名なし'), d = new Date(x.t);
+    c.append(make('small', '', `${x.code.endsWith('b') ? 'あなた' : '相手'}の番　${d.getMonth() + 1}/${d.getDate()}`)); c.onclick = () => openMine(x); return c;
+  }));
+}
+// 盤に出す。しまっていた局面の題名もいっしょに
+function show(c, title) {
+  const old = $('name').value, n = past.length, last = past[n - 1]; change(() => { pos = F.fromCode(c); from = null; });
+  if (past.length !== n || past[n - 1] !== last) past[past.length - 1].n = old;
+  $('name').value = title;
+}
+// のこした局面が盤にあって題名の欄が空の時は、その題名を入れる(そのまま「のこす」を押しても、題名が消えないように)
+function fill() { const x = !$('name').value && list.find(y => y.code === code()); if (x) $('name').value = x.name; }
+const url = (c, n) => new URL('free.html' + F.toHash(c, n), location.href).href;
+function openMine(x) {
+  const win = ShogiUI.sheet(x.name || '題名なし', ...[
+    ['盤に出す', () => { show(x.code, x.name); scrollTo({ top: 0 }); }],
+    ['この局面から指す', b => {
+      if (going() && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと、前の対局は消えます'; return; }
+      win.remove(); show(x.code, x.name); asked = 'start'; start();
+    }, 1],
+    ['リンクをコピー', async b => { await ShogiUI.copyButton(b, url(x.code, x.name), 'リンクをコピー'); }, 1],
+    ['この局面を消す', b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと消えます'; return; } save({}, l => l.filter(y => y.code !== x.code)); win.remove(); render(); }, 1]
+  ].map(([t, fn, stay]) => { const b = make('button', '', t); b.onclick = () => { if (!stay) win.remove(); fn(b); }; return b; }));
+}
+// とちゅうの対局(1手でも指して、終わっていないもの)
+function going() {
+  if (!saved || !saved.moves.length || saved.resigned) return false;
+  const x = F.replay(saved.code, saved.moves); return !!x && !F.result(x, saved.moves.length);
+}
+function start() {
+  const bad = F.fault(pos);
+  if (bad) { note = bad; render(); $('msg').scrollIntoView({ block: 'nearest' }); return; }
+  if (going() && asked !== 'start') { asked = 'start'; render(); return; }
+  open({ code: code(), mode, level, moves: [], resigned: 0 });
+}
+
+/* ---- 指す ---- */
+const over = () => F.result(g, play.moves.length, play.resigned), turnOf = () => play.mode === 'two' || g.side === 1, mine = () => !busy && !over() && turnOf();
+function stop() { job++; if (worker) worker.terminate(); worker = null; busy = ''; }
+function keepGame() { saved = play; save({ game: play }); }
+function ask(kind, more, fn) {
+  stop(); busy = kind; const id = job, t0 = Date.now(), w = worker = new Worker('free.js');
+  w.onmessage = e => setTimeout(() => { if (id !== job) return; stop(); fn(e.data.move); }, kind === 'cpu' ? Math.max(0, 800 - (Date.now() - t0)) : 0);
+  w.onerror = () => { if (id !== job) return; stop(); say = '計算できませんでした。「はじめから」を押すか、画面を開き直してください'; render(); };
+  w.postMessage({ id, code: play.code, moves: play.moves, level: play.level, ...more }); render();
+}
+function next() { if (!over() && !turnOf()) ask('cpu', {}, m => { if (m) apply(m); else render(); }); }
+function open(x) {
+  stop(); play = { ...x, moves: x.moves.slice() }; g = F.replay(play.code, play.moves); sel = pend = tip = null; say = asked = ''; got = null;
+  $('promo').hidden = true; $('flash').classList.remove('go'); keepGame(); render(); scrollTo({ top: 0 }); next();
+}
+function finish(r) {
+  const won = play.mode === 'cpu' && r.winner === 1;
+  ShogiUI.play(won || play.mode === 'two' && r.winner ? 'win' : 'lose'); ShogiUI.flash(r.reason === '詰み' ? '詰み' : '終局'); ShogiBadge.note(won ? { free: 'win' } : {});
+}
+function apply(m) {
+  if (!g.legal().includes(m)) { sel = pend = null; render(); return; }
+  const take = g.board[m >> 7 & 127] !== 0; sel = pend = tip = null; say = asked = ''; g.play(m); play.moves.push(m); keepGame();
+  const r = over();
+  if (r) finish(r); else if (g.inCheck()) { ShogiUI.play('check'); ShogiUI.flash('王手'); } else ShogiUI.play(take ? 'take' : 'move');
+  // 読み上げ(設定がオンの人だけ)。コンピュータとの対局は相手の手だけ、2人で指す時は全部
+  if (ShogiUI.opt.voice && (play.mode === 'two' || g.side === 1)) {
+    const k = ShogiUI.kifu(play.moves, 0, F.game(F.fromCode(play.code))).pop(), more = r ? r.reason : g.inCheck() ? '王手' : '';
+    ShogiUI.speak(`${k.side > 0 ? 'あなた' : '相手'}、${ShogiUI.yomi(k.text.slice(1))}${more ? '。' + more : ''}`);
+  }
+  render(); if (!r) next();
+}
+const targets = () => sel === null || !mine() ? [] : g.legal().filter(m => (m & 127) === sel);
+function tapPlay(sq) {
+  if (!mine()) return;
+  const hit = targets().filter(m => (m >> 7 & 127) === sq); say = asked = '';
+  if (hit.length && ShogiUI.twice() && pend !== sq) { pend = sq; render(); return; }
+  pend = null;
+  if (hit.length === 2) { const p = g.board[sel]; ShogiUI.askPromotion(face(p), face(p + 8 * g.side), up => apply(hit.find(m => !!(m >> 14) === up))); }
+  else if (hit.length) apply(hit[0]);
+  else { sel = g.board[sq] * g.side > 0 && sel !== sq ? sq : null; render(); }
+}
+// 番号 i の手を指すのは、あなた(1)か相手(-1)か
+const sideAt = i => F.fromCode(play.code).side * (i % 2 ? -1 : 1);
+const canUndo = () => !play.resigned && (play.mode === 'two' ? play.moves.length > 0 : play.moves.some((_, i) => sideAt(i) === 1));
+function renderPlay() {
+  const r = over(), check = g.inCheck(), cpu = play.mode === 'cpu', other = cpu ? 'コンピュータ' : '相手';
+  face = ShogiUI.draw({ g, view: 1, last: play.moves.length ? play.moves[play.moves.length - 1] : null, sel, pend, list: targets(), tip, names: ['あなた', cpu ? `コンピュータ（${F.LEVELS[play.level][0]}）` : '相手'], turn: r ? 0 : g.side, onSq: tapPlay, onHand: f => { if (mine()) { sel = sel === f ? null : f; pend = null; say = asked = ''; render(); } } });
+  ShogiUI.label($('board'), g, 1, ['あなたの', '相手の']);
+  for (const [id, n] of [['st-top', '相手'], ['st-bot', 'あなた']]) for (const h of $(id).querySelectorAll('.h')) h.setAttribute('aria-label', `${n}の${h.getAttribute('aria-label')}`);
+  const now = cpu || g.side === 1 ? 'あなた' : '相手';
+  $('msg').textContent = r ? r.winner ? `${r.winner === 1 ? 'あなた' : other}の勝ちです（${r.reason}）` : `引き分けです（${r.reason}）`
+    : busy === 'cpu' ? '相手が考えています…' : busy ? 'いい手をさがしています…' : say || (pend !== null ? '同じマスをもう一度押すと指します' : check ? `王手です。${now}の番です` : `${now}の番です`);
+  $('msg').className = r ? 'fin' : check && !busy ? 'warn' : '';
+  $('info').textContent = `${play.moves.length}手`;
+  $('undo').disabled = !canUndo(); $('hint').disabled = !mine(); $('resign').disabled = !!r || !!busy && busy !== 'cpu'; $('reset').disabled = !play.moves.length && !play.resigned;
+  $('resign').textContent = asked === 'resign' ? 'もう一度押すと投了' : '投了';
+  $('reset').textContent = asked === 'reset' ? 'もう一度押すと最初へ' : 'はじめから';
+  $('about').textContent = `${cpu ? '' : '2人で、交代で指します。'}ここでの勝ち負けは、対局の戦績や級・段には入りません。${F.MAXN}手で終わらなければ、引き分けです。`;
+}
+
+function render() {
+  // 置く駒・「＋」・持ち駒は描き直すので、焦点があれば同じ所へ戻す(持ち駒がなくなった時は、その台の最後へ)
+  const a = document.activeElement, box = a && a.closest && a.closest('#pal, .stand'), k = box && a.dataset.k, i = box && [...box.children].indexOf(a);
+  $('tool').hidden = $('edit').hidden = !!play; $('play').hidden = !play;
+  if (play) { $('got').hidden = $('resumerow').hidden = true; renderPlay(); } else renderEdit();
+  if (box && i >= 0) { const to = k ? box.querySelector(`[data-k="${k}"]`) : box.children[i]; (to || box.lastElementChild).focus({ preventScroll: true }); }
+}
+
+$('move').onclick = () => { pick = 'move'; from = null; note = ''; render(); };
+$('erase').onclick = () => { pick = 'erase'; from = null; note = ''; render(); };
+$('turn').onclick = () => change(() => {
+  const b = pos.board, p = b[from];
+  if (Math.abs(p) === 8) { const k = b.indexOf(-p); if (k >= 0) b[k] = p; } // 玉は、2枚の持ち主を入れかえる
+  b[from] = -p;
+});
+$('pro').onclick = () => change(() => { const p = pos.board[from], t = Math.abs(p); pos.board[from] = (t > 8 ? t - 8 : t + 8) * Math.sign(p); });
+$('back').onclick = () => { if (!past.length) return; const was = past.pop(); pos = F.fromCode(was.c); from = null; note = ''; asked = ''; got = null; draft = code(); save({ draft }); if (was.n !== undefined) $('name').value = was.n; fill(); render(); };
+$('hirate').onclick = () => change(() => { pos = F.hirate(); from = null; });
+$('kings').onclick = () => change(() => { pos = F.kings(); from = null; });
+$('side').onchange = () => { change(() => { pos.side = +$('side').value; }); };
+$('mode').onchange = () => { mode = $('mode').value; asked = ''; save({ mode }); render(); };
+$('level').replaceChildren(...F.LEVELS.map(([n], i) => new Option(n, i)));
+$('level').onchange = () => { level = +$('level').value; asked = ''; save({ level }); render(); };
+$('start').onclick = $('gstart').onclick = start;
+$('resume').onclick = () => { if (saved) open(saved); };
+$('keep').onclick = () => {
+  const c = code(), name = F.cleanName($('name').value); list = stored().list; const old = list.some(x => x.code === c), bad = F.fault(pos);
+  if (bad) note = `指せる局面にしてから、のこしてください。${bad}`;
+  else if (!old && list.length >= F.KEEP) note = `のこせるのは${F.KEEP}個までです。いらない局面を消してください`;
+  else note = save({}, l => old ? l.map(x => x.code === c ? { ...x, name } : x) : [...l, { code: c, name, t: Date.now() }]) ? KEPT : '保存できませんでした。端末の空きをたしかめてください';
+  render(); $('msg').scrollIntoView({ block: 'nearest' });
+};
+$('link').onclick = () => {
+  const bad = F.fault(pos);
+  if (bad) { note = `指せる局面にしてから、送ってください。${bad}`; render(); $('msg').scrollIntoView({ block: 'nearest' }); return; }
+  ShogiUI.copyButton($('link'), url(code(), $('name').value), 'リンクをコピー');
+};
+$('undo').onclick = () => {
+  if (!canUndo()) return;
+  const l = play.moves.slice(0, -1);
+  while (play.mode === 'cpu' && l.length && sideAt(l.length) !== 1) l.pop();
+  open({ ...play, moves: l }); say = 'もどしました'; render();
+};
+$('hint').onclick = () => { if (!mine()) return; asked = ''; ask('tip', { params: { ms: 1000, maxDepth: 32, noise: 0, random: 0, shallow: 0, plus: true } }, m => { if (m) { tip = m; sel = pend = null; say = `ヒント：${ShogiUI.moveName(g, m)}`; } render(); }); };
+$('resign').onclick = () => {
+  if (over()) return;
+  if (asked !== 'resign') { asked = 'resign'; render(); return; }
+  const side = play.mode === 'cpu' ? 1 : g.side; stop(); play.resigned = side; sel = pend = tip = null; asked = ''; $('promo').hidden = true; keepGame(); finish(over()); render();
+};
+$('reset').onclick = () => {
+  if (!over() && asked !== 'reset') { asked = 'reset'; render(); return; }
+  open({ ...play, moves: [], resigned: 0 });
+};
+$('fix').onclick = () => { stop(); pos = F.fromCode(play.code); if (code() !== draft) { if (draft) past.push({ c: draft }); draft = code(); save({ draft }); } fill(); play = g = null; sel = pend = tip = null; from = null; note = asked = ''; $('promo').hidden = true; $('flash').classList.remove('go'); render(); scrollTo({ top: 0 }); };
+ShogiUI.settingButton($('look'), () => { pend = null; render(); });
+// リンクから開いた時。自分のつくりかけは、「1つもどす」でもどせる(駒を動かすか指すまでは保存もそのまま)
+function fromLink() {
+  const x = F.readHash(location.hash); if (!x) return;
+  history.replaceState(null, '', 'free.html');
+  stop(); play = g = null; sel = pend = tip = null; from = null; asked = ''; $('promo').hidden = true;
+  if (x.error) { note = x.error; render(); return; }
+  past.push({ c: code(), n: $('name').value }); pos = F.fromCode(x.code); got = x.name; note = ''; $('name').value = x.name; render();
+}
+addEventListener('hashchange', fromLink);
+fill(); render(); fromLink();
+</script>
+</body>
+</html>
