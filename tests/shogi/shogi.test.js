@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], uke: [], fork: [], free: [], tsumero: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 80);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 82);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1736,4 +1736,122 @@ test('局面をつくって指す: バッジ・入口・見た目がほかにも
   for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 局面をつくって指す */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.free'), 'ほかのページに効く ' + y);
   assert.ok(readFileSync(dir + 'finish.html', 'utf8').includes('href="free.html"')); assert.ok(readFileSync(dir + 'kifu.html', 'utf8').includes('<script src="free.js"></script>'));
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('局面をつくって指す'));
+});
+
+/* ---- バッチ61: 詰めろの見分け ---- */
+const Tm = require('../../games/shogi/tsumero.js');
+// tsumero.js と engine の詰みさがしを使わない素朴な詰み探し: 攻める側の全部の王手と、受ける側の全部の手を試す(指せる手の決まりだけ engine を使う)
+const tmChecks = g => g.pseudo().filter(m => { g.make(m); const y = g.inCheck() && !g.inCheck(-g.side); g.unmake(); return y; });
+function tmMate(g, n) {
+  return tmChecks(g).some(m => {
+    g.make(m);
+    let any = false, all = true;
+    for (const r of g.pseudo()) {
+      if (!g.isLegal(r)) continue;
+      any = true;
+      if (n <= 1) { all = false; break; }
+      g.make(r); const y = tmMate(g, n - 2); g.unmake();
+      if (!y) { all = false; break; }
+    }
+    g.unmake();
+    return any ? all : (m & 127) !== 82; // 歩を打って詰ますのは反則
+  });
+}
+const tmEach = fn => { for (let l = 0; l < 3; l++) for (let i = 0; i < Tm.DATA[l].length; i++) fn(l, i, Tm.build(l, i, (i + l) % 2), `${l} ${i} ${Tm.DATA[l][i]}`); };
+test('詰めろ: 全問の答えが、素朴な詰み探しと合う(詰めろは手数ちょうど・詰めろでないは7手以内に詰みなし)', () => {
+  tmEach((l, i, q, say) => {
+    const g = Tm.game(q);
+    if (!q.ans) { assert.ok(!tmMate(g, 7), say); return; }
+    assert.ok(tmMate(g, q.n), say); if (q.n > 1) assert.ok(!tmMate(g, q.n - 2), say);
+  });
+});
+test('詰めろ: 局面の約束(二歩・行き所・枚数・王手なし)と、はい・いいえ・自分の玉のかたより', () => {
+  const MANY = [0, 18, 4, 4, 4, 4, 2, 2];
+  tmEach((l, i, q, say) => {
+    const b = [...q.b], text = Tm.DATA[l][i]; assert.equal(Tm.write(Tm.parse(text)), text);
+    assert.equal(b.filter(v => v === 8).length, 1, say); assert.equal(b.filter(v => v === -8).length, 1, say);
+    const n = q.hand[0].map((v, t) => v + q.hand[1][t]);
+    b.forEach((v, j) => { const t = Math.abs(v); if (!v || t === 8) return; n[t & 7]++; const r = v > 0 ? j / 9 | 0 : 8 - (j / 9 | 0); assert.ok(!((t < 3 && r === 0) || (t === 3 && r < 2)), say); if (t === 1) assert.equal(b.filter((x, k) => x === v && k % 9 === j % 9).length, 1, say); });
+    n.forEach((v, t) => assert.ok(v <= MANY[t], say));
+    const g = Tm.game(q); assert.ok(!g.inCheck(1) && !g.inCheck(-1), say); assert.equal(g.side, q.own ? -1 : 1);
+    assert.ok([[0, 1], [0, 1, 3], [0, 3, 5]][l].includes(q.n), say); if (q.own) assert.equal(l, 2);
+    if (l === 2) assert.ok(q.hand[q.own ? 1 : 0].reduce((a, v) => a + v, 0) >= 3, say);
+  });
+  for (let l = 0; l < 3; l++) {
+    const list = Tm.DATA[l].map(Tm.parse); assert.ok(list.length >= 40); assert.equal(list.filter(p => p.n).length * 2, list.length);
+    assert.equal(new Set(Tm.DATA[l].map(t => t.split(' ')[1])).size, list.length);
+    // 1枚ちがい(数マスちがい)で答えが反対の組もある
+    assert.ok(list.some(a => a.n && list.some(b => !b.n && a.b.filter((v, j) => v !== b.b[j]).length === 1)), `組 ${l}`);
+    if (l === 2) for (const y of [true, false]) assert.equal(list.filter(p => p.own && !!p.n === y).length, 7);
+    for (let k = 0; k < 40; k++) {
+      const o = Tm.order(l), picked = o.map(x => Tm.parse(Tm.DATA[l][x[0]])), yes = picked.filter(p => p.n).length;
+      assert.equal(o.length, Tm.TEN); assert.equal(new Set(o.map(x => x[0])).size, Tm.TEN); assert.ok(yes >= 4 && yes <= 6, String(yes)); assert.equal(picked.filter(p => p.own).length, l === 2 ? Tm.OWN : 0);
+    }
+  }
+  assert.ok(Buffer.byteLength(Tm.DATA.join()) < 30000);
+});
+test('詰めろ: 詰みの手順と、惜しい王手の説明が本当', () => {
+  const seen = new Set();
+  tmEach((l, i, q, say) => {
+    const g = Tm.game(q), s = Tm.solve(q); assert.equal(s.moves.length, s.names.length);
+    const text = s.text.join(''); assert.ok(text.includes('詰めろ') && text.includes(q.own ? 'あなたの玉' : ''), say);
+    if (q.ans) {
+      assert.equal(s.moves.length, q.n, say); assert.equal(/詰めろではありません/.test(text), false);
+      s.moves.forEach((m, j) => {
+        assert.ok(g.legal().includes(m), say); g.make(m);
+        if (j % 2 === 0) assert.ok(g.inCheck(), say + ' 王手');
+        else if (q.n - j - 1 > 1) assert.ok(!tmMate(g, q.n - j - 3), say + ' いちばん長くねばる');
+      });
+      assert.ok(g.inCheck() && !g.hasLegal(), say + ' 詰み');
+      return;
+    }
+    assert.match(text, /詰めろではありません/);
+    const { check, reply, kind } = s.near; seen.add(kind); assert.ok(tmChecks(g).includes(check), say);
+    if (kind === 'foul') { assert.equal(check & 127, 82); assert.match(text, /打ち歩詰め/); g.make(check); assert.ok(g.inCheck() && !g.hasLegal(), say); return; }
+    assert.ok(g.legal().includes(check), say); g.make(check);
+    const king = g.king[g.side > 0 ? 0 : 1], att = checkers(g), f = reply & 127, t = reply >> 7 & 127; assert.ok(g.legal().includes(reply), say);
+    assert.equal(kind, f === king ? att.includes(t) ? 'kingTake' : 'escape' : att.includes(t) ? 'take' : 'block', say);
+    assert.match(text, { escape: /と逃げられます/, kingTake: /と玉で取れます/, take: /と取れます/, block: /間に駒を入れられます/ }[kind]);
+    g.make(reply); assert.ok(!tmMate(g, 5), say + ' 受けたあと詰まない'); assert.equal(Tm.prove(g, { n: 20000 }), false, say);
+  });
+  for (const k of ['foul', 'escape', 'kingTake', 'take']) assert.ok(seen.has(k), k);
+});
+// 間に駒を入れる受け(王手の駒を取らず、玉も動かない)
+const tmBlock = (g, r) => (r & 127) !== g.king[g.side > 0 ? 0 : 1] && !checkers(g).includes(r >> 7 & 127);
+// 間に駒を入れる受けが、ないことにした時の詰み
+const tmBare = (g, n) => tmChecks(g).some(m => {
+  g.make(m);
+  const all = g.legal(), l = all.filter(r => !tmBlock(g, r));
+  const y = !all.length ? (m & 127) !== 82 : !l.length || n > 1 && l.every(r => { g.make(r); const z = tmBare(g, n - 2); g.unmake(); return z; });
+  g.unmake();
+  return y;
+});
+test('詰めろ: 手順が、取られるだけの合駒(無駄合い)で延びていない', () => {
+  tmEach((l, i, q, say) => {
+    for (const flip of [false, true]) {
+      if (q.n < 3) return;
+      const p = Tm.build(l, i, flip), g = Tm.game(p);
+      assert.ok(!tmBare(g, q.n - 2), say + ' 合駒を考えないと短く詰む');
+      Tm.solve(p).moves.forEach((m, j) => { if (j % 2) assert.ok(!tmBlock(g, m), say + ' 手順に合駒'); g.make(m); });
+    }
+  });
+});
+test('詰めろ: 盤を読まない決まり(持ち駒・玉の近くの駒・成り駒・王手の数)では、あまり当たらない', () => {
+  const POINT = [0, 1, 3, 4, 5, 6, 8, 10], LIMIT = [.65, .65, .65, .65, .75]; // 持ち駒の枚数・持ち駒の点・2マス以内の攻め駒・近くの成り駒・王手の数
+  for (let l = 0; l < 3; l++) {
+    const list = Tm.DATA[l].map((_, i) => {
+      const q = Tm.build(l, i), a = q.own ? -1 : 1, hand = q.hand[q.own ? 1 : 0], k = q.b.indexOf(-8 * a);
+      const near = [...q.b].filter((v, j) => v * a > 0 && v * a !== 8 && Math.abs((j / 9 | 0) - (k / 9 | 0)) <= 2 && Math.abs(j % 9 - k % 9) <= 2);
+      return { yes: q.ans, f: [hand.reduce((n, v) => n + v, 0), hand.reduce((n, v, t) => n + v * POINT[t], 0), near.length, near.filter(v => v * a > 8).length, tmChecks(Tm.game(q)).length] };
+    });
+    LIMIT.forEach((lim, j) => { for (const t of new Set(list.map(x => x.f[j]))) { const hit = list.filter(x => (x.f[j] >= t) === x.yes).length; assert.ok(Math.max(hit, list.length - hit) <= lim * list.length, `むずかしさ${l} 決まり${j} 境目${t} ${hit}/${list.length}`); } });
+  }
+});
+test('詰めろ: こわれた保存・バッジ・入口・見た目がほかにもれない', () => {
+  for (const t of [null, '', '{', '5', '[]', 'null', '{"best":5}', '{"best":[-1,99,"a"]}']) assert.deepEqual(Tm.readTsumero(t), { best: [0, 0, 0] }); assert.deepEqual(Tm.readTsumero('{"best":[3,10]}'), { best: [3, 10, 0] });
+  const got = tsumero => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ tsumero })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id);
+  assert.deepEqual(got(['3', 2]), []); assert.deepEqual(got(['0']), ['tsumero1']); assert.deepEqual(got(['2']), ['tsumero1', 'tsumero3']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 詰めろ */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.tsumero'), 'ほかのページに効く ' + y);
+  for (const f of ['tsume.html', 'uke.html']) assert.ok(readFileSync(dir + f, 'utf8').includes('href="tsumero.html"'));
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes('詰めろの見分け'));
 });

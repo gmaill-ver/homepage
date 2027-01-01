@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>詰めろの見分け</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory read tsumero">
+<nav><a href="./">← 将棋</a><h1>詰めろの見分け</h1><span id="info"></span></nav>
+<div class="tabs row" id="modes" role="group" aria-label="むずかしさ"></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot"></div>
+<div class="row" id="choices" role="group" aria-label="答え"></div>
+<ol id="moves" aria-label="手順"></ol>
+<span id="step" role="status"></span>
+<p id="why" hidden></p>
+<div class="row" id="walk" hidden><button id="back">◀ 前の手</button><button id="fwd">次の手 ▶</button></div>
+<div class="row"><button class="go" id="go">次へ</button><button id="how">詰めろとは</button><button id="look">設定</button></div>
+<div class="panel"><b>10問でいちばん多く正解した数</b><div id="best" class="phases"></div><p class="note">あなたは▲（下の側）です。橙色の枠の玉が、ねらわれている玉です。いまは王手はかかっていません。受ける側が何もしなければ、次に詰むかどうかを答えます。</p><p class="note">「むずかしい」には、「自分の玉は詰めろ？」の問題もまざります。むずかしさをかえると、1問目からになります。時間の制限はありません。10問を終えると、この端末の中だけに記録が残ります。</p></div>
+<div class="row"><a class="btn" href="tsume.html">詰将棋</a><a class="btn" href="uke.html">王手の受け方</a></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="tsumero.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { TEN, LEVELS, ANS, build, order, game, solve, readTsumero } = ShogiTsumero, KEY = 'shogi-tsumero';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readTsumero(t); };
+// state: play=考え中 wait=答えを見ている end=10問終わり。s は答えのあとの手順と説明
+let level = 0, list = order(0), n = 0, good = 0, q, s = null, state = 'play', at = 0, since = 0, note = '';
+const HOLD = 500, calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで先へ進まないように)
+const ask = () => q.own ? 'あなたが何もしないと、次にあなたの玉（印のついた玉）は詰まされますか？' : 'あなたが指した所です。相手が受けないと、次に詰みますか？';
+function open(quiet) { q = build(level, ...list[n]); s = null; at = 0; state = 'play'; since = Date.now(); $('step').textContent = ''; render(); if (!quiet) $('choices').children[0].focus({ preventScroll: true }); }
+function begin(k) { level = k; list = order(k); n = good = 0; $('flash').classList.remove('go'); open(); }
+function choose(a) {
+  if (state !== 'play' || !calm()) return;
+  s = solve(q); state = 'wait'; since = Date.now(); const ok = a === q.ans; if (ok) good++;
+  note = `${ok ? '正解です。' : 'ちがいました。'}${q.own ? 'あなたの玉' : '相手の玉'}は、詰めろ${q.ans ? 'です' : 'ではありません'}`; ShogiUI.play(ok ? 'check' : 'lose'); render(); $('go').focus({ preventScroll: true });
+}
+function finish() {
+  state = 'end'; since = Date.now(); const v = stored(); let record = good > v.best[level]; if (record) { v.best[level] = good; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { record = false; } }
+  note = `10問中 ${good}問正解しました${record ? '。新記録です' : ''}`; ShogiUI.play(good ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  ShogiBadge.note(good === TEN ? { tsumero: String(level) } : {}); render(); $('go').focus({ preventScroll: true });
+}
+// 端まで来ると押したボタンが使えなくなるので、焦点はもう一方へ移す
+function walk(d) { const to = at + d; if (state !== 'wait' || to < 0 || to > s.moves.length) return; at = to; if (d > 0) ShogiUI.play('move'); render(); if ($(d > 0 ? 'fwd' : 'back').disabled) $(d > 0 ? 'back' : 'fwd').focus({ preventScroll: true }); $('step').textContent = at ? `${at}手目 ${s.names[at - 1]}` : 'はじめの盤'; }
+function render() {
+  const g = game(q), moves = state === 'wait' ? s.moves.slice(0, at) : []; moves.forEach(m => g.make(m));
+  ShogiUI.draw({ g, view: 1, last: moves.length ? moves[moves.length - 1] : null, names: ['あなたの持ち駒', '相手の持ち駒'], turn: 0, onSq: () => {}, onHand: () => {} });
+  ShogiUI.label($('board'), g, 1, ['あなたの', '相手の']);
+  document.querySelectorAll('.stand .h').forEach(h => { h.setAttribute('role', 'img'); h.removeAttribute('tabindex'); });
+  const e = $('board').children[g.king[q.own ? 0 : 1]]; e.classList.add('mato'); e.setAttribute('aria-label', e.getAttribute('aria-label') + '、ねらわれる玉');
+  $('msg').textContent = state === 'play' ? ask() : note; $('msg').className = state === 'end' ? 'fin' : 'ask';
+  $('info').textContent = `${n + 1}/${TEN}問目・正解${good}`;
+  $('modes').replaceChildren(...LEVELS.map((l, i) => { const b = make('button', '', l.n); b.setAttribute('aria-pressed', i === level); b.setAttribute('aria-label', `${l.n}：${l.d}`); b.onclick = () => { if (i === level && state !== 'end') return; begin(i); $('modes').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('choices').hidden = state !== 'play'; $('choices').replaceChildren(...ANS.map(([a, ...words]) => { const b = make('button'); b.append(...words.map(w => make('span', '', w))); b.onclick = () => choose(a); return b; }));
+  const show = state === 'wait'; $('moves').hidden = $('why').hidden = $('walk').hidden = !show;
+  $('moves').replaceChildren(...(show ? s.names : []).map((x, i) => { const d = make('li', i < at ? i === at - 1 ? 'now' : 'done' : '', x); if (i === at - 1) d.setAttribute('aria-current', 'step'); return d; }));
+  $('why').textContent = show ? s.text.join('') : ''; $('back').disabled = at <= 0; $('fwd').disabled = !show || at >= s.moves.length;
+  $('go').hidden = state === 'play'; $('go').textContent = state === 'end' ? 'もう一回' : n + 1 >= TEN ? '結果を見る' : '次へ';
+  const r = stored(); $('best').replaceChildren(...LEVELS.map((l, i) => { const d = make('div'); d.append(make('span', '', l.n), make('b', '', r.best[i] ? `${r.best[i]}問` : '—')); return d; }));
+}
+$('go').onclick = () => { if (!calm()) return; if (state === 'end') begin(level); else if (n + 1 >= TEN) finish(); else { n++; open(); } scrollTo({ top: 0 }); };
+$('back').onclick = () => walk(-1); $('fwd').onclick = () => walk(1);
+$('how').onclick = () => ShogiUI.sheet('詰めろとは', ...[
+  '詰めろは、相手が何もしなければ、次に詰ませられる形です。王手ではないので、うまく受ければ防げることもあります。',
+  '詰みは、王手をされて、逃げる・取る・間に駒を入れる、のどれもできない形です。ここで勝ち負けが決まります。',
+  '必至（ひっし）は、相手がどう受けても、次に詰みになる形です。詰めろのうち、防げないものです。',
+  'この練習の「詰む」は、王手を続けて詰ませることです。歩を打って詰ます「打ち歩詰め」は、反則なので数えません。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), () => render(), { tap: false, voice: false });
+open(true);
+</script>
+</body>
+</html>
