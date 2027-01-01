@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>駒の取り合い</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="eye memory read trade">
+<nav><a href="./">← 将棋</a><h1>駒の取り合い</h1><span id="info"></span></nav>
+<div class="tabs row" id="modes" role="group" aria-label="むずかしさ"></div>
+<div id="msg" role="status"></div>
+<div class="stand" id="st-top" style="display:none"></div>
+<div class="bwrap"><div id="files" aria-hidden="true"></div><div id="board"></div><div id="ranks" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div></div>
+<div class="stand" id="st-bot" style="display:none"></div>
+<p id="pts">歩1　香3　桂4　銀5　金6　角8　飛10</p>
+<div class="row" id="choices"></div>
+<ol id="moves" aria-label="取り合いの手順"></ol>
+<span id="step" role="status"></span>
+<p id="why" hidden></p>
+<div class="row" id="walk" hidden><button id="back">◀ 前の手</button><button id="fwd">次の手 ▶</button></div>
+<div class="row"><button class="go" id="go">次へ</button><button id="how">数え方</button><button id="look">設定</button></div>
+<div class="panel"><b>10問でいちばん多く正解した数</b><div id="best" class="phases"></div><p class="note">あなたは▲（下の側）です。青い枠の相手の駒を取ると、そのマスで取り合いになります。最後に駒の点がどうなるかを、先に数える練習です。取る駒が何枚かある時は、いちばんよい取り方で数えます。</p><p class="note">「やさしい」は取る駒が1枚、「ふつう」はおたがいに何枚か、「むずかしい」はうしろの駒もきいてきます。玉は盤に置いていません。むずかしさをかえると、1問目からになります。時間の制限はありません。10問を終えると、この端末の中だけに記録が残ります。</p></div>
+<div class="row"><a class="btn" href="next.html">次の一手</a><a class="btn" href="judge.html">形勢判断の練習</a></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="trade.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { NAME, TEN, LEVELS, ANS, place, build, order, text, after, why, readTrade } = ShogiTrade, KEY = 'shogi-trade';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readTrade(t); };
+const g = new Shogi.Game(); g.king = [-1, -1]; // 玉のいない盤を見せるので、王手は調べない
+// state: play=考え中 wait=答えを見ている end=10問終わり
+let level = 0, list = order(), n = 0, good = 0, q = build(0, list[0]), state = 'play', picked = null, at = 0, since = 0, note = '';
+const HOLD = 500, calm = () => Date.now() - since >= HOLD; // 画面が変わってすぐのボタンは受け付けない(2回押しで先へ進まないように)
+const word = a => ANS.find(x => x[0] === a)[1], ask = () => `${place(q.sq)}の${NAME[-q.b[q.sq]]}を、いちばんよい取り方で取ると？`;
+function open() { q = build(level, list[n]); picked = null; at = 0; state = 'play'; since = Date.now(); $('step').textContent = ''; render(); $('choices').children[0].focus({ preventScroll: true }); }
+function begin(k) { level = k; list = order(); n = good = 0; $('flash').classList.remove('go'); open(); }
+function choose(a) {
+  if (state !== 'play' || !calm()) return;
+  picked = a; state = 'wait'; since = Date.now(); const ok = a === q.ans; if (ok) good++;
+  note = ok ? `正解です。「${word(q.ans)}」` : `ちがいました。答えは「${word(q.ans)}」`; ShogiUI.play(ok ? 'check' : 'lose'); render(); $('go').focus({ preventScroll: true });
+}
+function finish() {
+  state = 'end'; since = Date.now(); const s = stored(), record = good > s.best[level]; if (record) { s.best[level] = good; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  note = `10問中 ${good}問正解しました${record ? '。新記録です' : ''}`; ShogiUI.play(good ? 'win' : 'lose'); ShogiUI.flash('おわり');
+  ShogiBadge.note(good === TEN ? { trade: String(level) } : {}); render(); $('go').focus({ preventScroll: true });
+}
+function walk(d) { const to = at + d; if (state !== 'wait' || to < 0 || to > q.line.length) return; at = to; if (d > 0) ShogiUI.play('move'); render(); $('step').textContent = at ? `${at}手目 ${text(q.line[at - 1])}` : 'はじめの盤'; }
+function render() {
+  const open = state !== 'play', m = at ? q.line[at - 1] : null; g.board = Int8Array.from(after(q, at));
+  ShogiUI.draw({ g, view: 1, last: m ? m.f | q.sq << 7 : null, names: ['', ''], turn: 0, onSq: () => {}, onHand: () => {} });
+  ShogiUI.label($('board'), g, 1, ['あなたの', '相手の']);
+  const e = $('board').children[q.sq]; e.classList.add('jb'); e.setAttribute('aria-label', e.getAttribute('aria-label') + '、取り合うマス');
+  $('msg').textContent = open ? note : ask(); $('msg').className = state === 'end' ? 'fin' : 'ask';
+  $('info').textContent = `${n + 1}/${TEN}問目・正解${good}`;
+  $('modes').replaceChildren(...LEVELS.map((l, i) => { const b = make('button', '', l.n); b.setAttribute('aria-pressed', i === level); b.setAttribute('aria-label', `${l.n}：${l.d}`); b.onclick = () => { if (i === level && state !== 'end') return; begin(i); $('modes').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('choices').hidden = state === 'end'; $('choices').replaceChildren(...ANS.map(([a, t]) => { const no = open && a === picked && a !== q.ans, b = make('button', open && a === q.ans ? 'go' : no ? 'no' : '', t); if (no) b.setAttribute('aria-label', `${t}、まちがい`); b.disabled = open; b.onclick = () => choose(a); return b; }));
+  const show = state === 'wait'; $('moves').hidden = $('why').hidden = $('walk').hidden = !show;
+  $('moves').replaceChildren(...(show ? q.line : []).map((x, i) => { const d = make('li', i < at ? i === at - 1 ? 'now' : 'done' : '', text(x)); if (i === at - 1) d.setAttribute('aria-current', 'step'); return d; }));
+  $('why').textContent = show ? why(q).join('') : ''; $('back').disabled = at <= 0; $('fwd').disabled = at >= q.line.length;
+  $('go').hidden = state === 'play'; $('go').textContent = state === 'end' ? 'もう一回' : n + 1 >= TEN ? '結果を見る' : '次へ';
+  const r = stored(); $('best').replaceChildren(...LEVELS.map((l, i) => { const d = make('div'); d.append(make('span', '', l.n), make('b', '', r.best[i] ? `${r.best[i]}問` : '—')); return d; }));
+}
+$('go').onclick = () => { if (!calm()) return; if (state === 'end') begin(level); else if (n + 1 >= TEN) finish(); else { n++; open(); } scrollTo({ top: 0 }); };
+$('back').onclick = () => walk(-1); $('fwd').onclick = () => walk(1);
+$('how').onclick = () => ShogiUI.sheet('数え方', ...[
+  '駒には、だいたいの点があります。歩1・香3・桂4・銀5・金6・角8・飛10です。',
+  'あなたは▲（下の側）です。相手の駒を取ると、その点がふえます。取り返されると、取られた自分の駒の点がへります。',
+  '例：銀で歩を取ると＋1。その銀を取り返されると−5。合わせて−4で、損です。',
+  '取り合いは、どちらも「続けると得」の時だけ続けます。はじめの1手は、かならず取るとして数えます。',
+  '取る駒が何枚かある時は、いちばんよい取り方で数えます。安い駒から取るのが基本です。高い駒で先に取ると、取り返された時に損が大きくなります。',
+  '飛・角・香の前の駒が動くと、うしろの駒も取り合いに加われます。「むずかしい」は、そこまで数えます。',
+  'この練習では、そのマスの取り合いだけを考えます。玉は盤に置いていません。取った駒を打つことと、成ることは考えません。'
+].map(t => make('p', 'note', t)));
+ShogiUI.settingButton($('look'), () => render(), { tap: false, voice: false });
+render();
+</script>
+</body>
+</html>

@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], tobi: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], meguri: [], narabe: [], trade: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 73);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 75);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1417,4 +1417,39 @@ test('駒をならべる: こわれた保存・バッジ・入口・見た目が
   const got = narabe => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ narabe })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(['look', 3]), []); assert.deepEqual(got(['free']), ['narabe1']); assert.deepEqual(got(['free', 'order']), ['narabe1', 'narabe2']);
   for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 駒をならべる */')[1].split('/*')[0].replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.narabe'), 'ほかのページに効く ' + y);
   assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("href: 'narabe.html'"));
+});
+
+/* ---- バッチ53: 駒の取り合い ---- */
+const Td = require('../../games/shogi/trade.js');
+test('駒の取り合い: 点と手順が、別の数え方とも合う・盤の約束', () => {
+  const plain = (b, sq, s, first) => { const v = []; b.forEach((p, f) => { if (p * s > 0 && f !== sq && Td.reach(b, f, sq, p)) { const n = b.slice(); n[sq] = p; n[f] = 0; v.push(Td.POINT[Math.abs(b[sq])] - plain(n, sq, -s, false)); } }); return first ? Math.max(...v) : Math.max(0, ...v); };
+  for (let k = 0; k < 240; k++) {
+    const q = Td.build(k % 3, [1, 0, -1][(k / 3 | 0) % 3]);
+    assert.equal(q.v, plain(q.b, q.sq, 1, true)); assert.equal(Math.sign(q.v), q.ans); assert.equal(q.line.reduce((n, m) => n + Td.POINT[m.cap] * m.s, 0), q.v); q.line.forEach((m, i) => { assert.equal(m.s, i % 2 ? -1 : 1); assert.ok(Td.takers(Td.after(q, i), q.sq, m.s).includes(m.f)); });
+    assert.ok(Td.sane(q.b)); q.b.forEach((v, i) => { if (v > 0) assert.ok(i >= 27); if (v < 0) assert.ok(i < 54); }); assert.ok(q.sq >= 27 && q.sq < 54 && q.b[q.sq] < 0);
+    assert.equal(q.more, Td.takers(Td.after(q, q.line.length), q.sq, q.line.length % 2 ? -1 : 1).length > 0); assert.match(Td.why(q).join(''), q.ans > 0 ? /の得です/ : q.ans < 0 ? /取らないのが/ : /損も得も/);
+  }
+});
+test('駒の取り合い: 本物の対局の局面でも、駒のきき方がルールと同じ', () => {
+  const { position } = require('../../games/shogi/eye.js'), plainPiece = v => Math.abs(v) < 8; let n = 0;
+  for (let i = 0; i < 30; i++) for (const at of [20, 34, 48]) { const { g } = position(i, at); if (g.inCheck()) continue; const want = new Set(g.legal().filter(m => (m & 127) < 81 && g.board[m >> 7 & 127] && plainPiece(g.board[m & 127])).map(m => (m & 127) + ':' + (m >> 7 & 127))); for (const x of want) { const [f, t] = x.split(':').map(Number); assert.ok(Td.reach(g.board, f, t, g.board[f]), x); n++; }
+    g.board.forEach((v, t) => { if (v * g.side < 0) for (const f of Td.takers(g.board, t, g.side)) if (Math.abs(g.board[f]) < 8 && !want.has(f + ':' + t)) { // ルールの手にないのは、動くと自分の玉が取られる時だけ
+      const h = new Game(); h.board = Int8Array.from(Td.after({ b: g.board, sq: t, line: [{ f }] }, 1)); h.king = [...g.king]; h.side = g.side; assert.ok(h.inCheck(), f + ':' + t); } }); }
+  assert.ok(n > 80, String(n));
+});
+test('駒の取り合い: 決まった形の答え・むずかしさごとの約束・こわれた保存とバッジ', () => {
+  const at = l => { const b = new Int8Array(81); for (const [i, v] of l) b[i] = v; return Td.best(b, 40, 1); };
+  assert.equal(at([[40, -1], [49, 4]]).v, 1); assert.equal(at([[40, -1], [49, 4], [31, -1]]).v, -4); assert.equal(at([[40, -4], [49, 4], [31, -1]]).v, 0);
+  const two = at([[40, -4], [49, 1], [48, 5], [31, -5]]); assert.equal(two.v, 5); assert.equal(two.line.length, 1); assert.ok(two.more); assert.deepEqual(two.all.map(x => x[0]), [49, 48]); // 歩で取れば、金で取り返すと損になる
+  const back = at([[40, -5], [49, 2], [58, 7], [31, -4]]); assert.equal(back.line.length, 1); assert.equal(back.v, 6); // 香のうしろの飛がきいている
+  assert.equal(at([[40, -1]]), null);
+  for (let k = 0; k < 60; k++) { const a = Td.build(0, 1), b = Td.build(1, 0), c = Td.build(2, -1); assert.equal(Td.takers(a.b, a.sq, 1).length, 1); assert.equal(Td.takers(b.b, b.sq, 1).length, 2); const f = Td.full(c.b, c.sq); assert.ok(f.hid && f.n >= 4); }
+  // うしろの駒を数えないと答えが変わる問題が、「むずかしい」の半分より多い・説明文が、駒ごとの点と合う
+  let deep = 0; for (let k = 0; k < 150; k++) { const q = Td.build(2, [1, 0, -1][k % 3]); if (Math.sign(Td.best(q.b, q.sq, 1, new Set([...Td.takers(q.b, q.sq, 1), ...Td.takers(q.b, q.sq, -1)])).v) !== q.ans) deep++; } assert.ok(deep > 90, String(deep));
+  for (let k = 0; k < 200; k++) { const q = Td.build(1 + k % 2, [1, 0][k >> 1 & 1]), w = Td.why(q).join(''); assert.equal(w.includes('損になります'), q.all.some(x => x[1] < 0)); assert.equal(w.includes('得が消えて'), q.ans > 0 && q.all.some(x => !x[1])); }
+  for (let k = 0; k < 20; k++) { const o = Td.order(); assert.equal(o.length, Td.TEN); for (const a of [1, 0, -1]) assert.ok([3, 4].includes(o.filter(x => x === a).length)); }
+  for (const t of [null, '', '{', '5', '[]', '{"best":5}', '{"best":[-1,99,"a"]}']) assert.deepEqual(Td.readTrade(t), { best: [0, 0, 0] }); assert.deepEqual(Td.readTrade('{"best":[3,10]}'), { best: [3, 10, 0] });
+  const got = trade => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ trade })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(['3', 2]), []); assert.deepEqual(got(['0']), ['trade1']); assert.deepEqual(got(['2']), ['trade1', 'trade3']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 駒の取り合い */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) for (const y of x.split(',')) assert.ok(y.includes('.trade'), 'ほかのページに効く ' + y);
+  for (const f of ['next.html', 'judge.html']) assert.ok(readFileSync(dir + f, 'utf8').includes('href="trade.html"'));
 });
