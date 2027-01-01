@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>将棋のことば</title>
+<link rel="stylesheet" href="../common/game.css">
+<link rel="stylesheet" href="shogi.css">
+</head>
+<body class="words">
+<nav><a href="./">← 将棋</a><h1>将棋のことば</h1><span id="info"></span></nav>
+<div id="dict">
+<div class="panel"><label class="wfind">さがす<input id="q" type="search" placeholder="ことば・ひらがな・説明の文字" autocomplete="off" enterkeyhint="search"></label><div id="groups" class="wgroups" role="group" aria-label="種類"></div></div>
+<div class="row"><button class="go" id="start">ことばクイズ（10問）</button></div>
+<p id="hits" class="note" role="status"></p>
+<div id="list"></div>
+</div>
+<div id="quiz" hidden>
+<div class="score"><div><span>問題</span><b id="no">1/10</b></div><div><span>正解</span><b id="count">0</b></div></div>
+<div class="panel"><b id="ask" tabindex="-1" aria-describedby="text">これは、何のこと？</b><p id="text"></p><div id="qfig"></div></div>
+<div id="picks"></div>
+<p id="tell" role="status"></p>
+<div class="row"><button class="go" id="next" hidden>次へ</button><button id="quit">ことばの一覧へ</button></div>
+</div>
+<div class="row"><a class="btn" href="learn.html">はじめての練習</a><a class="btn" href="joseki.html">戦法と手筋</a><button id="look">設定</button></div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tsume.js"></script>
+<script src="joseki.js"></script>
+<script src="badge.js"></script>
+<script src="words.js"></script>
+<script>
+const $ = id => document.getElementById(id), { make } = ShogiUI, { GROUPS, WORDS, LEN, figure, find, quiz, readWords } = ShogiWords, KEY = 'shogi-words';
+const stored = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) {} return readWords(t); };
+// 図: まわりを1マス残して切り取った盤
+function draw(fig) {
+  const f = figure(fig), box = make('div', 'wfig'), b = make('div', 'wboard'); b.style.gridTemplateColumns = `repeat(${f.w},1fr)`; b.style.width = `${f.w * 34}px`; b.setAttribute('aria-hidden', 'true');
+  for (let r = f.r0; r < f.r0 + f.h; r++) for (let c = f.c0; c < f.c0 + f.w; c++) { const i = r * 9 + c, v = f.board[i], e = make('i', (f.to.includes(i) ? 'to' : '') + (f.from.includes(i) ? ' from' : '') + (v < 0 ? ' gote' : ''), v ? ShogiUI.FACE[Math.abs(v)] : ''); b.append(e); }
+  box.append(b, make('p', 'note', fig.t)); return box;
+}
+let group = -1, opened = '';
+function show() {
+  const l = find($('q').value, group), all = group < 0 ? 0 : find($('q').value).length; $('hits').textContent = l.length ? `ことば ${l.length}個。押すと説明が開きます` : all ? `「${GROUPS[group]}」にはありません。「すべて」なら ${all}個 見つかります` : '見つかりませんでした。ひらがなや、短い文字でもさがせます';
+  $('groups').replaceChildren(...['すべて', ...GROUPS].map((n, i) => { const b = make('button', i - 1 === group ? 'on' : '', n); b.setAttribute('aria-pressed', i - 1 === group); b.onclick = () => { group = i - 1; show(); $('groups').children[i].focus({ preventScroll: true }); }; return b; }));
+  $('list').replaceChildren(...l.map(x => { const d = make('details', 'panel word'), s = make('summary', '', x.w); s.append(make('small', '', x.w === x.y ? '' : x.y)); d.append(s); const fill = () => { if (d.children.length < 2) { d.append(make('p', '', x.text)); if (x.fig) d.append(draw(x.fig)); } }; d.ontoggle = () => { if (d.open) { fill(); opened = x.w; } else if (opened === x.w) opened = ''; }; if (l.length === 1 || x.w === opened) { fill(); d.open = true; } return d; }));
+  $('info').textContent = stored().best ? `クイズ ${stored().best}/${LEN}` : '';
+}
+// クイズ
+let qs = [], at = 0, hit = 0, done = false, since = 0;
+const calm = () => Date.now() - since >= 400; // 画面が変わってすぐの2回押しで、先へ進まないように
+function begin() { qs = quiz(); at = hit = 0; $('dict').hidden = true; $('quiz').hidden = false; ask(); scrollTo({ top: 0 }); }
+function ask() {
+  const q = qs[at]; done = false; since = Date.now(); $('no').textContent = `${at + 1}/${LEN}`; $('count').textContent = hit; $('text').textContent = q.text; $('qfig').replaceChildren(); $('tell').textContent = ''; $('next').hidden = true; $('ask').textContent = 'これは、何のこと？';
+  $('picks').replaceChildren(...q.list.map((x, i) => { const b = make('button', '', x.w); b.onclick = () => pick(i); return b; }));
+  $('ask').focus({ preventScroll: true });
+}
+function pick(i) {
+  if (done || !calm()) return; const q = qs[at], ok = i === q.ans; done = true; since = Date.now(); if (ok) hit++; at++;
+  [...$('picks').children].forEach((b, k) => { b.disabled = true; if (k === q.ans) b.className = 'go'; else if (k === i) { b.className = 'no'; b.setAttribute('aria-label', `${b.textContent}、まちがい`); } });
+  $('count').textContent = hit; $('text').textContent = q.x.text; if (q.x.fig) $('qfig').replaceChildren(draw(q.x.fig)); ShogiUI.play(ok ? 'check' : 'lose');
+  let say = `${ok ? '正解です。' : 'ちがいました。'}「${q.x.w}」${q.x.w === q.x.y ? '' : `（${q.x.y}）`}です`;
+  if (at === LEN) { const s = stored(), record = hit > s.best; if (record) try { localStorage.setItem(KEY, JSON.stringify({ best: hit })); } catch (e) {} say += `。おわり：10問のうち ${hit}問正解${record ? '。新記録です' : ''}`; if (hit) ShogiBadge.note(hit === LEN ? { words: '10' } : {}); }
+  $('tell').textContent = say; $('next').textContent = at === LEN ? 'もう一回' : '次へ'; $('next').hidden = false; $('next').focus({ preventScroll: true }); if ($('next').scrollIntoView) $('next').scrollIntoView({ block: 'nearest' });
+}
+$('start').onclick = begin; $('next').onclick = () => { if (!calm()) return; if (at === LEN) begin(); else ask(); };
+$('quit').onclick = () => { if (!calm()) return; $('quiz').hidden = true; $('dict').hidden = false; show(); scrollTo({ top: 0 }); $('start').focus({ preventScroll: true }); };
+$('q').oninput = e => { if (!e.isComposing || !/[a-zａ-ｚ]$/i.test($('q').value)) show(); }; $('q').addEventListener('compositionend', show); // ローマ字の打ちかけの時だけ、さがさない
+ShogiUI.settingButton($('look'), () => {}, { tap: false, voice: false });
+// words.html#両取り のように、ことばを開いた形で始められる
+try { const w = decodeURIComponent(location.hash.slice(1)); if (WORDS.some(x => x.w === w)) $('q').value = opened = w; } catch (e) {}
+show();
+</script>
+</body>
+</html>

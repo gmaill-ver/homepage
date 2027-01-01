@@ -365,7 +365,7 @@ test('手の名前と読み上げの言葉', () => {
 
 test('続けた日数とバッジ: 古い記録も数え、こわれた保存でも空で始まる', () => {
   const { readLog, runs, badges, played, shift } = Badge, none = { solved: [], days: [], cur: 0 };
-  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], nday: [], full: [], seen: null });
+  for (const t of [null, '', '{', '[]', '5', 'null', '{"days":3,"clean":[1]}']) assert.deepEqual(readLog(t), { days: [], clean: [], tried: [], joseki: [], drill: [], castle: [], learn: [], fix: [], rush: [], fest: [], grad: [], next: [], made: [], guest: [], mini: [], hasami: [], eye: [], finish: [], mawari: [], judge: [], oute: [], memory: [], yomu: [], words: [], nday: [], full: [], seen: null });
   assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.equal(shift('2027-03-01', -1), '2027-02-28');
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-30']);
   assert.deepEqual(runs(days, '2026-12-30'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2026-12-31'), { now: 2, best: 3 }); assert.deepEqual(runs(days, '2027-01-01'), { now: 0, best: 3 }); assert.deepEqual(runs(new Set(), '2027-01-01'), { now: 0, best: 0 });
@@ -736,7 +736,7 @@ test('対局のまとめ: 分かれ目・逆転・勝てそうだった所を、
 });
 test('今日の練習の記録とバッジ: 受け・詰み・駒落ち・5日', () => {
   const tsume = { solved: [], days: [] }, L = o => ({ ...Badge.readLog(null), ...o }), got = log => Badge.badges({ record: [], tsume, log, day: '2027-01-08' }).filter(b => b.got).map(b => b.id), ids = k => Next.PROBLEMS.filter(p => p.kind === k).map(p => p.id);
-  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 66);
+  assert.equal(Badge.badges({ record: [], tsume, log: L({}), day: '2027-01-08' }).length, 67);
   assert.deepEqual([ids(Next.SAVE).length, ids(Next.MATE).length], [Badge.NKIND, Badge.NKIND]);
   assert.deepEqual(got(L({ next: ids(Next.SAVE) })), ['next10', 'uke']); assert.deepEqual(got(L({ next: ids(Next.MATE) })), ['next10', 'kimeru']); assert.deepEqual(got(L({ drill: Badge.HANDI })), ['handi']); assert.deepEqual(got(L({ next: ids(0).concat(ids(1), ids(2)) })), ['next10']);
   assert.ok(got(L({ next: ids(0), seen: ['nextall'] })).includes('nextall')); // 前にもらった人の分は消えない
@@ -1277,4 +1277,30 @@ test('盤を見る練習の詰み: 王手の形で、答えは別の調べ方と
     for (let c = 0; c < 9; c++) for (const s of [1, -1]) assert.ok([...g.board].filter((v, j) => v === s && j % 9 === c).length < 2, '二歩');
   }
   assert.ok(n[0] > 80 && n[0] < 160 && n[1] > 40 && n[2] + n[3] > 15, n.join()); assert.ok(slow < 400, slow + 'ms'); assert.ok(put > 10, '合駒 ' + put);
+});
+const Wd = require(dir + 'words.js');
+test('将棋のことば: ことばの形・図のとおりに利いている・さがす・クイズ・保存とバッジ', () => {
+  assert.equal(new Set(Wd.WORDS.map(x => x.w)).size, Wd.WORDS.length); assert.ok(Wd.WORDS.length >= 60);
+  for (const x of Wd.WORDS) { assert.ok(/^[ぁ-んー]+$/.test(x.y), x.w); assert.ok(Wd.GROUPS[x.g] && x.text.length >= 15 && x.text.endsWith('。'), x.w); assert.deepEqual(Wd.find(x.w)[0].w === x.w || Wd.find(x.w).some(y => y === x), true); assert.ok(Wd.find(x.y).includes(x)); }
+  Wd.GROUPS.forEach((n, g) => assert.ok(Wd.WORDS.filter(x => x.g === g).length >= 5, n));
+  const fig = w => Wd.figure(Wd.WORDS.find(x => x.w === w).fig); let figs = 0;
+  for (const x of Wd.WORDS) if (x.fig) { figs++; const f = Wd.figure(x.fig), g = f.g; assert.ok(f.from.every(s => g.board[s] > 0), x.w); assert.ok(f.r0 >= 0 && f.c0 >= 0 && f.r0 + f.h <= 9 && f.c0 + f.w <= 9);
+    for (const t of f.to) assert.ok(f.from.some(s => { const b = g.board[t]; if (b > 0) g.board[t] = 0; const ok = g.pseudo().some(m => (m & 127) === s && (m >> 7 & 127) === t); g.board[t] = b; return ok; }) || x.w === '田楽刺し', x.w + ' ' + t); }
+  assert.equal(figs, 14);
+  { const f = fig('利き'), g = f.g; assert.deepEqual([...new Set(g.pseudo().map(m => m >> 7 & 127))].sort((a, b) => a - b), [...f.to].sort((a, b) => a - b)); }
+  { const f = fig('田楽刺し'), g = f.g; g.board[f.to[0]] = 0; assert.ok(g.attacked(f.to[1], 1)); }
+  { const g = fig('頭金').g; g.side = -1; assert.ok(g.inCheck() && !g.hasLegal()); }
+  { const f = fig('両王手'), g = f.g; for (const s of f.from) { const b = g.board[s]; g.board[s] = 0; assert.ok(g.attacked(g.king[1], 1)); g.board[s] = b; } }
+  { const f = fig('開き王手'), g = f.g, r = [...g.board].indexOf(-7); assert.ok(g.attacked(g.king[1], 1) && g.attacked(r, 1)); const k = f.from[0], b = g.board[k]; g.board[k] = 0; assert.ok(!g.attacked(g.king[1], 1), '両王手ではない'); g.board[k] = b; g.side = -1; assert.ok(g.inCheck() && !g.legal().some(m => (m & 127) === r), '飛車では受からない'); }
+  { const f = fig('田楽刺し'); assert.ok(!f.g.attacked(f.from[0], -1), '香車は取られない'); }
+  for (const [q, w] of [['垂れ歩', 'たれ歩'], ['空き王手', '開き王手'], ['王より飛車', 'へぼ将棋玉より飛車をかわいがり'], ['ふんどしの桂', '桂のふんどし']]) assert.equal(Wd.find(q)[0].w, w);
+  for (const x of Wd.WORDS) { const t = Wd.hide(x); assert.ok(t.length >= 15, x.w); if (x.g === 5) assert.ok(!/玉|金|桂|歩|飛車|角|王手/.test(t), t); } for (const [w, no] of [['桂のふんどし', 'ふんどし'], ['必至', '必死'], ['駒得', '駒損'], ['成る', '成れ'], ['手番', '番'], ['金駒', '金']]) assert.ok(!Wd.hide(Wd.WORDS.find(x => x.w === w)).includes(no), w);
+  { const f = fig('合駒'), g = f.g; for (const s of f.to) { g.board[s] = -1; assert.ok(!g.attacked(g.king[1], 1)); g.board[s] = 0; } }
+  assert.equal(Wd.find('').length, Wd.WORDS.length); assert.ok(Wd.find('リョウトリ').some(x => x.w === '両取り')); assert.equal(Wd.find('りょうと')[0].w, '両取り'); assert.equal(Wd.find('zzz').length, 0); assert.ok(Wd.find('', 3).every(x => x.g === 3));
+  const r = ouRnd(112233), n = [0, 0, 0, 0]; for (let k = 0; k < 400; k++) { const l = Wd.quiz(r); assert.equal(l.length, 10); assert.equal(new Set(l.map(q => q.x)).size, 10); for (const q of l) { assert.equal(new Set(q.list).size, 4); assert.equal(q.list[q.ans], q.x); { const has = w => q.list.some(o => o.w === w); assert.ok(!(has('捨て駒') && q.x.w === 'たたきの歩') && !(has('たたきの歩') && q.x.w === '捨て駒') && !(has('両取り') && q.x.w === '桂のふんどし') && !(has('桂のふんどし') && q.x.w === '両取り')); } assert.ok(!q.text.includes(q.x.w) && !q.text.includes(q.x.y), q.x.w); assert.ok(q.list.every(o => o.g === q.x.g && (o === q.x || !q.text.includes(o.w)))); n[q.ans]++; } } assert.ok(Math.max(...n) < 1150, n.join());
+  for (const t of [null, '', '{', '5', '[]', '{"best":-1}', '{"best":99}', '{"best":"x"}']) assert.deepEqual(Wd.readWords(t), { best: 0 }); assert.deepEqual(Wd.readWords('{"best":7}'), { best: 7 });
+  const got = words => Badge.badges({ record: [], tsume: Tsu.readTsume(null), log: Badge.readLog(JSON.stringify({ words })), day: '2027-01-08' }).filter(b => b.got).map(b => b.id); assert.deepEqual(got(['5']), []); assert.deepEqual(got(['10']), ['words']);
+  for (const x of readFileSync(dir + 'shogi.css', 'utf8').split('/* 将棋のことば */')[1].split('/*')[0].match(/[^{}]+(?=\{)/g)) assert.ok(x.includes('.words') || /^\s*@media/.test(x), 'ほかのページに効く ' + x);
+  assert.ok(readFileSync(dir + 'index.html', 'utf8').includes("words.html"));
+  for (const [a, no] of [['両取り', ['田楽刺し', '十字飛車', '割り打ちの銀', '桂のふんどし']], ['王手', ['両王手', '開き王手']], ['詰み', ['頭金', '都詰め', '打ち歩詰め']], ['突き捨て', ['捨て駒']], ['詰めろ', ['必至']]]) for (let k = 0; k < 300; k++) for (const q of Wd.quiz(r)) { const names = q.list.map(o => o.w); if (names.includes(a) && (q.x.w === a || no.includes(q.x.w))) assert.ok(!no.some(w => names.includes(w) && (q.x.w === a || q.x.w === w)), a + ' ' + names); }
 });
