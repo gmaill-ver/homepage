@@ -232,3 +232,9 @@ textarea.link{font-size:13px;word-break:break-all;resize:none}
 .pctl{display:flex;gap:14px;align-items:center;justify-content:space-between}.ppad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,48px);gap:3px}.ppad button{padding:0;min-width:0;min-height:0}
 .ppad .up{grid-area:1/2}.ppad .left{grid-area:2/1}.ppad .right{grid-area:2/3}.ppad .down{grid-area:3/2}.pbtn{flex:1;min-width:0;display:grid;gap:6px;max-width:170px}.pbtn button{min-height:44px;padding:6px 4px}
 @media(max-height:700px){.push{--rest:290px;margin:4px auto}.bigtext .push{--rest:310px}.ppad{grid-template-rows:repeat(3,40px);gap:2px}.pbtn{gap:4px}.pbtn button{min-height:38px;padding:4px}.pinfo{margin:2px 0}}
+/* かげあて */
+.kage{display:flex;align-items:center;justify-content:center;height:min(168px,26dvh);margin:8px 0;background:#e9f1f7;border-radius:8px;overflow:hidden}.kage .dot{width:auto;height:88%;aspect-ratio:1}
+.kage.dark .dot{filter:brightness(0)}.kage.half .dot{clip-path:inset(0 0 50% 0)}.kage.end{height:72px}
+#box .names+div .btns.two{margin-top:12px}@media(max-height:600px){.kage{height:96px;margin:4px 0}#box .names button{padding:8px 4px}.kage.end{height:56px}}
+@media(max-height:430px){.kage{height:64px;margin:2px 0}.kage.end{height:40px}#box .btns.names{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#box .names button{padding:4px 2px;min-height:44px;font-size:13px}#box .names+div .btns.two{margin-top:6px}}
+#box .names button.yes{border-color:#58b37a;box-shadow:inset 0 0 0 2px #58b37a;opacity:1}#box .names button.no{border-color:#e0705c;box-shadow:inset 0 0 0 2px #e0705c;opacity:1}
